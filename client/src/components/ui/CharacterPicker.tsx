@@ -91,6 +91,9 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'messi_hair' && (
+        <path d="M38 34 Q40 13 60 14 Q80 14 82 34 L82 42 Q76 29 60 27 Q44 29 38 42 Z" fill="#4a3222" />
+      )}
       {preset.headgear === 'modi_hair' && (
         <path d="M39 32 Q42 14 60 15 Q78 14 81 32 Q70 25 60 26 Q50 25 39 32 Z" fill="#e2e8f0" />
       )}
@@ -166,6 +169,9 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
             <path d="M64 37 Q68 33 72 37" stroke="#18181b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           ) : (
             <circle cx="68" cy="37" r="3" fill={preset.accessory === 'thor_armor' ? '#38bdf8' : '#18181b'} />
+          )}
+          {preset.accessory === 'messi_kit' && (
+            <path d="M43 42 Q44 56 60 57 Q76 56 77 42 Q69 49 60 49 Q51 49 43 42 Z" fill="#4a3222" />
           )}
           {preset.accessory === 'modi_jacket' && (
             <>
@@ -294,6 +300,21 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'messi_kit' && (
+        <>
+          {/* Argentina #10 sky-blue & white stripes, gold WC badge, #10 & soccer ball */}
+          <rect x="35" y="57" width="50" height="44" fill="#ffffff" />
+          <rect x="35" y="57" width="11" height="44" fill="#38bdf8" />
+          <rect x="55" y="57" width="10" height="44" fill="#38bdf8" />
+          <rect x="74" y="57" width="11" height="44" fill="#38bdf8" />
+          <rect x="56" y="64" width="8" height="10" rx="1.5" fill="#eab308" />
+          <text x="60" y="92" textAnchor="middle" fontSize="14" fontWeight="900" fill="#0f172a">10</text>
+          <rect x="36" y="122" width="22" height="14" fill="#38bdf8" />
+          <rect x="62" y="122" width="22" height="14" fill="#38bdf8" />
+          <circle cx="88" cy="92" r="8" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="88" cy="92" r="3" fill="#0f172a" />
         </>
       )}
       {preset.accessory === 'modi_jacket' && (

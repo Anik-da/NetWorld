@@ -51,6 +51,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: '26f3001262@ds.study.iitm.ac.in',
     characterIds: ['modiji'],
   },
+  {
+    id: 'cofounder-tanmay',
+    label: 'Co-Founder Exclusives · Tanmay',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'tanmaypawartp45@gmail.com',
+    characterIds: ['messi'],
+  },
 ];
 
 export type HeadgearType =
@@ -70,7 +77,8 @@ export type HeadgearType =
   | 'thor_hair'
   | 'samay_curly'
   | 'shinchan_buzz'
-  | 'modi_hair';
+  | 'modi_hair'
+  | 'messi_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -88,7 +96,8 @@ export type AccessoryType =
   | 'thor_armor'
   | 'samay_flannel'
   | 'shinchan_outfit'
-  | 'modi_jacket';
+  | 'modi_jacket'
+  | 'messi_kit';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -392,6 +401,23 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'smile',
     colors: ['#ea580c', '#f8fafc'],
     badge: '🪷',
+    founderOnly: true,
+  },
+  {
+    id: 'messi',
+    name: 'Leo Messi',
+    role: 'Co-Founder Exclusive · Tanmay',
+    skin: '#ecc29f',
+    torso: '#ffffff',
+    torsoAccent: '#38bdf8',
+    legs: '#ffffff',
+    hair: '#4a3222',
+    shoes: '#eab308',
+    headgear: 'messi_hair',
+    accessory: 'messi_kit',
+    expression: 'smile',
+    colors: ['#38bdf8', '#eab308'],
+    badge: '⚽',
     founderOnly: true,
   },
 ];

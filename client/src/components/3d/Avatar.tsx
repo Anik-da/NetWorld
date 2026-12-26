@@ -323,6 +323,39 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.strokeStyle = 'rgba(138, 86, 52, 0.20)';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cx - 34, eyeY - 38); ctx.quadraticCurveTo(cx, eyeY - 42, cx + 34, eyeY - 38); ctx.stroke();
+  } else if (preset.accessory === 'messi_kit') {
+    // Realistic Leo Messi neat trimmed chestnut-brown full beard, mustache & sharp brow line!
+    const bGrad = ctx.createLinearGradient(cx, eyeY + 18, cx, eyeY + 90);
+    bGrad.addColorStop(0, '#5a3d2b');
+    bGrad.addColorStop(0.6, '#432d1f');
+    bGrad.addColorStop(1, '#2f1e14');
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - 58, eyeY + 16);
+    ctx.quadraticCurveTo(cx - 54, eyeY + 86, cx, eyeY + 92);
+    ctx.quadraticCurveTo(cx + 54, eyeY + 86, cx + 58, eyeY + 16);
+    ctx.lineTo(cx + 42, eyeY + 30);
+    ctx.quadraticCurveTo(cx + 22, eyeY + 46, cx, eyeY + 48);
+    ctx.quadraticCurveTo(cx - 22, eyeY + 46, cx - 42, eyeY + 30);
+    ctx.closePath();
+    ctx.fill();
+    // Fine trimmed beard hair strokes
+    ctx.strokeStyle = 'rgba(30, 18, 12, 0.42)';
+    ctx.lineWidth = 2;
+    for (let bx = -42; bx <= 42; bx += 7) {
+      ctx.beginPath();
+      ctx.moveTo(cx + bx, eyeY + 42);
+      ctx.lineTo(cx + bx * 0.88, eyeY + 72);
+      ctx.stroke();
+    }
+    // Trim mustache
+    ctx.fillStyle = '#4a3222';
+    ctx.beginPath(); ctx.ellipse(cx - 12, eyeY + 25, 16, 6.8, -0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 12, eyeY + 25, 16, 6.8, 0.10, 0, Math.PI * 2); ctx.fill();
+    // Subtle nose bridge shading
+    ctx.strokeStyle = 'rgba(138, 86, 52, 0.28)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(cx, eyeY - 4); ctx.lineTo(cx, eyeY + 13); ctx.stroke();
   }
 
   // Soft cheek blush dots
@@ -683,6 +716,54 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.lineWidth = 2;
     ctx.strokeRect(28, 188, 60, 34);
     ctx.strokeRect(168, 188, 60, 34);
+  } else if (preset.accessory === 'messi_kit') {
+    // Iconic Argentina #10 World Cup Champion Home Jersey (sky-blue & white stripes, 3 stars, gold badge & front #10!)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#38bdf8';
+    [0, 102, 204].forEach((sx) => ctx.fillRect(sx, 0, 52, 256));
+    // Subtle fabric athletic weave
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.03)';
+    for (let y = 0; y < 256; y += 8) ctx.fillRect(0, y, 256, 2);
+    // Crisp dark-navy/black crew neck collar with gold inner rim
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(128, 0, 44, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.arc(128, 0, 34, 0, Math.PI); ctx.fill();
+    // Gold World Champions shield patch (center chest!)
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath(); ctx.roundRect(114, 52, 28, 34, 5); ctx.fill();
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath(); ctx.arc(128, 69, 7, 0, Math.PI * 2); ctx.fill();
+    // 3 Gold Stars + AFA Shield (right chest / viewer's right!)
+    ctx.fillStyle = '#eab308';
+    [176, 192, 208].forEach((sx, i) => {
+      ctx.beginPath(); ctx.arc(sx, i === 1 ? 42 : 48, 4.5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(178, 56, 28, 30);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(178, 56, 28, 30);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(188, 58, 8, 26);
+    // Minimal dark brand stripes on viewer's left chest
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(50, 70, 26, 5);
+    ctx.fillRect(50, 80, 26, 5);
+    // Iconic small chest #10
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.font = '900 42px Inter, sans-serif';
+    ctx.fillText('10', 128, 148);
+    // White shorts waistband & subtle sky-blue trim
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 224, 256, 32);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 222, 256, 5);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -943,6 +1024,52 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       wing.rotation.y = s * -0.22;
       headGroup.add(wing);
     });
+    return;
+  }
+
+  if (preset.headgear === 'messi_hair') {
+    // Realistic chestnut-brown textured Leo Messi crop + faded sideburns + 3D trimmed beard!
+    const mHair = absPlastic('#4a3222', 0.56);
+    const mFade = absPlastic('#5e412e', 0.62);
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.254, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      mHair
+    );
+    crown.position.set(0, 0.285, -0.01);
+    crown.scale.set(1.03, 0.88, 1.05);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    // Subtle textured front swept quiff
+    const quiff = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.20, 6, 10), mHair);
+    quiff.rotation.z = Math.PI / 2 - 0.22;
+    quiff.position.set(0.03, 0.37, 0.145);
+    quiff.castShadow = true;
+    headGroup.add(quiff);
+    // Clean faded back & sideburns tapering smoothly into his 3D beard!
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.232, 0.222, 0.21, 22, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+      mFade
+    );
+    back.position.set(0, 0.23, -0.014);
+    headGroup.add(back);
+    [-0.214, 0.214].forEach((sx) => {
+      const burn = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.18, 0.080), mFade);
+      burn.position.set(sx, 0.16, 0.02);
+      headGroup.add(burn);
+    });
+    // 3D sculpted neat brown beard wrapping jaw & chin!
+    const beardJaw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.224, 0.205, 0.125, 22, 1, false, -Math.PI * 0.42, Math.PI * 0.84),
+      mHair
+    );
+    beardJaw.position.set(0, 0.092, 0.012);
+    beardJaw.castShadow = true;
+    headGroup.add(beardJaw);
+    const chinBeard = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 12), mHair);
+    chinBeard.position.set(0, 0.068, 0.142);
+    chinBeard.scale.set(1.30, 0.68, 0.72);
+    chinBeard.castShadow = true;
+    headGroup.add(chinBeard);
     return;
   }
 
@@ -1208,6 +1335,34 @@ function makeTomanCoatBackTex(): THREE.CanvasTexture {
   return tex;
 }
 
+function makeMessiBackTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#38bdf8';
+  [0, 102, 204].forEach((sx) => ctx.fillRect(sx, 0, 52, 256));
+  // Bold MESSI name arched across shoulders + crisp #10!
+  ctx.fillStyle = '#0f172a';
+  ctx.textAlign = 'center';
+  ctx.font = '800 38px Inter, sans-serif';
+  ctx.fillText('MESSI', 128, 60);
+  ctx.font = '900 132px Inter, sans-serif';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  ctx.strokeText('10', 128, 194);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillText('10', 128, 194);
+  // Subtle shorts trim
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 224, 256, 5);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** Builds the complete glossy ABS brick-minifigure character rig. */
 function buildMinifigure(preset: CharacterPreset): THREE.Group {
   const fig = new THREE.Group();
@@ -1234,6 +1389,16 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const jBackMat = absPlastic('#ea580c', 0.56);
     const jSideMat = absPlastic('#d9480f', 0.56);
     torsoMats = [jSideMat, jSideMat, jSideMat, jSideMat, torsoFrontMat, jBackMat];
+  } else if (preset.accessory === 'messi_kit') {
+    // Iconic Argentina #10 MESSI back print + sky-blue sides!
+    const mBackMat = new THREE.MeshPhysicalMaterial({
+      map: makeMessiBackTex(),
+      roughness: 0.34,
+      metalness: 0.04,
+      clearcoat: 0.28,
+    });
+    const mSideMat = absPlastic('#38bdf8', 0.34);
+    torsoMats = [mSideMat, mSideMat, mSideMat, mSideMat, torsoFrontMat, mBackMat];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---
@@ -1261,6 +1426,11 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const lSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.12, 0.246), sockMat);
     lSock.position.set(0, -0.45, 0);
     lLegPivot.add(lSock);
+  } else if (preset.accessory === 'messi_kit') {
+    // Classic sky-blue & white football socks!
+    const lSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.26, 0.246), absPlastic('#38bdf8', 0.32));
+    lSock.position.set(0, -0.37, 0);
+    lLegPivot.add(lSock);
   }
   body.add(lLegPivot);
 
@@ -1279,6 +1449,10 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const sockMat = absPlastic('#f8fafc', 0.35);
     const rSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.12, 0.246), sockMat);
     rSock.position.set(0, -0.45, 0);
+    rLegPivot.add(rSock);
+  } else if (preset.accessory === 'messi_kit') {
+    const rSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.26, 0.246), absPlastic('#38bdf8', 0.32));
+    rSock.position.set(0, -0.37, 0);
     rLegPivot.add(rSock);
   }
   body.add(rLegPivot);
@@ -1510,6 +1684,30 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     rArmPivot.add(mic);
   }
 
+  // Iconic gold-accented SOCCER BALL held tucked under Leo Messi's right hand/side + subtle sleeve tattoo band!
+  if (preset.accessory === 'messi_kit') {
+    const tatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.098, 0.14, 14), absPlastic('#1e293b', 0.5));
+    tatBand.position.set(0.03, -0.26, 0.02);
+    tatBand.rotation.z = 0.14;
+    tatBand.rotation.x = -0.12;
+    rArmPivot.add(tatBand);
+
+    const ball = new THREE.Group();
+    ball.position.set(0.14, -0.44, 0.16);
+    const ballMesh = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.165, 1),
+      new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.24, metalness: 0.05, clearcoat: 0.65 })
+    );
+    ballMesh.castShadow = true;
+    ball.add(ballMesh);
+    const seams = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.167, 1),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, wireframe: true })
+    );
+    ball.add(seams);
+    rArmPivot.add(ball);
+  }
+
   body.add(lArmPivot);
   body.add(rArmPivot);
 
@@ -1555,6 +1753,9 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   // Iconic short cute kid proportions for Shinchan (5 years old!)
   if (preset.accessory === 'shinchan_outfit') {
     fig.scale.set(0.84, 0.78, 0.84);
+  } else if (preset.accessory === 'messi_kit') {
+    // Agile striker build
+    fig.scale.set(0.95, 0.94, 0.95);
   }
   // Raised tailored mandarin collar around neck for Modi Ji's saffron Nehru jacket
   if (preset.accessory === 'modi_jacket') {

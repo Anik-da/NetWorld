@@ -263,6 +263,7 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
       samay: 'witkoushik@gmail.com',
       shinchan: 'yashlashkare47@gmail.com',
       modiji: '26f3001262@ds.study.iitm.ac.in',
+      messi: 'tanmaypawartp45@gmail.com',
     };
     const requestedStyle = b.avatar_style ?? current.avatar_style ?? 'default';
     const requiredEmail = EXCLUSIVE_OWNERS[requestedStyle];
