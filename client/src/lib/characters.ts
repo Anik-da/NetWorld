@@ -44,6 +44,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: 'yashlashkare47@gmail.com',
     characterIds: ['shinchan'],
   },
+  {
+    id: 'cofounder-modi',
+    label: 'Co-Founder Exclusives · IITM',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: '26f3001262@ds.study.iitm.ac.in',
+    characterIds: ['modiji'],
+  },
 ];
 
 export type HeadgearType =
@@ -62,7 +69,8 @@ export type HeadgearType =
   | 'ironman_helmet'
   | 'thor_hair'
   | 'samay_curly'
-  | 'shinchan_buzz';
+  | 'shinchan_buzz'
+  | 'modi_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -79,7 +87,8 @@ export type AccessoryType =
   | 'ironman_armor'
   | 'thor_armor'
   | 'samay_flannel'
-  | 'shinchan_outfit';
+  | 'shinchan_outfit'
+  | 'modi_jacket';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -366,6 +375,23 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'grin',
     colors: ['#ef4444', '#facc15'],
     badge: '⭐',
+    founderOnly: true,
+  },
+  {
+    id: 'modiji',
+    name: 'Modi Ji',
+    role: 'Co-Founder Exclusive',
+    skin: '#e5b892',
+    torso: '#f8fafc',
+    torsoAccent: '#ea580c',
+    legs: '#f1f5f9',
+    hair: '#e2e8f0',
+    shoes: '#1e293b',
+    headgear: 'modi_hair',
+    accessory: 'modi_jacket',
+    expression: 'smile',
+    colors: ['#ea580c', '#f8fafc'],
+    badge: '🪷',
     founderOnly: true,
   },
 ];

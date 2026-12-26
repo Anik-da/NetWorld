@@ -91,6 +91,9 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'modi_hair' && (
+        <path d="M39 32 Q42 14 60 15 Q78 14 81 32 Q70 25 60 26 Q50 25 39 32 Z" fill="#e2e8f0" />
+      )}
       {preset.headgear === 'shinchan_buzz' && (
         <>
           <path d="M39 30 Q42 15 60 15 Q78 15 81 30 Z" fill="#0c0d10" />
@@ -163,6 +166,15 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
             <path d="M64 37 Q68 33 72 37" stroke="#18181b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           ) : (
             <circle cx="68" cy="37" r="3" fill={preset.accessory === 'thor_armor' ? '#38bdf8' : '#18181b'} />
+          )}
+          {preset.accessory === 'modi_jacket' && (
+            <>
+              {/* Neat white beard & mustache + thin rectangular spectacles */}
+              <path d="M43 43 Q45 57 60 57 Q75 57 77 43 Q69 50 60 50 Q51 50 43 43 Z" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="0.8" />
+              <rect x="44" y="33" width="13" height="8" fill="none" stroke="#64748b" strokeWidth="1.2" />
+              <rect x="63" y="33" width="13" height="8" fill="none" stroke="#64748b" strokeWidth="1.2" />
+              <line x1="57" y1="37" x2="63" y2="37" stroke="#64748b" strokeWidth="1.2" />
+            </>
           )}
           {preset.accessory === 'samay_flannel' && (
             <path d="M44 43 Q46 56 60 56 Q74 56 76 43 Q69 49 60 49 Q51 49 44 43 Z" fill="#1b1411" />
@@ -280,6 +292,18 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'modi_jacket' && (
+        <>
+          {/* Saffron Nehru waistcoat over crisp white kurta + pocket square */}
+          <rect x="37" y="57" width="46" height="44" fill="#ea580c" />
+          <rect x="55" y="57" width="10" height="8" fill="#f8fafc" />
+          <line x1="60" y1="65" x2="60" y2="101" stroke="#c2410c" strokeWidth="1.6" />
+          <circle cx="60" cy="71" r="1.5" fill="#fed7aa" />
+          <circle cx="60" cy="81" r="1.5" fill="#fed7aa" />
+          <circle cx="60" cy="91" r="1.5" fill="#fed7aa" />
+          <polygon points="69,71 73,65 77,71" fill="#ffffff" />
         </>
       )}
       {preset.accessory === 'shinchan_outfit' && (

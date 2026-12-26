@@ -220,7 +220,12 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
   }
 
   // Expressive eyebrows
-  ctx.strokeStyle = preset.accessory === 'thor_armor' ? '#9e7630' : '#1b1613';
+  ctx.strokeStyle =
+    preset.accessory === 'thor_armor'
+      ? '#9e7630'
+      : preset.accessory === 'modi_jacket'
+      ? '#cbd5e1'
+      : '#1b1613';
   ctx.lineWidth = preset.accessory === 'samay_flannel' ? 9 : 7;
   ctx.lineCap = 'round';
   if (preset.expression === 'cool' || preset.expression === 'calm') {
@@ -275,6 +280,23 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.beginPath();
     ctx.ellipse(cx, eyeY + 27, 26, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
+  } else if (preset.accessory === 'modi_jacket') {
+    // Neat full white trimmed beard & mustache
+    ctx.fillStyle = '#f1f5f9';
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 58, eyeY + 20);
+    ctx.quadraticCurveTo(cx - 54, eyeY + 90, cx, eyeY + 94);
+    ctx.quadraticCurveTo(cx + 54, eyeY + 90, cx + 58, eyeY + 20);
+    ctx.lineTo(cx + 44, eyeY + 34);
+    ctx.quadraticCurveTo(cx, eyeY + 48, cx - 44, eyeY + 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx, eyeY + 26, 30, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // Soft cheek blush dots
@@ -317,6 +339,13 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillStyle = 'rgba(255,255,255,0.28)';
     ctx.fillRect(cx - eyeGap - 14, eyeY - 11, 10, 6);
     ctx.fillRect(cx + eyeGap - 14, eyeY - 11, 10, 6);
+  } else if (preset.accessory === 'modi_jacket') {
+    // Thin rimless rectangular spectacles
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(cx - eyeGap - 23, eyeY - 14, 46, 26);
+    ctx.strokeRect(cx + eyeGap - 23, eyeY - 14, 46, 26);
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap + 23, eyeY - 2); ctx.lineTo(cx + eyeGap - 23, eyeY - 2); ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -563,6 +592,28 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.strokeStyle = '#ca8a04';
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(0, 208); ctx.lineTo(256, 208); ctx.stroke();
+  } else if (preset.accessory === 'modi_jacket') {
+    // Classic crisp white kurta beneath iconic saffron sleeveless Nehru waistcoat (Modi jacket)!
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(10, 0, 236, 244);
+    // Mandarin band collar + crisp center white kurta peek
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(112, 0, 32, 34);
+    ctx.strokeStyle = '#c2410c';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(128, 34); ctx.lineTo(128, 244); ctx.stroke();
+    // Classic jacket buttons
+    [54, 92, 130, 168, 206].forEach((by) => {
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath(); ctx.arc(128, by, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    // Left chest pocket + crisp white folded pocket square
+    ctx.fillStyle = '#c2410c';
+    ctx.fillRect(162, 68, 52, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(170, 68); ctx.lineTo(188, 52); ctx.lineTo(206, 68); ctx.closePath(); ctx.fill();
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -823,6 +874,31 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       wing.rotation.y = s * -0.22;
       headGroup.add(wing);
     });
+    return;
+  }
+
+  if (preset.headgear === 'modi_hair') {
+    // Neat swept-back silver-white hair with classic clean forehead parting
+    const wHair = absPlastic('#e2e8f0', 0.36);
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.254, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      wHair
+    );
+    crown.position.set(0, 0.285, -0.01);
+    crown.scale.set(1.03, 0.86, 1.05);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.236, 0.228, 0.22, 20, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+      wHair
+    );
+    back.position.set(0, 0.23, -0.015);
+    headGroup.add(back);
+    const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.24, 6, 10), wHair);
+    wave.rotation.z = Math.PI / 2 - 0.14;
+    wave.position.set(0.0, 0.365, 0.155);
+    wave.castShadow = true;
+    headGroup.add(wave);
     return;
   }
 
