@@ -9,6 +9,7 @@ import {
   verifyBeforeUpdateEmail,
   EmailAuthProvider,
   reauthenticateWithCredential,
+  sendPasswordResetEmail,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
@@ -69,7 +70,7 @@ function formatFirebaseError(err: any): string {
     return 'Popup blocked by browser — switching to redirect sign-in...';
   }
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-    return 'Invalid email or password.';
+    return 'Invalid email or password. If you signed in with Google before, click "Continue with Google" above — or click "Set / Forgot password?" below.';
   }
   if (code === 'auth/email-already-in-use') {
     return 'An account with this email already exists. Please sign in instead.';
@@ -191,6 +192,16 @@ export function firebaseUpdateProfile(uid: string, patch: Partial<NetWorldUserPr
   void setDoc(doc(db, 'users', uid), { ...patch, updated_at: new Date().toISOString() }, { merge: true }).catch(() => {});
   if (patch.display_name && auth.currentUser) {
     void updateProfile(auth.currentUser, { displayName: patch.display_name }).catch(() => {});
+  }
+}
+
+export async function firebaseResetPassword(email: string): Promise<void> {
+  const clean = email.trim();
+  if (!clean) throw new Error('Enter your email address first.');
+  try {
+    await sendPasswordResetEmail(auth, clean);
+  } catch (err: any) {
+    throw new Error(formatFirebaseError(err));
   }
 }
 

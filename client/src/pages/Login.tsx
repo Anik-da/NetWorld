@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import { useStore } from '@/lib/store';
-import { firebaseSignIn, firebaseGoogleSignIn } from '@/lib/firebase';
+import { firebaseSignIn, firebaseGoogleSignIn, firebaseResetPassword } from '@/lib/firebase';
 import LoginStage3D from '@/components/3d/LoginStage3D';
 
 export default function Login() {
@@ -46,6 +46,27 @@ export default function Login() {
       navigate('/world');
     } catch (err: any) {
       setError(err.message || 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword() {
+    setError('');
+    if (!email.trim()) {
+      setError('Enter your email above first, then click Set / Forgot password.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await firebaseResetPassword(email);
+      add({
+        title: 'Password link sent!',
+        description: `Check ${email.trim()} to set or reset your password.`,
+        variant: 'success',
+      });
+    } catch (err: any) {
+      setError(err.message || 'Could not send reset link.');
     } finally {
       setLoading(false);
     }
@@ -141,6 +162,16 @@ export default function Login() {
               <form onSubmit={handleSubmit} className="space-y-3.5">
                 <Input label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
                 <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <div className="flex justify-end -mt-1">
+                  <button
+                    type="button"
+                    onClick={handleResetPassword}
+                    disabled={loading}
+                    className="text-[11px] text-[#e6be82] hover:text-[#f5d7a8] hover:underline disabled:opacity-50"
+                  >
+                    Set / Forgot password?
+                  </button>
+                </div>
                 {error && (
                   <p className="text-xs text-red-300 bg-red-500/10 border border-red-400/25 rounded-xl px-3 py-2">
                     {error}
