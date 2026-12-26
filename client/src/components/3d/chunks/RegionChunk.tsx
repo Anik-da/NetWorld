@@ -26,26 +26,141 @@ export interface IslandDef {
   openings: { n?: boolean; s?: boolean; e?: boolean; w?: boolean };
 }
 
+export interface BridgeDef {
+  fromId: string;
+  toId: string;
+}
+
 export const ISLAND_HALF = 26;
-export const ISLAND_SPACING = 84; // 84 - 52 = 32m ocean bridge span
+export const ISLAND_SPACING = 84; // 84 - 52 = 32m primary cardinal ocean bridge span
 export const BRIDGE_HALF_WIDTH = 3.8; // 7.6m wide walkable promenade bridge
 
+/**
+ * Exact 1 + 4 + 8 branching network matching the hand-drawn structural blueprint:
+ * - 1 Main Central Hub (Welcome Plaza)
+ * - 4 Primary Intermediate Hubs (N, S, E, W)
+ * - 8 Outer Secondary Branch Destinations (2 diagonal Y-branches from each intermediate hub)
+ */
 export const CAMPUS_ISLANDS: IslandDef[] = [
-  // Original 5 core islands (with ALL bridge doorways seamlessly open!)
-  { id: 'region-plaza-1', name: 'Welcome Plaza', type: 'plaza', cx: 0, cz: 0, openings: { n: true, s: true, e: true, w: true } },
-  { id: 'region-conference-1', name: 'Conference Center', type: 'conference', cx: 0, cz: -ISLAND_SPACING, openings: { s: true, e: true, w: true } },
-  { id: 'region-lounge-1', name: 'Networking Lounge', type: 'lounge', cx: ISLAND_SPACING, cz: 0, openings: { w: true, n: true, s: true, e: true } },
-  { id: 'region-hub-1', name: 'Innovation Hub', type: 'hub', cx: -ISLAND_SPACING, cz: 0, openings: { e: true, n: true, s: true, w: true } },
-  { id: 'region-outdoor-1', name: 'Outdoor Gardens', type: 'outdoor', cx: 0, cz: ISLAND_SPACING, openings: { n: true, e: true, w: true } },
-  // 4 corner islands — each with a completely DISTINCT realistic architectural theme!
-  { id: 'region-observatory-1', name: 'Marina Observatory', type: 'observatory', cx: ISLAND_SPACING, cz: -ISLAND_SPACING, openings: { s: true, w: true } },
-  { id: 'region-arcade-1', name: 'Zen Tea Pavilion', type: 'arcade', cx: -ISLAND_SPACING, cz: -ISLAND_SPACING, openings: { s: true, e: true } },
-  { id: 'region-lagoon-1', name: 'Infinity Lagoon', type: 'lagoon', cx: ISLAND_SPACING, cz: ISLAND_SPACING, openings: { n: true, w: true } },
-  { id: 'region-crystal-1', name: 'Sunset Art Gallery', type: 'crystal', cx: -ISLAND_SPACING, cz: ISLAND_SPACING, openings: { n: true, e: true } },
-  // 2 extended outer wing islands: ONE crazy Party Festival + ONE serene Forest Retreat!
-  { id: 'region-party-1', name: 'Solaris Party Arena', type: 'party', cx: ISLAND_SPACING * 2, cz: 0, openings: { w: true } },
-  { id: 'region-aurora-1', name: 'Redwood Overlook', type: 'aurora', cx: -ISLAND_SPACING * 2, cz: 0, openings: { e: true } },
+  // 1 Main Central Hub
+  { id: 'region-plaza-1', name: 'Welcome Plaza', type: 'plaza', cx: 0, cz: 0, openings: {} },
+  // 4 Primary Intermediate Hubs (N, S, E, W)
+  { id: 'region-conference-1', name: 'Conference Center', type: 'conference', cx: 0, cz: -84, openings: {} },
+  { id: 'region-outdoor-1', name: 'Outdoor Gardens', type: 'outdoor', cx: 0, cz: 84, openings: {} },
+  { id: 'region-lounge-1', name: 'Networking Lounge', type: 'lounge', cx: 84, cz: 0, openings: {} },
+  { id: 'region-hub-1', name: 'Innovation Hub', type: 'hub', cx: -84, cz: 0, openings: {} },
+  // 2 Branches from NORTH Hub (Conference Center)
+  { id: 'region-arcade-1', name: 'Zen Tea Pavilion', type: 'arcade', cx: -56, cz: -158, openings: {} },
+  { id: 'region-observatory-1', name: 'Marina Observatory', type: 'observatory', cx: 56, cz: -158, openings: {} },
+  // 2 Branches from SOUTH Hub (Outdoor Gardens)
+  { id: 'region-crystal-1', name: 'Sunset Art Gallery', type: 'crystal', cx: -56, cz: 158, openings: {} },
+  { id: 'region-lagoon-1', name: 'Infinity Lagoon', type: 'lagoon', cx: 56, cz: 158, openings: {} },
+  // 2 Branches from EAST Hub (Networking Lounge)
+  { id: 'region-party-1', name: 'Solaris Party Arena', type: 'party', cx: 158, cz: -56, openings: {} },
+  { id: 'region-harbor-1', name: 'Harbor Terrace', type: 'observatory', cx: 158, cz: 56, openings: {} },
+  // 2 Branches from WEST Hub (Innovation Hub)
+  { id: 'region-aurora-1', name: 'Redwood Overlook', type: 'aurora', cx: -158, cz: -56, openings: {} },
+  { id: 'region-courtyard-1', name: 'Botanical Courtyard', type: 'lagoon', cx: -158, cz: 56, openings: {} },
 ];
+
+export const CAMPUS_BRIDGES: BridgeDef[] = [
+  // 4 Primary cardinal connections from Central Hub
+  { fromId: 'region-plaza-1', toId: 'region-conference-1' },
+  { fromId: 'region-plaza-1', toId: 'region-outdoor-1' },
+  { fromId: 'region-plaza-1', toId: 'region-lounge-1' },
+  { fromId: 'region-plaza-1', toId: 'region-hub-1' },
+  // 2 North Y-branches
+  { fromId: 'region-conference-1', toId: 'region-arcade-1' },
+  { fromId: 'region-conference-1', toId: 'region-observatory-1' },
+  // 2 South Y-branches
+  { fromId: 'region-outdoor-1', toId: 'region-crystal-1' },
+  { fromId: 'region-outdoor-1', toId: 'region-lagoon-1' },
+  // 2 East Y-branches
+  { fromId: 'region-lounge-1', toId: 'region-party-1' },
+  { fromId: 'region-lounge-1', toId: 'region-harbor-1' },
+  // 2 West Y-branches
+  { fromId: 'region-hub-1', toId: 'region-aurora-1' },
+  { fromId: 'region-hub-1', toId: 'region-courtyard-1' },
+];
+
+export interface BridgeGeometry {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  fromId: string;
+  toId: string;
+  fromEdge: 'n' | 's' | 'e' | 'w';
+  fromOffset: number;
+  toEdge: 'n' | 's' | 'e' | 'w';
+  toOffset: number;
+}
+
+/** Exact ray-square exit point on an island edge facing target point (tx, tz). */
+function edgeExit(isl: IslandDef, tx: number, tz: number, inset = 0) {
+  const dx = tx - isl.cx;
+  const dz = tz - isl.cz;
+  const h = ISLAND_HALF - inset;
+  const sx = Math.abs(dx) > 1e-4 ? h / Math.abs(dx) : Infinity;
+  const sz = Math.abs(dz) > 1e-4 ? h / Math.abs(dz) : Infinity;
+  const t = Math.min(sx, sz);
+  const px = isl.cx + dx * t;
+  const pz = isl.cz + dz * t;
+  let edge: 'n' | 's' | 'e' | 'w';
+  let offset: number;
+  if (sx < sz) {
+    edge = dx > 0 ? 'e' : 'w';
+    offset = pz - isl.cz;
+  } else {
+    edge = dz > 0 ? 's' : 'n';
+    offset = px - isl.cx;
+  }
+  return { x: px, z: pz, edge, offset };
+}
+
+export const COMPUTED_BRIDGES: BridgeGeometry[] = CAMPUS_BRIDGES.map(({ fromId, toId }) => {
+  const a = CAMPUS_ISLANDS.find((i) => i.id === fromId)!;
+  const b = CAMPUS_ISLANDS.find((i) => i.id === toId)!;
+  const ea = edgeExit(a, b.cx, b.cz, 0.2);
+  const eb = edgeExit(b, a.cx, a.cz, 0.2);
+  return {
+    ax: ea.x,
+    az: ea.z,
+    bx: eb.x,
+    bz: eb.z,
+    fromId,
+    toId,
+    fromEdge: ea.edge,
+    fromOffset: ea.offset,
+    toEdge: eb.edge,
+    toOffset: eb.offset,
+  };
+});
+
+function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const len2 = vx * vx + vz * vz;
+  if (len2 < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len2));
+  return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+}
+
+export function isPointOnAnyIsland(x: number, z: number, margin = 0): boolean {
+  const h = ISLAND_HALF - margin;
+  for (const isl of CAMPUS_ISLANDS) {
+    if (Math.abs(x - isl.cx) <= h && Math.abs(z - isl.cz) <= h) return true;
+  }
+  return false;
+}
+
+export function isPointOnAnyBridge(x: number, z: number, margin = 0): boolean {
+  const hw = BRIDGE_HALF_WIDTH - margin;
+  for (const br of COMPUTED_BRIDGES) {
+    if (distToSegment(x, z, br.ax, br.az, br.bx, br.bz) <= hw) return true;
+  }
+  return false;
+}
 
 export interface SeatSpot {
   id: string;
@@ -105,7 +220,8 @@ function addBox(
 }
 
 /**
- * Adds a glass balustrade with real open doorways where ocean bridges connect.
+ * Adds a glass balustrade with real open doorways precisely matching every connected bridge
+ * (supports both orthogonal cardinal entrances AND angled diagonal Y-branch entrances!).
  */
 function addIslandBalustrade(
   group: THREE.Group,
@@ -113,7 +229,7 @@ function addIslandBalustrade(
   cx: number,
   cz: number,
   half: number,
-  openings: IslandDef['openings']
+  edgeGaps: Record<'n' | 's' | 'e' | 'w', Array<[number, number]>>
 ) {
   const curbMat = makeMat(0x282c33, { roughness: 0.65, metalness: 0.15 });
   const glassMat = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.24 });
@@ -124,13 +240,25 @@ function addIslandBalustrade(
   // Thick stone foundation dropping into the ocean below
   addBox(group, span + 1.2, 3.6, span + 1.2, cx, -1.82, cz, skirtMat, false, false);
 
-  const gap = BRIDGE_HALF_WIDTH + 0.15;
+  function subtractGaps(gaps: Array<[number, number]>): Array<[number, number]> {
+    let segs: Array<[number, number]> = [[-half, half]];
+    for (const [ga, gb] of gaps) {
+      const next: Array<[number, number]> = [];
+      for (const [sa, sb] of segs) {
+        if (gb <= sa || ga >= sb) {
+          next.push([sa, sb]);
+        } else {
+          if (ga - sa > 0.6) next.push([sa, ga]);
+          if (sb - gb > 0.6) next.push([gb, sb]);
+        }
+      }
+      segs = next;
+    }
+    return segs;
+  }
 
-  function buildEdge(axis: 'x' | 'z', side: -1 | 1, isOpen: boolean) {
-    const segs: Array<[number, number]> = isOpen
-      ? [[-half, -gap], [gap, half]]
-      : [[-half, half]];
-
+  function buildEdge(axis: 'x' | 'z', side: -1 | 1, gaps: Array<[number, number]>) {
+    const segs = subtractGaps(gaps);
     segs.forEach(([a, b]) => {
       const len = b - a;
       const mid = (a + b) / 2;
@@ -160,15 +288,15 @@ function addIslandBalustrade(
     });
   }
 
-  buildEdge('x', -1, !!openings.n);
-  buildEdge('x', 1, !!openings.s);
-  buildEdge('z', -1, !!openings.w);
-  buildEdge('z', 1, !!openings.e);
+  buildEdge('x', -1, edgeGaps.n);
+  buildEdge('x', 1, edgeGaps.s);
+  buildEdge('z', -1, edgeGaps.w);
+  buildEdge('z', 1, edgeGaps.e);
 }
 
 /**
- * Builds a sleek ocean promenade bridge linking two adjacent islands with
- * smoked cedar decking, glass balustrades, bronze rails, support piers, and warm bollards.
+ * Builds a sleek ocean promenade bridge linking ANY two island edges at ANY angle
+ * (orthogonal OR diagonal Y-branch!) using the exact existing cedar, steel, glass & bronze style.
  */
 function addOceanBridge(
   group: THREE.Group,
@@ -180,70 +308,51 @@ function addOceanBridge(
   toZ: number,
   deckMat: THREE.Material
 ) {
-  const isNS = Math.abs(toZ - fromZ) > Math.abs(toX - fromX);
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  const length = Math.hypot(dx, dz);
   const midX = (fromX + toX) / 2;
   const midZ = (fromZ + toZ) / 2;
-  const length = isNS ? Math.abs(toZ - fromZ) : Math.abs(toX - fromX);
+  const angleY = Math.atan2(dx, dz); // local +Z points along bridge direction!
   const width = BRIDGE_HALF_WIDTH * 2;
 
   const steelMat = makeMat(0x23272e, { roughness: 0.4, metalness: 0.85 });
   const glassMat = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.25 });
   const railMat = makeMat(0xb8925a, { roughness: 0.3, metalness: 0.9 });
 
-  if (isNS) {
-    // Deck & structural steel underside beam
-    addBox(group, width, 0.16, length + 0.8, midX, -0.05, midZ, deckMat, true, false);
-    addBox(group, width + 0.4, 0.34, length + 0.6, midX, -0.28, midZ, steelMat, false, true);
-    // Side glass rails + bronze handrails
+  const bg = new THREE.Group();
+  bg.position.set(midX, 0, midZ);
+  bg.rotation.y = angleY;
+
+  // Deck & structural steel underside beam (extended slightly inward at both ends for seamless docking!)
+  addBox(bg, width, 0.16, length + 3.2, 0, -0.05, 0, deckMat, true, false);
+  addBox(bg, width + 0.4, 0.34, length + 2.8, 0, -0.28, 0, steelMat, false, true);
+
+  // Side glass rails + bronze handrails
+  [-1, 1].forEach((s) => {
+    const rx = s * BRIDGE_HALF_WIDTH;
+    addBox(bg, 0.06, 0.95, length + 0.4, rx, 0.56, 0, glassMat, false, false);
+    addBox(bg, 0.11, 0.06, length + 0.4, rx, 1.06, 0, railMat, false, true);
+  });
+
+  // Support piers dipping into ocean + warm bridge bollards along the span
+  [-0.32, 0, 0.32].forEach((t) => {
+    const lz = t * length;
     [-1, 1].forEach((s) => {
-      const rx = midX + s * BRIDGE_HALF_WIDTH;
-      addBox(group, 0.06, 0.95, length, rx, 0.56, midZ, glassMat, false, false);
-      addBox(group, 0.11, 0.06, length, rx, 1.06, midZ, railMat, false, true);
-      colliders.push({
-        minX: rx - 0.35,
-        maxX: rx + 0.35,
-        minZ: midZ - length / 2,
-        maxZ: midZ + length / 2,
-      });
+      const lx = s * (BRIDGE_HALF_WIDTH - 0.4);
+      const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.6, 14), steelMat);
+      pier.position.set(lx, -2.0, lz);
+      pier.userData = { procedural: true };
+      bg.add(pier);
+
+      // Compute world position for lantern placement
+      const wx = midX + Math.cos(angleY) * (s * (BRIDGE_HALF_WIDTH - 0.45)) + Math.sin(angleY) * lz;
+      const wz = midZ - Math.sin(angleY) * (s * (BRIDGE_HALF_WIDTH - 0.45)) + Math.cos(angleY) * lz;
+      placeGLB(group, colliders, swayingTrees, 'lantern', wx, wz, angleY, 0.92);
     });
-    // Support piers dipping into ocean + warm bridge bollards
-    [-0.3, 0, 0.3].forEach((t) => {
-      const pz = midZ + t * length;
-      [-1, 1].forEach((s) => {
-        const px = midX + s * (BRIDGE_HALF_WIDTH - 0.4);
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.6, 14), steelMat);
-        pier.position.set(px, -2.0, pz);
-        pier.userData = { procedural: true };
-        group.add(pier);
-        placeGLB(group, colliders, swayingTrees, 'lantern', midX + s * (BRIDGE_HALF_WIDTH - 0.45), pz, 0, 0.92);
-      });
-    });
-  } else {
-    addBox(group, length + 0.8, 0.16, width, midX, -0.05, midZ, deckMat, true, false);
-    addBox(group, length + 0.6, 0.34, width + 0.4, midX, -0.28, midZ, steelMat, false, true);
-    [-1, 1].forEach((s) => {
-      const rz = midZ + s * BRIDGE_HALF_WIDTH;
-      addBox(group, length, 0.95, 0.06, midX, 0.56, rz, glassMat, false, false);
-      addBox(group, length, 0.06, 0.11, midX, 1.06, rz, railMat, false, true);
-      colliders.push({
-        minX: midX - length / 2,
-        maxX: midX + length / 2,
-        minZ: rz - 0.35,
-        maxZ: rz + 0.35,
-      });
-    });
-    [-0.3, 0, 0.3].forEach((t) => {
-      const px = midX + t * length;
-      [-1, 1].forEach((s) => {
-        const pz = midZ + s * (BRIDGE_HALF_WIDTH - 0.4);
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.6, 14), steelMat);
-        pier.position.set(px, -2.0, pz);
-        pier.userData = { procedural: true };
-        group.add(pier);
-        placeGLB(group, colliders, swayingTrees, 'lantern', px, midZ + s * (BRIDGE_HALF_WIDTH - 0.45), 0, 0.92);
-      });
-    });
-  }
+  });
+
+  group.add(bg);
 }
 
 function addWayfindingMonolith(parent: THREE.Group, title: string, subtitle: string, pos: [number, number, number], rotY = 0) {
@@ -365,61 +474,50 @@ function placeGLB(
  * Returns the exact architectural floor elevation Y at any world coordinate (x, z).
  */
 export function getGroundHeight(x: number, z: number): number {
-  // Welcome Plaza Rotunda (0, 0)
-  if (Math.hypot(x, z) <= 30) {
-    const dRot = Math.hypot(x, z + 2);
-    if (dRot <= 10.7) return 0.50;
-    if (dRot <= 11.35) return 0.28;
-    return 0;
-  }
-  // Sky Conservatory (+84, 0)
-  const lx = x - ISLAND_SPACING;
-  if (Math.abs(lx) <= 28 && Math.abs(z) <= 28) {
-    if (Math.abs(lx) <= 9.8 && z >= -11.0 && z <= 3.0) return 0.42;
-    return 0;
-  }
-  // Conference Amphitheater (0, -84)
-  const cz = z + ISLAND_SPACING;
-  if (Math.abs(x) <= 28 && Math.abs(cz) <= 28) {
-    if (Math.abs(x) <= 11.0) {
-      for (let row = 1; row < 4; row++) {
-        if (Math.abs(cz - row * 3.0) <= 1.45) return row * 0.12;
+  for (const isl of CAMPUS_ISLANDS) {
+    const lx = x - isl.cx;
+    const lz = z - isl.cz;
+    if (Math.abs(lx) > 28 || Math.abs(lz) > 28) continue;
+
+    if (isl.type === 'plaza') {
+      const dRot = Math.hypot(lx, lz + 2);
+      if (dRot <= 10.7) return 0.50;
+      if (dRot <= 11.35) return 0.28;
+      return 0;
+    }
+    if (isl.type === 'lounge') {
+      if (Math.abs(lx) <= 9.8 && lz >= -11.0 && lz <= 3.0) return 0.42;
+      return 0;
+    }
+    if (isl.type === 'conference') {
+      if (Math.abs(lx) <= 11.0) {
+        for (let row = 1; row < 4; row++) {
+          if (Math.abs(lz - row * 3.0) <= 1.45) return row * 0.12;
+        }
       }
+      return 0;
     }
-    return 0;
-  }
-  // Outdoor Gardens (0, +84)
-  const oz = z - ISLAND_SPACING;
-  if (Math.abs(x) <= 28 && Math.abs(oz) <= 28) {
-    if (Math.abs(x) <= 2.2 || Math.abs(oz) <= 2.2) return 0.08;
-    return 0;
-  }
-  // Sky Observatory (+84, -84) — elevated central celestial ring plinth
-  const obx = x - ISLAND_SPACING;
-  const obz = z + ISLAND_SPACING;
-  if (Math.abs(obx) <= 28 && Math.abs(obz) <= 28) {
-    if (Math.hypot(obx, obz) <= 13.0) return 0.36;
-    return 0;
-  }
-  // Crystal Sunset Deck (-84, +84) — climbable ramp & elevated panoramic lookout deck (y = 2.4m!)
-  const crx = x + ISLAND_SPACING;
-  const crz = z - ISLAND_SPACING;
-  if (Math.abs(crx) <= 28 && Math.abs(crz) <= 28) {
-    // South lookout deck platform: x in [-10..10], z in [11..21]
-    if (Math.abs(crx) <= 9.5 && crz >= 11.0 && crz <= 21.0) return 2.4;
-    // Smooth walkable east ramp climbing from x=16.5 (y=0) up to x=9.5 (y=2.4)
-    if (crx > 9.5 && crx <= 17.5 && crz >= 12.2 && crz <= 17.8) {
-      const t = Math.max(0, Math.min(1, (17.5 - crx) / 8.0));
-      return t * 2.4;
+    if (isl.type === 'outdoor') {
+      if (Math.abs(lx) <= 2.2 || Math.abs(lz) <= 2.2) return 0.08;
+      return 0;
     }
-    return 0;
-  }
-  // Aurora Sky Garden (-168, 0) — elevated panoramic viewing balcony (y = 2.0m!) & walkable ramp
-  const aux = x + ISLAND_SPACING * 2;
-  if (Math.abs(aux) <= 28 && Math.abs(z) <= 28) {
-    if (aux >= -20.0 && aux <= -10.0 && Math.abs(z) <= 7.5) return 2.0;
-    if (aux > -10.0 && aux <= -2.0 && Math.abs(z) <= 3.0) {
-      return Math.max(0, Math.min(1, (-2.0 - aux) / 8.0)) * 2.0;
+    if (isl.type === 'observatory') {
+      if (Math.hypot(lx, lz) <= 13.0) return 0.36;
+      return 0;
+    }
+    if (isl.type === 'crystal') {
+      if (Math.abs(lx) <= 9.5 && lz >= 11.0 && lz <= 21.0) return 2.4;
+      if (lx > 9.5 && lx <= 17.5 && lz >= 12.2 && lz <= 17.8) {
+        return Math.max(0, Math.min(1, (17.5 - lx) / 8.0)) * 2.4;
+      }
+      return 0;
+    }
+    if (isl.type === 'aurora') {
+      if (lx >= -20.0 && lx <= -10.0 && Math.abs(lz) <= 7.5) return 2.0;
+      if (lx > -10.0 && lx <= -2.0 && Math.abs(lz) <= 3.0) {
+        return Math.max(0, Math.min(1, (-2.0 - lx) / 8.0)) * 2.0;
+      }
+      return 0;
     }
     return 0;
   }
@@ -582,8 +680,20 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
   const span = ISLAND_HALF * 2;
 
+  // Precompute exact doorway gaps along every island's 4 edges from COMPUTED_BRIDGES
+  const gapMap = new Map<string, Record<'n' | 's' | 'e' | 'w', Array<[number, number]>>>();
+  const ensureGap = (id: string) => {
+    if (!gapMap.has(id)) gapMap.set(id, { n: [], s: [], e: [], w: [] });
+    return gapMap.get(id)!;
+  };
+  for (const br of COMPUTED_BRIDGES) {
+    const halfGap = BRIDGE_HALF_WIDTH + 1.4; // generous clearance for angled diagonal walkways!
+    ensureGap(br.fromId)[br.fromEdge].push([br.fromOffset - halfGap, br.fromOffset + halfGap]);
+    ensureGap(br.toId)[br.toEdge].push([br.toOffset - halfGap, br.toOffset + halfGap]);
+  }
+
   for (const isl of CAMPUS_ISLANDS) {
-    const { cx, cz, type, openings } = isl;
+    const { cx, cz, type } = isl;
     const groundMat =
       type === 'outdoor' || type === 'lagoon' || type === 'aurora'
         ? makeMat(0xffffff, { ...meadowPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.65 })
@@ -602,7 +712,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     floor.userData = { procedural: true };
     group.add(floor);
 
-    addIslandBalustrade(group, colliders, cx, cz, ISLAND_HALF, openings);
+    addIslandBalustrade(group, colliders, cx, cz, ISLAND_HALF, ensureGap(isl.id));
 
     // Corner sculpted Mediterranean olive trees (in neat stone tree wells) on every island
     [[-21, -21, 0.2, 1.08], [21, -21, 1.4, 1.02], [-21, 21, 2.5, 0.98], [21, 21, 3.8, 1.06]].forEach(([dx, dz, rot, sc]) => {
@@ -1264,35 +1374,10 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
   // --- GPU Instancing: ~760 coastal flora, shrubs, river stones & glowing pond lilies in just 5 draw calls! ---
   addInstancedCoastalFlora(group, meadowPBR, concPBR);
 
-  // --- 4 Inner Ocean Promenade Bridges (Original 5 Islands) ---
-  // North Bridge: Plaza <-> Conference Center
-  addOceanBridge(group, colliders, swayingTrees, 0, -ISLAND_HALF, 0, -ISLAND_SPACING + ISLAND_HALF, bridgeCedarMat);
-  // South Bridge: Plaza <-> Outdoor Gardens
-  addOceanBridge(group, colliders, swayingTrees, 0, ISLAND_HALF, 0, ISLAND_SPACING - ISLAND_HALF, bridgeCedarMat);
-  // East Bridge: Plaza <-> Networking Lounge
-  addOceanBridge(group, colliders, swayingTrees, ISLAND_HALF, 0, ISLAND_SPACING - ISLAND_HALF, 0, bridgeCedarMat);
-  // West Bridge: Plaza <-> Innovation Hub
-  addOceanBridge(group, colliders, swayingTrees, -ISLAND_HALF, 0, -ISLAND_SPACING + ISLAND_HALF, 0, bridgeCedarMat);
-
-  // --- 8 Outer Ocean Ring Bridges connecting all 4 NEW corner islands seamlessly! ---
-  // North Ring: Arcade <-> Conference <-> Observatory
-  addOceanBridge(group, colliders, swayingTrees, ISLAND_HALF, -ISLAND_SPACING, ISLAND_SPACING - ISLAND_HALF, -ISLAND_SPACING, bridgeCedarMat);
-  addOceanBridge(group, colliders, swayingTrees, -ISLAND_HALF, -ISLAND_SPACING, -ISLAND_SPACING + ISLAND_HALF, -ISLAND_SPACING, bridgeCedarMat);
-  // South Ring: Crystal <-> Outdoor <-> Lagoon
-  addOceanBridge(group, colliders, swayingTrees, ISLAND_HALF, ISLAND_SPACING, ISLAND_SPACING - ISLAND_HALF, ISLAND_SPACING, bridgeCedarMat);
-  addOceanBridge(group, colliders, swayingTrees, -ISLAND_HALF, ISLAND_SPACING, -ISLAND_SPACING + ISLAND_HALF, ISLAND_SPACING, bridgeCedarMat);
-  // East Ring: Observatory <-> Lounge <-> Lagoon
-  addOceanBridge(group, colliders, swayingTrees, ISLAND_SPACING, -ISLAND_HALF, ISLAND_SPACING, -ISLAND_SPACING + ISLAND_HALF, bridgeCedarMat);
-  addOceanBridge(group, colliders, swayingTrees, ISLAND_SPACING, ISLAND_HALF, ISLAND_SPACING, ISLAND_SPACING - ISLAND_HALF, bridgeCedarMat);
-  // West Ring: Arcade <-> Hub <-> Crystal
-  addOceanBridge(group, colliders, swayingTrees, -ISLAND_SPACING, -ISLAND_HALF, -ISLAND_SPACING, -ISLAND_SPACING + ISLAND_HALF, bridgeCedarMat);
-  addOceanBridge(group, colliders, swayingTrees, -ISLAND_SPACING, ISLAND_HALF, -ISLAND_SPACING, ISLAND_SPACING - ISLAND_HALF, bridgeCedarMat);
-
-  // --- 2 NEW Outer Wing Ocean Bridges (11 Islands, 14 Bridges!) ---
-  // Far East Wing: Networking Lounge (+84,0) <-> Solaris Party Arena (+168,0)
-  addOceanBridge(group, colliders, swayingTrees, ISLAND_SPACING + ISLAND_HALF, 0, ISLAND_SPACING * 2 - ISLAND_HALF, 0, bridgeCedarMat);
-  // Far West Wing: Innovation Hub (-84,0) <-> Aurora Sky Garden (-168,0)
-  addOceanBridge(group, colliders, swayingTrees, -ISLAND_SPACING - ISLAND_HALF, 0, -ISLAND_SPACING * 2 + ISLAND_HALF, 0, bridgeCedarMat);
+  // --- All 12 Walkable Ocean Bridges matching the 1 + 4 + 8 branching blueprint! ---
+  for (const br of COMPUTED_BRIDGES) {
+    addOceanBridge(group, colliders, swayingTrees, br.ax, br.az, br.bx, br.bz, bridgeCedarMat);
+  }
 
   return { group, colliders, stageScreenMesh, animatedWater, swayingTrees, critters, seats, animatedProps };
 }
@@ -1388,7 +1473,7 @@ function addInstancedCoastalFlora(
     rimPower: 3.0,
     cacheKey: 'instanced-garden-flower',
   });
-  const gardenIsl = CAMPUS_ISLANDS[4];
+  const gardenIsl = CAMPUS_ISLANDS.find((i) => i.type === 'outdoor')!;
   const flowerCount = 150;
   const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
   const bloomCols = [0xf7a8b8, 0xffe08a, 0xcab8ff, 0x90d8a8, 0xffd2a8, 0xf4f0e8];
@@ -1457,7 +1542,7 @@ function addInstancedCoastalFlora(
   group.add(stones);
 
   // 4 & 5) Outdoor Gardens Planar-Reflection Pond Lotus Pads & Softly Glowing Lily Blossoms (2 draw calls)
-  const outIsl = CAMPUS_ISLANDS[4];
+  const outIsl = CAMPUS_ISLANDS.find((i) => i.type === 'outdoor')!;
   const padGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.03, 14, 1, false, 0.25, Math.PI * 1.88);
   const padMat = new THREE.MeshStandardMaterial({ color: 0x3b7d4c, roughness: 0.48, metalness: 0.02 });
   injectSSSAndFresnelRim(padMat, {

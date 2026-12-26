@@ -13,7 +13,8 @@ import {
   detectCurrentIsland,
   getGroundHeight,
   CAMPUS_ISLANDS,
-  ISLAND_SPACING,
+  isPointOnAnyIsland,
+  isPointOnAnyBridge,
   type ColliderBox,
   type SeatSpot,
   type AnimatedHeroProp,
@@ -388,7 +389,7 @@ export default function World3D({
     coolFill.position.set(36, 26, 40);
     scene.add(coolFill);
 
-    const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.1, 900);
+    const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.1, 1200);
 
     // Post-processing Pipeline: RenderPass -> Emissive Bloom -> ACES Filmic OutputPass
     const composer = new EffectComposer(renderer);
@@ -638,20 +639,8 @@ export default function World3D({
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hitPt = new THREE.Vector3();
 
-    const isWalkablePoint = (x: number, z: number) => {
-      // Inside any of the 5 islands (26m half-size)
-      for (const isl of CAMPUS_ISLANDS) {
-        if (Math.abs(x - isl.cx) <= 25.0 && Math.abs(z - isl.cz) <= 25.0) return true;
-      }
-      // On ANY of the 14 ocean promenade bridges
-      for (const line of [-ISLAND_SPACING, 0, ISLAND_SPACING]) {
-        if (Math.abs(x - line) <= 3.4 && Math.abs(z) <= ISLAND_SPACING - 24) return true;
-        if (Math.abs(z - line) <= 3.4 && Math.abs(x) <= ISLAND_SPACING - 24) return true;
-      }
-      // Outer East & West wing bridges (Party Arena & Aurora Sky Garden)
-      if (Math.abs(z) <= 3.4 && Math.abs(x) >= ISLAND_SPACING + 24 && Math.abs(x) <= ISLAND_SPACING * 2 - 24) return true;
-      return false;
-    };
+    const isWalkablePoint = (x: number, z: number) =>
+      isPointOnAnyIsland(x, z, 0.8) || isPointOnAnyBridge(x, z, 0.25);
 
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
@@ -809,7 +798,10 @@ export default function World3D({
 
       let movingNow = false;
       const speed = (running ? RUN_SPEED : MOVE_SPEED) * dt;
-      const limit = ISLAND_SPACING * 2 + 25;
+      const limit = 210;
+      const canStepTo = (x: number, z: number) =>
+        (isPointOnAnyIsland(x, z, 0.35) || isPointOnAnyBridge(x, z, 0.3)) &&
+        !collides(x, z, allCollidersRef.current);
 
       if (manualInput) {
         if (turnIn !== 0) {
@@ -820,8 +812,8 @@ export default function World3D({
           const fz = Math.cos(rotY) * forwardIn;
           const candX = Math.max(-limit, Math.min(limit, pos.x + fx * speed));
           const candZ = Math.max(-limit, Math.min(limit, pos.z + fz * speed));
-          if (!collides(candX, pos.z, allCollidersRef.current)) pos.x = candX;
-          if (!collides(pos.x, candZ, allCollidersRef.current)) pos.z = candZ;
+          if (canStepTo(candX, pos.z)) pos.x = candX;
+          if (canStepTo(pos.x, candZ)) pos.z = candZ;
           anim = running ? 'run' : 'walk';
           movingNow = true;
         } else if (anim === 'walk' || anim === 'run') {
@@ -841,8 +833,8 @@ export default function World3D({
           const nz = dz / dist;
           const candX = Math.max(-limit, Math.min(limit, pos.x + nx * step));
           const candZ = Math.max(-limit, Math.min(limit, pos.z + nz * step));
-          const movedX = !collides(candX, pos.z, allCollidersRef.current);
-          const movedZ = !collides(pos.x, candZ, allCollidersRef.current);
+          const movedX = canStepTo(candX, pos.z);
+          const movedZ = canStepTo(pos.x, candZ);
           if (movedX) pos.x = candX;
           if (movedZ) pos.z = candZ;
           if (!movedX && !movedZ) {
@@ -929,16 +921,7 @@ export default function World3D({
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
       if (voiceTick % 10 === 0) {
-        let onBridge = Math.abs(pos.z) <= 4.6 && Math.abs(pos.x) >= ISLAND_SPACING + 24 && Math.abs(pos.x) <= ISLAND_SPACING * 2 - 24;
-        for (const line of [-ISLAND_SPACING, 0, ISLAND_SPACING]) {
-          if (
-            (Math.abs(pos.x - line) <= 4.6 && Math.abs(pos.z) >= 24 && Math.abs(pos.z) <= ISLAND_SPACING - 24) ||
-            (Math.abs(pos.z - line) <= 4.6 && Math.abs(pos.x) >= 24 && Math.abs(pos.x) <= ISLAND_SPACING - 24)
-          ) {
-            onBridge = true;
-            break;
-          }
-        }
+        const onBridge = isPointOnAnyBridge(pos.x, pos.z, -1.0) && !isPointOnAnyIsland(pos.x, pos.z, 2.0);
         let prox = 0;
         if (onBridge) {
           prox = 1.0;
@@ -1004,9 +987,9 @@ export default function World3D({
       let tgtLook: THREE.Vector3;
       if (mode === 'aerial') {
         tgtCamPos = new THREE.Vector3(
-          Math.sin(yaw * 0.5 + 0.65) * 218,
-          118,
-          Math.cos(yaw * 0.5 + 0.65) * 218
+          Math.sin(yaw * 0.5 + 0.65) * 245,
+          178,
+          Math.cos(yaw * 0.5 + 0.65) * 245
         );
         tgtLook = new THREE.Vector3(0, 0, 0);
       } else if (mode === 'stage') {
