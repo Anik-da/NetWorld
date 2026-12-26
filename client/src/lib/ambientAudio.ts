@@ -7,7 +7,9 @@ export type IslandAudioType =
   | 'observatory'
   | 'arcade'
   | 'lagoon'
-  | 'crystal';
+  | 'crystal'
+  | 'party'
+  | 'aurora';
 
 const ISLAND_TRACK_URLS: Record<IslandAudioType, string> = {
   plaza: '/audio/plaza.mp3',
@@ -19,11 +21,13 @@ const ISLAND_TRACK_URLS: Record<IslandAudioType, string> = {
   arcade: '/audio/arcade.mp3',
   lagoon: '/audio/lagoon.mp3',
   crystal: '/audio/crystal.mp3',
+  party: '/audio/party.mp3',
+  aurora: '/audio/aurora.mp3',
 };
 
 /**
  * Per-island background YouTube tracks (streamed officially via YouTube IFrame API).
- * All 9 islands have curated music with smooth crossfade & voice-ducking!
+ * All 11 islands have curated music with smooth crossfade & voice-ducking!
  */
 export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
   plaza: 'cKoTJl4srrM',        // Fredji - Welcome Sunshine (Welcome Plaza)
@@ -35,7 +39,19 @@ export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
   arcade: 'lTRiuFIWV54',       // Chill synthwave/lofi beats (Neon Cyber Arcade)
   lagoon: 'I3OJUwILelU',       // Flowing water sanctuary (Infinity Lagoon)
   crystal: 'MYPVQccHhAQ',      // Warm twilight jazz (Crystal Sunset Deck)
+  aurora: '1ZYbU82GVz4',       // Ethereal aurora sky piano (Aurora Sky Garden)
 };
+
+/**
+ * Dedicated YouTube Playlists for festival/event islands!
+ * Everyone standing on the Party island hears the exact same party playlist automatically!
+ */
+export const ISLAND_PLAYLIST_IDS: Partial<Record<IslandAudioType, string>> = {
+  party: 'OLAK5uy_mD1ng7_4ruI7eVLv8uk7iCXiuSX2fmqMs',
+};
+
+const PARTY_BG_VOLUME = 44;     // Energetic festival vibe on Solaris Party Arena
+const PARTY_DUCKED_VOLUME = 14; // Still clear to talk when speaking on the party deck!
 
 export const OCEAN_YOUTUBE_ID = 'bn9F19Hi1Lk'; // 11-hour high-quality stereo rolling ocean waves
 const OCEAN_MAX_VOLUME = 22;    // Subtle realistic surf volume right by water/bridges
@@ -52,6 +68,8 @@ const ISLAND_CHORDS: Record<IslandAudioType, number[]> = {
   arcade: [123.47, 185.0, 246.94, 311.13],       // Futuristic cyber B major/fifth
   lagoon: [138.59, 207.65, 277.18, 329.63],      // Ethereal water C# minor 7
   crystal: [155.56, 196.0, 233.08, 311.13],      // Glowing sunset Eb major
+  party: [130.81, 164.81, 196.0, 246.94],        // Bright festival C maj7
+  aurora: [146.83, 185.0, 220.0, 277.18],        // Dreamy aurora D maj7
 };
 
 const BG_VOLUME = 26;     // Gentle background level (0–100): neither too loud nor too quiet
@@ -111,7 +129,13 @@ export class AmbientAudio {
     arcade: 0,
     lagoon: 0,
     crystal: 0,
+    party: 0,
+    aurora: 0,
   };
+  private partyPlayer: any = null;
+  private partyReady = false;
+  private partyVol = 0;
+  private partyTimer: number | null = null;
   private oceanPlayer: any = null;
   private oceanReady = false;
   private oceanProximity = 0;
@@ -130,6 +154,12 @@ export class AmbientAudio {
     lounge: 0,
     hub: 0,
     outdoor: 0,
+    observatory: 0,
+    arcade: 0,
+    lagoon: 0,
+    crystal: 0,
+    party: 0,
+    aurora: 0,
   };
 
   toggle(): boolean {
@@ -144,6 +174,10 @@ export class AmbientAudio {
   setIsland(island: IslandAudioType) {
     if (island === this.currentIsland) return;
     this.currentIsland = island;
+    // Automatically fire up the shared YouTube PARTY PLAYLIST when stepping onto Solaris Party Arena!
+    if (island === 'party' && this.oceanUnlocked) {
+      this.ensurePartyPlaylistPlayer();
+    }
     if (!this.running) return;
     this.applyIslandAudio(island);
   }
@@ -172,6 +206,30 @@ export class AmbientAudio {
     if (this.oceanUnlocked) return;
     this.oceanUnlocked = true;
     this.ensureOceanPlayer();
+    if (this.currentIsland === 'party') {
+      this.ensurePartyPlaylistPlayer();
+    }
+    if (this.partyTimer === null) {
+      this.partyTimer = window.setInterval(() => {
+        if (!this.partyPlayer || !this.partyReady) return;
+        const onParty = this.currentIsland === 'party';
+        const maxVol = this.voiceDucking ? PARTY_DUCKED_VOLUME : PARTY_BG_VOLUME;
+        const tgt = onParty ? maxVol : 0;
+        const nextP = this.partyVol + (tgt - this.partyVol) * 0.14;
+        this.partyVol = nextP;
+        try {
+          this.partyPlayer.setVolume(Math.round(Math.max(0, Math.min(100, nextP))));
+          const st = this.partyPlayer.getPlayerState?.();
+          if (onParty && st !== 1 && st !== 3) {
+            this.partyPlayer.playVideo();
+          } else if (!onParty && nextP < 0.5 && st === 1) {
+            this.partyPlayer.pauseVideo();
+          }
+        } catch {
+          // ignore player transition states
+        }
+      }, 90);
+    }
     if (this.oceanTimer === null) {
       this.oceanTimer = window.setInterval(() => {
         if (!this.oceanPlayer || !this.oceanReady) return;
@@ -197,6 +255,17 @@ export class AmbientAudio {
 
   dispose() {
     this.stop();
+    if (this.partyTimer !== null) {
+      window.clearInterval(this.partyTimer);
+      this.partyTimer = null;
+    }
+    this.partyVol = 0;
+    try {
+      this.partyPlayer?.setVolume?.(0);
+      this.partyPlayer?.pauseVideo?.();
+    } catch {
+      // ignore
+    }
     if (this.oceanTimer !== null) {
       window.clearInterval(this.oceanTimer);
       this.oceanTimer = null;
@@ -280,6 +349,64 @@ export class AmbientAudio {
           if (e.data === 0 && this.running && this.currentIsland === island) {
             e.target.seekTo(0);
             e.target.playVideo();
+          }
+        },
+      },
+    });
+  }
+
+  private async ensurePartyPlaylistPlayer() {
+    const playlistId = ISLAND_PLAYLIST_IDS.party;
+    if (!playlistId || this.partyPlayer) return;
+    await loadYouTubeIframeAPI();
+    if (!window.YT?.Player || this.partyPlayer) return;
+
+    if (!this.ytContainer) {
+      const c = document.createElement('div');
+      c.id = 'nw-ambient-yt-host';
+      c.style.position = 'fixed';
+      c.style.left = '-9999px';
+      c.style.bottom = '0';
+      c.style.width = '1px';
+      c.style.height = '1px';
+      c.style.opacity = '0';
+      c.style.pointerEvents = 'none';
+      document.body.appendChild(c);
+      this.ytContainer = c;
+    }
+
+    const slot = document.createElement('div');
+    slot.id = 'nw-yt-party-playlist';
+    this.ytContainer.appendChild(slot);
+
+    this.partyPlayer = new window.YT.Player(slot.id, {
+      width: '1',
+      height: '1',
+      playerVars: {
+        listType: 'playlist',
+        list: playlistId,
+        autoplay: 1,
+        controls: 0,
+        disablekb: 1,
+        loop: 1,
+        modestbranding: 1,
+        playsinline: 1,
+        rel: 0,
+      },
+      events: {
+        onReady: (e: any) => {
+          this.partyReady = true;
+          e.target.setVolume(0);
+          e.target.setLoop?.(true);
+          if (this.currentIsland === 'party') {
+            e.target.playVideo();
+          } else {
+            e.target.pauseVideo();
+          }
+        },
+        onStateChange: (e: any) => {
+          if (e.data === 0 && this.currentIsland === 'party') {
+            e.target.playVideoAt?.(0);
           }
         },
       },

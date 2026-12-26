@@ -270,7 +270,7 @@ export function createVolumetricMistLayer(uTime: { value: number }): THREE.Mesh 
  * - Grazing Fresnel sky reflection, golden sun specular path & volumetric horizon fog
  */
 export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(860, 860, 144, 144);
+  const geo = new THREE.PlaneGeometry(1080, 1080, 152, 152);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -430,6 +430,12 @@ export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
         d = min(d, sdBox(p - vec2( 84.0,  42.0), vec2(3.9, 16.0)));
         d = min(d, sdBox(p - vec2(-84.0, -42.0), vec2(3.9, 16.0)));
         d = min(d, sdBox(p - vec2(-84.0,  42.0), vec2(3.9, 16.0)));
+        // 2 NEW extended outer wings: Solaris Party Arena (East +168,0) & Aurora Sky Garden (West -168,0)
+        d = min(d, sdBox(p - vec2( 168.0, 0.0), vec2(26.6)));
+        d = min(d, sdBox(p - vec2(-168.0, 0.0), vec2(26.6)));
+        // Outer wing bridges
+        d = min(d, sdBox(p - vec2( 126.0, 0.0), vec2(16.0, 3.9)));
+        d = min(d, sdBox(p - vec2(-126.0, 0.0), vec2(16.0, 3.9)));
         return d;
       }
 

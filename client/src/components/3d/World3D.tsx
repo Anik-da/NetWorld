@@ -388,7 +388,7 @@ export default function World3D({
     coolFill.position.set(36, 26, 40);
     scene.add(coolFill);
 
-    const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.1, 600);
+    const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.1, 900);
 
     // Post-processing Pipeline: RenderPass -> Emissive Bloom -> ACES Filmic OutputPass
     const composer = new EffectComposer(renderer);
@@ -643,11 +643,13 @@ export default function World3D({
       for (const isl of CAMPUS_ISLANDS) {
         if (Math.abs(x - isl.cx) <= 25.0 && Math.abs(z - isl.cz) <= 25.0) return true;
       }
-      // On ANY of the 12 ocean promenade bridges (rows/columns at -84, 0, +84)
+      // On ANY of the 14 ocean promenade bridges
       for (const line of [-ISLAND_SPACING, 0, ISLAND_SPACING]) {
         if (Math.abs(x - line) <= 3.4 && Math.abs(z) <= ISLAND_SPACING - 24) return true;
         if (Math.abs(z - line) <= 3.4 && Math.abs(x) <= ISLAND_SPACING - 24) return true;
       }
+      // Outer East & West wing bridges (Party Arena & Aurora Sky Garden)
+      if (Math.abs(z) <= 3.4 && Math.abs(x) >= ISLAND_SPACING + 24 && Math.abs(x) <= ISLAND_SPACING * 2 - 24) return true;
       return false;
     };
 
@@ -769,6 +771,14 @@ export default function World3D({
         } else if (hp.kind === 'pulse') {
           const s = 1 + Math.sin(elapsed * hp.speed + ph) * (hp.amp ?? 0.08);
           hp.obj.scale.setScalar(s);
+        } else if (hp.kind === 'sweep') {
+          hp.obj.rotation.z = Math.sin(elapsed * hp.speed + ph) * (hp.amp ?? 0.6);
+          hp.obj.rotation.x = Math.cos(elapsed * hp.speed * 0.72 + ph) * (hp.amp ?? 0.45);
+        } else if (hp.kind === 'partyTile') {
+          const m = (hp.obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          if (m && m.emissiveIntensity !== undefined) {
+            m.emissiveIntensity = 0.75 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * 2.0;
+          }
         }
       }
       for (const w of animatedWaterRef.current) {
@@ -799,7 +809,7 @@ export default function World3D({
 
       let movingNow = false;
       const speed = (running ? RUN_SPEED : MOVE_SPEED) * dt;
-      const limit = ISLAND_SPACING + 25;
+      const limit = ISLAND_SPACING * 2 + 25;
 
       if (manualInput) {
         if (turnIn !== 0) {
@@ -919,7 +929,7 @@ export default function World3D({
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
       if (voiceTick % 10 === 0) {
-        let onBridge = false;
+        let onBridge = Math.abs(pos.z) <= 4.6 && Math.abs(pos.x) >= ISLAND_SPACING + 24 && Math.abs(pos.x) <= ISLAND_SPACING * 2 - 24;
         for (const line of [-ISLAND_SPACING, 0, ISLAND_SPACING]) {
           if (
             (Math.abs(pos.x - line) <= 4.6 && Math.abs(pos.z) >= 24 && Math.abs(pos.z) <= ISLAND_SPACING - 24) ||
@@ -994,9 +1004,9 @@ export default function World3D({
       let tgtLook: THREE.Vector3;
       if (mode === 'aerial') {
         tgtCamPos = new THREE.Vector3(
-          Math.sin(yaw * 0.5 + 0.65) * 165,
-          98,
-          Math.cos(yaw * 0.5 + 0.65) * 165
+          Math.sin(yaw * 0.5 + 0.65) * 218,
+          118,
+          Math.cos(yaw * 0.5 + 0.65) * 218
         );
         tgtLook = new THREE.Vector3(0, 0, 0);
       } else if (mode === 'stage') {
