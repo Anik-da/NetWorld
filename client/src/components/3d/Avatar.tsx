@@ -503,6 +503,81 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  // Realistic Monkey D. Luffy face: small stitched scar under left eye, warm brown eyes & fearless grin!
+  if (preset.accessory === 'luffy_outfit') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 10, 22, cx, eyeY + 10, 128);
+    fg.addColorStop(0, 'rgba(255,226,198,0.22)'); fg.addColorStop(1, 'rgba(138,88,56,0.16)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#181412'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 24); ctx.quadraticCurveTo(cx - eyeGap, eyeY - 32, cx - eyeGap + 16, eyeY - 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap - 16, eyeY - 26); ctx.quadraticCurveTo(cx + eyeGap, eyeY - 32, cx + eyeGap + 18, eyeY - 24); ctx.stroke();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f0'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13.5, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1a120d'; ctx.beginPath(); ctx.arc(ex, eyeY, 7.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex + 2.5, eyeY - 3.5, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#181412'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(ex - 13, eyeY - 2); ctx.quadraticCurveTo(ex, eyeY - 12, ex + 13, eyeY - 2); ctx.stroke();
+    });
+    // Signature tiny stitched scar beneath his left eye (viewer's right)
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap - 12, eyeY + 19); ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY + 23, cx + eyeGap + 14, eyeY + 19); ctx.stroke();
+    [-6, 2, 9].forEach((ox) => { ctx.beginPath(); ctx.moveTo(cx + eyeGap + ox, eyeY + 16); ctx.lineTo(cx + eyeGap + ox, eyeY + 25); ctx.stroke(); });
+    // Confident wide captain grin
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2c1810'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(cx, eyeY + 30, 28, 0.08 * Math.PI, 0.92 * Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // Realistic Roronoa Zoro face: vertical scar over closed left eye, fierce right eye & sharp smirk!
+  if (preset.accessory === 'zoro_coat') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 10, 22, cx, eyeY + 10, 128);
+    fg.addColorStop(0, 'rgba(255,228,204,0.20)'); fg.addColorStop(1, 'rgba(130,86,58,0.18)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#245c32';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 20, eyeY - 22); ctx.lineTo(cx - eyeGap + 16, eyeY - 28); ctx.lineTo(cx - eyeGap + 15, eyeY - 22); ctx.lineTo(cx - eyeGap - 20, eyeY - 16); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 20, eyeY - 22); ctx.lineTo(cx + eyeGap - 16, eyeY - 28); ctx.lineTo(cx + eyeGap - 15, eyeY - 22); ctx.lineTo(cx + eyeGap + 20, eyeY - 16); ctx.closePath(); ctx.fill();
+    // Fierce sharp right eye (viewer's left)
+    const rx = cx - eyeGap;
+    ctx.fillStyle = '#f8f5f0'; ctx.beginPath(); ctx.ellipse(rx, eyeY, 13, 7.5, 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#18181b'; ctx.beginPath(); ctx.arc(rx, eyeY, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(rx + 2, eyeY - 2.2, 1.8, 0, Math.PI * 2); ctx.fill();
+    // Closed left eye (viewer's right) with iconic VERTICAL scar cutting straight across!
+    const lx = cx + eyeGap;
+    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.moveTo(lx - 14, eyeY + 1); ctx.lineTo(lx + 14, eyeY - 2); ctx.stroke();
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(lx + 1, eyeY - 28); ctx.lineTo(lx - 2, eyeY + 32); ctx.stroke();
+    // Stoic slight smirk
+    ctx.strokeStyle = '#3b241c'; ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 36); ctx.quadraticCurveTo(cx + 4, eyeY + 39, cx + 22, eyeY + 31); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // Realistic Toji Fushiguro face: cold dark-emerald eyes, signature mouth-corner scar & calm menacing smirk!
+  if (preset.accessory === 'toji_fit') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 10, 22, cx, eyeY + 10, 128);
+    fg.addColorStop(0, 'rgba(255,228,208,0.20)'); fg.addColorStop(1, 'rgba(124,84,60,0.18)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#14151c';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 20, eyeY - 22); ctx.lineTo(cx - eyeGap + 18, eyeY - 27); ctx.lineTo(cx - eyeGap + 17, eyeY - 21); ctx.lineTo(cx - eyeGap - 20, eyeY - 16); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 20, eyeY - 22); ctx.lineTo(cx + eyeGap - 18, eyeY - 27); ctx.lineTo(cx + eyeGap - 17, eyeY - 21); ctx.lineTo(cx + eyeGap + 20, eyeY - 16); ctx.closePath(); ctx.fill();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f0'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13, 6.8, s * -0.06, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#065f46'; ctx.beginPath(); ctx.arc(ex, eyeY, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#090a0d'; ctx.beginPath(); ctx.arc(ex, eyeY, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(ex + 1.8, eyeY - 2, 1.5, 0, Math.PI * 2); ctx.fill();
+    });
+    // Signature vertical scar right at the corner of his mouth (viewer's right)
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(cx + 22, eyeY + 26); ctx.lineTo(cx + 21, eyeY + 52); ctx.stroke();
+    // Calm fearless smirk
+    ctx.strokeStyle = '#2d1c16'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 36); ctx.quadraticCurveTo(cx + 4, eyeY + 42, cx + 22, eyeY + 32); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -1223,6 +1298,70 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     // Small gold lapel pin dot
     ctx.fillStyle = '#eab308';
     ctx.beginPath(); ctx.arc(160, 48, 3.8, 0, Math.PI * 2); ctx.fill();
+  } else if (preset.accessory === 'luffy_outfit') {
+    // Open crimson cardigan over bare chest with iconic X-SCAR + yellow waist sash!
+    ctx.fillStyle = preset.skin;
+    ctx.fillRect(0, 0, 256, 256);
+    // Subtle chest & ab definition
+    ctx.strokeStyle = 'rgba(138, 86, 52, 0.35)'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(72, 84); ctx.quadraticCurveTo(100, 102, 126, 86); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(184, 84); ctx.quadraticCurveTo(156, 102, 130, 86); ctx.stroke();
+    // Iconic big X-shaped scar across chest!
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(96, 56); ctx.lineTo(160, 130); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(160, 56); ctx.lineTo(96, 130); ctx.stroke();
+    // Open red cardigan front panels + gold buttons
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, 74, 214);
+    ctx.fillRect(182, 0, 74, 214);
+    [68, 124, 176].forEach((by) => {
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(62, by, 7, 0, Math.PI * 2); ctx.fill();
+    });
+    // Iconic golden-yellow cloth waist sash + blue denim shorts band
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 200, 256, 28);
+    ctx.strokeStyle = '#a16207'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, 214); ctx.lineTo(256, 214); ctx.stroke();
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 228, 256, 28);
+  } else if (preset.accessory === 'zoro_coat') {
+    // Deep emerald-green samurai coat open over sculpted chest with iconic crimson sash & green haramaki!
+    ctx.fillStyle = '#165a38';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.moveTo(76, 0); ctx.lineTo(180, 0); ctx.lineTo(148, 124); ctx.lineTo(108, 124); ctx.closePath(); ctx.fill();
+    // Diagonal chest scar!
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(92, 22); ctx.lineTo(154, 118); ctx.stroke();
+    // Crimson waist sash wrapped tightly over green haramaki belly band
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 184, 256, 46);
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(0, 204, 256, 36);
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 222); ctx.lineTo(256, 222); ctx.stroke();
+    // Coat lapels & edge shading
+    ctx.strokeStyle = '#0d3b24'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(74, 0); ctx.lineTo(106, 184); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(182, 0); ctx.lineTo(150, 184); ctx.stroke();
+  } else if (preset.accessory === 'toji_fit') {
+    // Ultra-fitted matte obsidian compression tee showing subtle athletic physique + white baggy pants waistband!
+    ctx.fillStyle = '#121318';
+    ctx.fillRect(0, 0, 256, 220);
+    // Subtle sculpted muscle contour shading on black compression fabric
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(42, 82); ctx.quadraticCurveTo(86, 108, 126, 86); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(214, 82); ctx.quadraticCurveTo(170, 108, 130, 86); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(128, 86); ctx.lineTo(128, 198); ctx.stroke();
+    [130, 158, 184].forEach((ay) => {
+      ctx.beginPath(); ctx.moveTo(92, ay); ctx.quadraticCurveTo(128, ay + 8, 164, ay); ctx.stroke();
+    });
+    // Crisp white belt & baggy samurai-style ivory combat trousers
+    ctx.fillStyle = '#1e2028';
+    ctx.fillRect(0, 214, 256, 18);
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 228, 256, 28);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -1482,6 +1621,102 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       wing.rotation.z = s * 0.38;
       wing.rotation.y = s * -0.22;
       headGroup.add(wing);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'luffy_hat') {
+    // Messy matte black hair + iconic woven golden STRAW HAT with crimson ribbon band!
+    const lHair = new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.85 });
+    const hairBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.232, 0.222, 0.20, 22, 1, false, Math.PI * 0.54, Math.PI * 0.92),
+      lHair
+    );
+    hairBase.position.set(0, 0.22, -0.012);
+    headGroup.add(hairBase);
+    [-0.14, 0, 0.14].forEach((ox) => {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.16, 6), lHair);
+      tuft.position.set(ox, 0.31, 0.175);
+      tuft.rotation.x = 0.65;
+      headGroup.add(tuft);
+    });
+    // Wide curved woven golden straw hat brim + rounded dome + crimson red band!
+    const strawMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.82 });
+    const redBand = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.62 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.036, 32), strawMat);
+    brim.position.set(0, 0.34, 0);
+    brim.rotation.x = -0.08;
+    brim.castShadow = true;
+    headGroup.add(brim);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), strawMat);
+    dome.position.set(0, 0.345, -0.01);
+    dome.rotation.x = -0.08;
+    dome.scale.set(1.04, 0.86, 1.04);
+    dome.castShadow = true;
+    headGroup.add(dome);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.264, 0.062, 26), redBand);
+    band.position.set(0, 0.378, -0.008);
+    band.rotation.x = -0.08;
+    headGroup.add(band);
+    return;
+  }
+
+  if (preset.headgear === 'zoro_hair') {
+    // Iconic matte moss-green cropped spiky hair + 3 tiny gold hoop earrings!
+    const zHair = new THREE.MeshStandardMaterial({ color: 0x2f7a43, roughness: 0.84 });
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.254, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      zHair
+    );
+    crown.position.set(0, 0.285, -0.01);
+    crown.scale.set(1.04, 0.88, 1.06);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.232, 0.222, 0.20, 22, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+      zHair
+    );
+    back.position.set(0, 0.23, -0.014);
+    headGroup.add(back);
+    [[-0.12, 0.41, 0.08, 0.28, 0.3], [0, 0.43, 0.06, 0.22, 0], [0.12, 0.41, 0.08, 0.28, -0.3]].forEach(([x, y, z, rx, rz]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 6), zHair);
+      sp.position.set(x, y, z); sp.rotation.set(rx, 0, rz); headGroup.add(sp);
+    });
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62 }));
+    ear.position.set(0.222, 0.18, -0.018); ear.scale.set(0.55, 1.0, 0.80); headGroup.add(ear);
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.92, roughness: 0.22 });
+    [0.145, 0.168, 0.19].forEach((ey) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 6, 12), goldMat);
+      ring.position.set(0.238, ey, 0.008); ring.rotation.y = Math.PI / 2; headGroup.add(ring);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'toji_hair') {
+    // Sleek matte jet-black straight parted/messy hair framing forehead + natural ears!
+    const tHair = new THREE.MeshStandardMaterial({ color: 0x14151c, roughness: 0.78 });
+    const tSkin = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62 });
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      tHair
+    );
+    crown.position.set(0, 0.285, -0.01);
+    crown.scale.set(1.05, 0.90, 1.08);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.234, 0.222, 0.22, 22, 1, false, Math.PI * 0.54, Math.PI * 0.92),
+      tHair
+    );
+    back.position.set(0, 0.225, -0.014);
+    headGroup.add(back);
+    [[-0.10, 0.31, 0.19, 0.42, 0.24], [0.02, 0.30, 0.20, 0.38, -0.08], [0.14, 0.32, 0.18, 0.40, -0.26]].forEach(([x, y, z, rx, rz]) => {
+      const b = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.22, 6), tHair);
+      b.position.set(x, y, z); b.rotation.set(rx, 0, rz); headGroup.add(b);
+    });
+    [-0.218, 0.218].forEach((sx) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), tSkin);
+      ear.position.set(sx, 0.18, -0.018); ear.scale.set(0.55, 1.0, 0.80); headGroup.add(ear);
     });
     return;
   }
@@ -2099,6 +2334,18 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const sFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.78, metalness: 0.02 });
     const sBack = new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.82, metalness: 0.02 });
     torsoMats = [sBack, sBack, sBack, sBack, sFront, sBack];
+  } else if (preset.accessory === 'luffy_outfit') {
+    const lFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.78 });
+    const lBack = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.82 });
+    torsoMats = [lBack, lBack, lBack, lBack, lFront, lBack];
+  } else if (preset.accessory === 'zoro_coat') {
+    const zFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.80 });
+    const zBack = new THREE.MeshStandardMaterial({ color: 0x165a38, roughness: 0.84 });
+    torsoMats = [zBack, zBack, zBack, zBack, zFront, zBack];
+  } else if (preset.accessory === 'toji_fit') {
+    const tFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.76 });
+    const tBack = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.80 });
+    torsoMats = [tBack, tBack, tBack, tBack, tFront, tBack];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---
@@ -2349,6 +2596,45 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     body.add(mikeyCoatPivot);
   }
 
+  // Flowing emerald samurai coat tail + THREE KATANAS strapped at hip for Roronoa Zoro!
+  if (preset.accessory === 'zoro_coat') {
+    const zGreen = new THREE.MeshStandardMaterial({ color: 0x165a38, roughness: 0.78 });
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 0.86, -0.06);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.62, 0.06), zGreen);
+    tail.position.set(0, -0.28, -0.14);
+    tail.rotation.x = 0.14;
+    tail.castShadow = true;
+    mikeyCoatPivot.add(tail);
+    body.add(mikeyCoatPivot);
+
+    // 3 iconic sheathed katanas angled cleanly across left hip (Wado Ichimonji white, Sandai crimson, Enma lilac!)
+    const scabbards: Array<[number, number, number]> = [
+      [0xf8fafc, 0.0, 0.04],
+      [0x991b1b, 0.08, -0.04],
+      [0x7e22ce, -0.08, 0.12],
+    ];
+    scabbards.forEach(([hiltCol, oy, ry], i) => {
+      const sG = new THREE.Group();
+      sG.position.set(-0.34, 0.72 + oy, -0.02 + i * 0.05);
+      sG.rotation.set(0.32 + i * 0.08, ry, 0.18);
+      const sheath = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.026, 0.022, 0.96, 8),
+        new THREE.MeshStandardMaterial({ color: i === 0 ? 0xf8fafc : i === 1 ? 0x450a0a : 0x111318, roughness: 0.35 })
+      );
+      sheath.rotation.x = Math.PI / 2;
+      sG.add(sheath);
+      const hilt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.028, 0.24, 8),
+        new THREE.MeshStandardMaterial({ color: hiltCol, roughness: 0.55 })
+      );
+      hilt.rotation.x = Math.PI / 2;
+      hilt.position.z = 0.56;
+      sG.add(hilt);
+      body.add(sG);
+    });
+  }
+
   // --- Arms + Iconic C-Clamp Minifigure Hands ---
   function makeArm(side: -1 | 1) {
     const pivot = new THREE.Group();
@@ -2575,6 +2861,43 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
       dag.add(edge);
       (ap as THREE.Group).add(dag);
     });
+  }
+
+  // Roronoa Zoro: unsheathed gleaming steel katana held in right hand!
+  if (preset.accessory === 'zoro_coat') {
+    const katana = new THREE.Group();
+    katana.position.set(0.06, -0.48, 0.14);
+    katana.rotation.x = Math.PI / 2 - 0.15;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
+    katana.add(hilt);
+    const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.024, 14), new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.9, roughness: 0.25 }));
+    guard.position.y = 0.12;
+    katana.add(guard);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.92, 0.056), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.96, roughness: 0.16 }));
+    blade.position.y = 0.59;
+    blade.castShadow = true;
+    katana.add(blade);
+    rArmPivot.add(katana);
+  }
+
+  // Toji Fushiguro: gleaming Inverted Spear of Heaven held in right hand!
+  if (preset.accessory === 'toji_fit') {
+    const spear = new THREE.Group();
+    spear.position.set(0.06, -0.48, 0.14);
+    spear.rotation.x = Math.PI / 2 - 0.16;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 8), new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.72 }));
+    spear.add(hilt);
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.95, roughness: 0.20 });
+    const mainBlade = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.52, 4), steelMat);
+    mainBlade.position.y = 0.40;
+    mainBlade.scale.set(0.45, 1.0, 1.45);
+    mainBlade.castShadow = true;
+    spear.add(mainBlade);
+    const prong = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.22, 0.12), steelMat);
+    prong.position.set(0, 0.26, -0.08);
+    prong.rotation.x = -0.35;
+    spear.add(prong);
+    rArmPivot.add(spear);
   }
 
   body.add(lArmPivot);

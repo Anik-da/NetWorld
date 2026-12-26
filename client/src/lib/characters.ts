@@ -79,6 +79,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: 'siddhantconnect7721@gmail.com',
     characterIds: ['hajime', 'jinwoo', 'putin'],
   },
+  {
+    id: 'cofounder-rohan',
+    label: 'Co-Founder Exclusives · Rohan',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: '2007rohanrajesh@gmail.com',
+    characterIds: ['luffy', 'zoro', 'toji'],
+  },
 ];
 
 export type HeadgearType =
@@ -104,7 +111,10 @@ export type HeadgearType =
   | 'mrbeast_hair'
   | 'hajime_hair'
   | 'jinwoo_hair'
-  | 'putin_hair';
+  | 'putin_hair'
+  | 'luffy_hat'
+  | 'zoro_hair'
+  | 'toji_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -128,7 +138,10 @@ export type AccessoryType =
   | 'mrbeast_hoodie'
   | 'hajime_coat'
   | 'jinwoo_cloak'
-  | 'putin_suit';
+  | 'putin_suit'
+  | 'luffy_outfit'
+  | 'zoro_coat'
+  | 'toji_fit';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -534,6 +547,57 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'calm',
     colors: ['#162032', '#991b1b'],
     badge: '🕴️',
+    founderOnly: true,
+  },
+  {
+    id: 'luffy',
+    name: 'Monkey D. Luffy',
+    role: 'Co-Founder Exclusive · Rohan',
+    skin: '#ecc19c',
+    torso: '#dc2626',
+    torsoAccent: '#facc15',
+    legs: '#1d4ed8',
+    hair: '#141418',
+    shoes: '#92623a',
+    headgear: 'luffy_hat',
+    accessory: 'luffy_outfit',
+    expression: 'grin',
+    colors: ['#dc2626', '#facc15'],
+    badge: '🏴‍☠️',
+    founderOnly: true,
+  },
+  {
+    id: 'zoro',
+    name: 'Roronoa Zoro',
+    role: 'Co-Founder Exclusive · Rohan',
+    skin: '#ecc4a4',
+    torso: '#165a38',
+    torsoAccent: '#991b1b',
+    legs: '#113a25',
+    hair: '#2f7a43',
+    shoes: '#0f172a',
+    headgear: 'zoro_hair',
+    accessory: 'zoro_coat',
+    expression: 'cool',
+    colors: ['#165a38', '#2f7a43'],
+    badge: '⚔️',
+    founderOnly: true,
+  },
+  {
+    id: 'toji',
+    name: 'Toji Fushiguro',
+    role: 'Co-Founder Exclusive · Rohan',
+    skin: '#e8c4a6',
+    torso: '#121318',
+    torsoAccent: '#f8fafc',
+    legs: '#f1f5f9',
+    hair: '#14151c',
+    shoes: '#111318',
+    headgear: 'toji_hair',
+    accessory: 'toji_fit',
+    expression: 'cool',
+    colors: ['#121318', '#f1f5f9'],
+    badge: '🗡️',
     founderOnly: true,
   },
 ];

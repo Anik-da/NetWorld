@@ -91,6 +91,19 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'luffy_hat' && (
+        <>
+          <ellipse cx="60" cy="28" rx="34" ry="8" fill="#eab308" />
+          <path d="M40 28 Q43 10 60 11 Q77 10 80 28 Z" fill="#eab308" />
+          <rect x="40" y="23" width="40" height="5" fill="#dc2626" />
+        </>
+      )}
+      {preset.headgear === 'zoro_hair' && (
+        <path d="M36 36 L34 22 L45 20 L52 10 L60 18 L68 10 L75 20 L86 22 L84 36 Q68 25 36 36 Z" fill="#2f7a43" />
+      )}
+      {preset.headgear === 'toji_hair' && (
+        <path d="M36 38 L35 20 Q50 11 66 13 L85 22 L84 38 L74 28 L63 35 L56 28 L46 35 Z" fill="#14151c" />
+      )}
       {preset.headgear === 'putin_hair' && (
         <path d="M40 31 Q44 17 60 18 Q76 17 80 31 L81 36 Q74 22 60 22 Q46 22 39 36 Z" fill="#b8aa92" />
       )}
@@ -334,6 +347,30 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'luffy_outfit' && (
+        <>
+          <rect x="35" y="57" width="17" height="36" fill="#dc2626" />
+          <rect x="68" y="57" width="17" height="36" fill="#dc2626" />
+          <path d="M53 64 L67 80 M67 64 L53 80" stroke="#7c2d12" strokeWidth="2.5" strokeLinecap="round" />
+          <rect x="35" y="92" width="50" height="8" fill="#eab308" />
+        </>
+      )}
+      {preset.accessory === 'zoro_coat' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill="#165a38" />
+          <polygon points="48,57 72,57 60,78" fill={preset.skin} />
+          <rect x="35" y="88" width="50" height="12" fill="#991b1b" />
+          <rect x="85" y="38" width="3" height="48" fill="#e2e8f0" />
+          <rect x="81" y="72" width="11" height="3" fill="#eab308" />
+        </>
+      )}
+      {preset.accessory === 'toji_fit' && (
+        <>
+          <rect x="35" y="57" width="50" height="40" fill="#121318" />
+          <rect x="35" y="96" width="50" height="5" fill="#f1f5f9" />
+          <polygon points="86,44 92,76 80,76" fill="#cbd5e1" />
         </>
       )}
       {preset.accessory === 'putin_suit' && (
