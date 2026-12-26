@@ -253,6 +253,12 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
     const current = getUserById({ id: req.user.userId });
     if (!current) return res.status(404).json({ error: 'User not found' });
     const b = req.body || {};
+    const FOUNDER_STYLES = new Set(['sukuna', 'gojo', 'mikey']);
+    const FOUNDER_EMAIL = 'anikda9945@gmail.com';
+    const requestedStyle = b.avatar_style ?? current.avatar_style ?? 'default';
+    if (FOUNDER_STYLES.has(requestedStyle) && (current.email || '').trim().toLowerCase() !== FOUNDER_EMAIL) {
+      return res.status(403).json({ error: 'This character is reserved for the founder account only.' });
+    }
     updateUser({
       id: req.user.userId,
       headline: b.headline ?? current.headline ?? '',
@@ -261,7 +267,7 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
       profession: b.profession ?? current.profession ?? '',
       skills: b.skills ?? current.skills ?? '',
       interests: b.interests ?? current.interests ?? '',
-      avatar_style: b.avatar_style ?? current.avatar_style ?? 'default',
+      avatar_style: requestedStyle,
       avatar_colors: typeof b.avatar_colors === 'string' ? b.avatar_colors : (b.avatar_colors ? JSON.stringify(b.avatar_colors) : current.avatar_colors),
       profile_picture: b.profile_picture ?? current.profile_picture ?? '',
       status: b.status ?? current.status ?? 'online',

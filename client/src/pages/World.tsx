@@ -32,7 +32,7 @@ import ChatPanel from '@/components/ui/ChatPanel';
 import EventsPanel from '@/components/ui/EventsPanel';
 import VideoCall from '@/components/ui/VideoCall';
 import CharacterPicker from '@/components/ui/CharacterPicker';
-import type { CharacterPreset } from '@/lib/characters';
+import { isFounderEmail, type CharacterPreset } from '@/lib/characters';
 import type { WorldManager } from '@/world/WorldManager';
 import type { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
@@ -322,6 +322,10 @@ export default function World() {
   }
 
   async function handleSelectCharacter(preset: CharacterPreset) {
+    if (preset.founderOnly && !isFounderEmail(user?.email)) {
+      toast({ title: 'Founder Exclusive', description: 'This character is reserved for the founder account only.', variant: 'destructive' });
+      return;
+    }
     const colorsJson = JSON.stringify(preset.colors);
     try {
       if (token?.startsWith('fb:') && user?.id) {
@@ -820,6 +824,7 @@ export default function World() {
       {showCharacterPicker && (
         <CharacterPicker
           currentStyle={user?.avatar_style}
+          userEmail={user?.email}
           onSelect={handleSelectCharacter}
           onClose={() => {
             sessionStorage.removeItem('nw_pick_character');

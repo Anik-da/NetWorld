@@ -1,9 +1,15 @@
 import { useState } from 'react';
-import { Check, Sparkles, X } from 'lucide-react';
-import { CHARACTER_PRESETS, type CharacterPreset } from '@/lib/characters';
+import { Check, Crown, Sparkles, X } from 'lucide-react';
+import {
+  CHARACTER_PRESETS,
+  FOUNDER_CHARACTER_PRESETS,
+  isFounderEmail,
+  type CharacterPreset,
+} from '@/lib/characters';
 
 interface CharacterPickerProps {
   currentStyle?: string;
+  userEmail?: string | null;
   onSelect: (preset: CharacterPreset) => Promise<void> | void;
   onClose?: () => void;
   title?: string;
@@ -51,6 +57,21 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       {preset.headgear === 'spiky' && (
         <path d="M40 31 L48 14 L56 26 L62 12 L68 26 L75 15 L81 31 Z" fill={preset.hair} />
       )}
+      {preset.headgear === 'sukuna_hair' && (
+        <>
+          <path d="M36 33 L42 15 L50 24 L56 10 L62 23 L69 9 L75 24 L82 14 L85 33 Z" fill={preset.hair} />
+          <path d="M38 30 Q60 22 82 30 L80 35 Q60 28 40 35 Z" fill="#18181b" opacity="0.25" />
+        </>
+      )}
+      {preset.headgear === 'gojo_hair' && (
+        <path d="M36 34 L39 10 L48 21 L53 4 L60 19 L67 4 L73 20 L82 9 L85 34 Z" fill={preset.hair} stroke="#cbd5e1" strokeWidth="1" />
+      )}
+      {preset.headgear === 'mikey_hair' && (
+        <>
+          <path d="M37 46 L35 28 Q48 10 64 13 Q83 14 84 30 L83 46 Q78 33 73 30 Q60 22 46 31 Q41 34 37 46 Z" fill={preset.hair} />
+          <rect x="52" y="42" width="16" height="16" rx="4" fill={preset.hair} opacity="0.35" />
+        </>
+      )}
       {(preset.headgear === 'swept' || preset.headgear === 'wavy' || preset.headgear === 'slick') && (
         <path d="M39 32 Q42 14 62 15 Q82 16 81 32 Q70 24 58 26 Q46 27 39 32 Z" fill={preset.hair} />
       )}
@@ -59,7 +80,27 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       )}
 
       {/* Face features */}
-      {preset.headgear !== 'helmet' && (
+      {preset.headgear !== 'helmet' && preset.accessory === 'gojo_blindfold' && (
+        <>
+          <rect x="40" y="27" width="40" height="15" rx="3" fill="#0b0d12" />
+          <rect x="43" y="29" width="10" height="3" rx="1.5" fill="#334155" opacity="0.65" />
+          <path d="M52 48 Q60 52 68 47" stroke="#18181b" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {preset.headgear !== 'helmet' && preset.accessory === 'sukuna_marks' && (
+        <>
+          {/* Forehead markings + nose/cheek tattoos */}
+          <path d="M52 24 H68 M55 29 H65" stroke="#111114" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M44 43 L49 45 M76 43 L71 45" stroke="#111114" strokeWidth="2" strokeLinecap="round" />
+          {/* Crimson eyes + closed second eyes */}
+          <ellipse cx="52" cy="36" rx="3.2" ry="2.2" fill="#dc2626" />
+          <ellipse cx="68" cy="36" rx="3.2" ry="2.2" fill="#dc2626" />
+          <line x1="49" y1="41" x2="54" y2="41.5" stroke="#111114" strokeWidth="1.5" />
+          <line x1="66" y1="41.5" x2="71" y2="41" stroke="#111114" strokeWidth="1.5" />
+          <path d="M50 47 Q60 54 71 46" stroke="#111114" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {preset.headgear !== 'helmet' && preset.accessory !== 'gojo_blindfold' && preset.accessory !== 'sukuna_marks' && (
         <>
           <circle cx="52" cy="37" r="3" fill="#18181b" />
           {preset.expression === 'wink' ? (
@@ -128,6 +169,29 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <circle cx="75" cy="70" r="4.5" fill="#f8fafc" />
         </>
       )}
+      {preset.accessory === 'sukuna_marks' && (
+        <>
+          <polygon points="44,57 76,57 60,82" fill="#18181b" />
+          <polygon points="48,57 72,57 60,77" fill={preset.skin} />
+          <rect x="35" y="88" width="50" height="10" fill="#18181b" />
+          <rect x="35" y="92" width="50" height="3" fill={preset.torsoAccent} />
+        </>
+      )}
+      {preset.accessory === 'gojo_blindfold' && (
+        <>
+          <rect x="45" y="54" width="30" height="8" rx="3" fill="#0b0d12" />
+          <line x1="60" y1="62" x2="60" y2="101" stroke={preset.torsoAccent} strokeWidth="2" opacity="0.6" />
+          <circle cx="60" cy="70" r="3" fill="#d4a373" />
+        </>
+      )}
+      {preset.accessory === 'mikey_toman' && (
+        <>
+          <polygon points="47,57 73,57 60,80" fill="#f8fafc" opacity="0.14" />
+          <line x1="48" y1="58" x2="56" y2="96" stroke={preset.torsoAccent} strokeWidth="2.5" />
+          <line x1="72" y1="58" x2="64" y2="96" stroke={preset.torsoAccent} strokeWidth="2.5" />
+          <circle cx="60" cy="76" r="5" fill="none" stroke={preset.torsoAccent} strokeWidth="2" />
+        </>
+      )}
 
       {/* Glossy torso highlight */}
       <rect x="39" y="61" width="5" height="32" rx="2.5" fill="#ffffff" opacity="0.18" />
@@ -144,6 +208,7 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
 
 export default function CharacterPicker({
   currentStyle,
+  userEmail,
   onSelect,
   onClose,
   title = 'Choose Your Character',
@@ -151,11 +216,13 @@ export default function CharacterPicker({
   ctaLabel = 'Enter The Solarium',
   required = false,
 }: CharacterPickerProps) {
-  const initial = CHARACTER_PRESETS.some((p) => p.id === currentStyle) ? currentStyle! : CHARACTER_PRESETS[0].id;
+  const isFounder = isFounderEmail(userEmail);
+  const available = isFounder ? [...FOUNDER_CHARACTER_PRESETS, ...CHARACTER_PRESETS] : CHARACTER_PRESETS;
+  const initial = available.some((p) => p.id === currentStyle) ? currentStyle! : CHARACTER_PRESETS[0].id;
   const [selectedId, setSelectedId] = useState(initial);
   const [saving, setSaving] = useState(false);
 
-  const selected = CHARACTER_PRESETS.find((p) => p.id === selectedId) || CHARACTER_PRESETS[0];
+  const selected = available.find((p) => p.id === selectedId) || CHARACTER_PRESETS[0];
 
   async function confirm() {
     setSaving(true);
@@ -165,6 +232,37 @@ export default function CharacterPicker({
       setSaving(false);
     }
   }
+
+  const renderCard = (p: CharacterPreset) => {
+    const active = p.id === selectedId;
+    return (
+      <button
+        key={p.id}
+        onClick={() => setSelectedId(p.id)}
+        className={`relative p-3 rounded-2xl border text-center transition-all duration-150 ${
+          active
+            ? 'border-[#d4a373] bg-[#d4a373]/15 ring-2 ring-[#d4a373]/40 scale-[1.02]'
+            : p.founderOnly
+            ? 'border-amber-400/35 bg-gradient-to-b from-amber-500/10 to-white/5 hover:border-amber-300/60'
+            : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/25'
+        }`}
+      >
+        {active && (
+          <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#d4a373] text-slate-950 flex items-center justify-center shadow">
+            <Check className="w-3 h-3 stroke-[3]" />
+          </span>
+        )}
+        {p.founderOnly && !active && (
+          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[9px] font-bold text-amber-200 flex items-center gap-0.5">
+            <Crown className="w-2.5 h-2.5" /> VIP
+          </span>
+        )}
+        <MinifigPortrait preset={p} />
+        <div className="text-xs font-semibold text-white mt-1.5">{p.name}</div>
+        <div className="text-[10px] text-slate-400 mt-0.5">{p.role}</div>
+      </button>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
@@ -185,30 +283,28 @@ export default function CharacterPicker({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {CHARACTER_PRESETS.map((p) => {
-            const active = p.id === selectedId;
-            return (
-              <button
-                key={p.id}
-                onClick={() => setSelectedId(p.id)}
-                className={`relative p-3 rounded-2xl border text-center transition-all duration-150 ${
-                  active
-                    ? 'border-[#d4a373] bg-[#d4a373]/15 ring-2 ring-[#d4a373]/40 scale-[1.02]'
-                    : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/25'
-                }`}
-              >
-                {active && (
-                  <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#d4a373] text-slate-950 flex items-center justify-center shadow">
-                    <Check className="w-3 h-3 stroke-[3]" />
-                  </span>
-                )}
-                <MinifigPortrait preset={p} />
-                <div className="text-xs font-semibold text-white mt-1.5">{p.name}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">{p.role}</div>
-              </button>
-            );
-          })}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {isFounder && (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2 px-1">
+                <Crown className="w-4 h-4 text-amber-300" />
+                <span className="text-[11px] font-bold uppercase tracking-widest text-amber-200">
+                  Founder Exclusives · Unlocked Only For You
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                {FOUNDER_CHARACTER_PRESETS.map(renderCard)}
+              </div>
+              <div className="border-t border-white/10 pt-3">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 px-1">
+                  Standard Collection
+                </span>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {CHARACTER_PRESETS.map(renderCard)}
+          </div>
         </div>
 
         <div className="flex items-center justify-between gap-4 px-6 py-4 border-t border-white/10 bg-white/[0.02]">

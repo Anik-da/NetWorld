@@ -1,5 +1,29 @@
-export type HeadgearType = 'swept' | 'wavy' | 'spiky' | 'beret' | 'cap' | 'helmet' | 'curly' | 'slick';
-export type AccessoryType = 'glasses' | 'sunglasses' | 'headphones' | 'scarf' | 'strap' | 'emblem' | 'badge' | 'tie';
+export const FOUNDER_EMAIL = 'anikda9945@gmail.com';
+
+export type HeadgearType =
+  | 'swept'
+  | 'wavy'
+  | 'spiky'
+  | 'beret'
+  | 'cap'
+  | 'helmet'
+  | 'curly'
+  | 'slick'
+  | 'sukuna_hair'
+  | 'gojo_hair'
+  | 'mikey_hair';
+export type AccessoryType =
+  | 'glasses'
+  | 'sunglasses'
+  | 'headphones'
+  | 'scarf'
+  | 'strap'
+  | 'emblem'
+  | 'badge'
+  | 'tie'
+  | 'sukuna_marks'
+  | 'gojo_blindfold'
+  | 'mikey_toman';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -17,6 +41,7 @@ export interface CharacterPreset {
   expression: ExpressionType;
   colors: [string, string];
   badge: string;
+  founderOnly?: boolean;
 }
 
 export const CHARACTER_PRESETS: CharacterPreset[] = [
@@ -150,6 +175,75 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
   },
 ];
 
+export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
+  {
+    id: 'sukuna',
+    name: 'Sukuna',
+    role: 'King of Curses · Founder Exclusive',
+    skin: '#f2c6a0',
+    torso: '#f1ece1',
+    torsoAccent: '#991b1b',
+    legs: '#18181b',
+    hair: '#e87a90',
+    shoes: '#111114',
+    headgear: 'sukuna_hair',
+    accessory: 'sukuna_marks',
+    expression: 'grin',
+    colors: ['#f1ece1', '#991b1b'],
+    badge: '👑',
+    founderOnly: true,
+  },
+  {
+    id: 'gojo',
+    name: 'Gojo Satoru',
+    role: 'Strongest Sorcerer · Founder Exclusive',
+    skin: '#f5d2b3',
+    torso: '#141926',
+    torsoAccent: '#38bdf8',
+    legs: '#0f1420',
+    hair: '#eef2f7',
+    shoes: '#090b10',
+    headgear: 'gojo_hair',
+    accessory: 'gojo_blindfold',
+    expression: 'cool',
+    colors: ['#141926', '#38bdf8'],
+    badge: '👑',
+    founderOnly: true,
+  },
+  {
+    id: 'mikey',
+    name: 'Mikey',
+    role: 'Tokyo Revengers · Founder Exclusive',
+    skin: '#f4cfa8',
+    torso: '#111318',
+    torsoAccent: '#d4a373',
+    legs: '#14161d',
+    hair: '#e6c97a',
+    shoes: '#0b0c10',
+    headgear: 'mikey_hair',
+    accessory: 'mikey_toman',
+    expression: 'cool',
+    colors: ['#111318', '#d4a373'],
+    badge: '👑',
+    founderOnly: true,
+  },
+];
+
+export const ALL_CHARACTER_PRESETS: CharacterPreset[] = [
+  ...FOUNDER_CHARACTER_PRESETS,
+  ...CHARACTER_PRESETS,
+];
+
+export function isFounderEmail(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === FOUNDER_EMAIL;
+}
+
+export function getAvailableCharacters(email?: string | null): CharacterPreset[] {
+  return isFounderEmail(email)
+    ? [...FOUNDER_CHARACTER_PRESETS, ...CHARACTER_PRESETS]
+    : CHARACTER_PRESETS;
+}
+
 export function getCharacterPreset(styleId?: string): CharacterPreset {
-  return CHARACTER_PRESETS.find((p) => p.id === styleId) || CHARACTER_PRESETS[0];
+  return ALL_CHARACTER_PRESETS.find((p) => p.id === styleId) || CHARACTER_PRESETS[0];
 }

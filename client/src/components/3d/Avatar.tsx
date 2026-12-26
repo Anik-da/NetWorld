@@ -50,6 +50,68 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
   const eyeY = 112;
   const eyeGap = 34;
 
+  // --- Founder Exclusive Anime Brick Faces ---
+  if (preset.accessory === 'gojo_blindfold') {
+    // Full wrap-around sleek matte black blindfold across the head cylinder
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, eyeY - 40, 512, 72);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(cx - 72, eyeY - 28, 48, 8);
+    ctx.fillRect(cx + 26, eyeY - 28, 42, 6);
+    // Confident smirk below blindfold
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, eyeY + 38, 24, 0.14 * Math.PI, 0.78 * Math.PI);
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  if (preset.accessory === 'sukuna_marks') {
+    // Iconic King of Curses forehead twin-bars, nose/cheek tattoos, crimson eyes & closed second eyes!
+    ctx.strokeStyle = '#111114';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    // Forehead marks
+    ctx.beginPath(); ctx.moveTo(cx - 48, 46); ctx.lineTo(cx + 48, 46); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - 32, 66); ctx.lineTo(cx + 32, 66); ctx.stroke();
+    // Side cheek & temple lines
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(cx - 88, 128); ctx.lineTo(cx - 60, 140); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 88, 128); ctx.lineTo(cx + 60, 140); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - 102, 92); ctx.lineTo(cx - 74, 100); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 102, 92); ctx.lineTo(cx + 74, 100); ctx.stroke();
+    // Fierce eyebrows
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 22); ctx.lineTo(cx - eyeGap + 16, eyeY - 12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 18, eyeY - 22); ctx.lineTo(cx + eyeGap - 16, eyeY - 12); ctx.stroke();
+    // Crimson eyes
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.ellipse(cx - eyeGap, eyeY, 15, 9, 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + eyeGap, eyeY, 15, 9, -0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111114';
+    ctx.beginPath(); ctx.arc(cx - eyeGap, eyeY, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + eyeGap, eyeY, 4.5, 0, Math.PI * 2); ctx.fill();
+    // Closed second cursed eyes underneath
+    ctx.strokeStyle = '#111114';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 14, eyeY + 20); ctx.lineTo(cx - eyeGap + 12, eyeY + 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 14, eyeY + 20); ctx.lineTo(cx + eyeGap - 12, eyeY + 24); ctx.stroke();
+    // Fierce grin
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, eyeY + 42, 30, 0.06 * Math.PI, 0.90 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle = '#1b1613';
   ctx.lineWidth = 7;
@@ -196,6 +258,49 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(102, 102, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(128, 102, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(154, 102, 9, 0, Math.PI * 2); ctx.fill();
+  } else if (preset.accessory === 'sukuna_marks') {
+    // White kimono wrap with bold black V-collar lapels + dark crimson obi sash
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.moveTo(76, 0); ctx.lineTo(180, 0); ctx.lineTo(128, 134); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 22;
+    ctx.beginPath(); ctx.moveTo(74, 0); ctx.lineTo(136, 152); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(182, 0); ctx.lineTo(122, 138); ctx.stroke();
+    // Obi waist belt + crimson inner tie
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 186, 256, 48);
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(0, 200, 256, 14);
+    // Subtle cursed chest mark
+    ctx.strokeStyle = '#111114';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(128, 46, 12, 0.2, Math.PI - 0.2); ctx.stroke();
+  } else if (preset.accessory === 'gojo_blindfold') {
+    // Navy-black high-collar Jujutsu uniform + brass button + cyan Limitless seam
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(0, 0, 256, 42);
+    ctx.strokeStyle = preset.torsoAccent;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(128, 42); ctx.lineTo(128, 232); ctx.stroke();
+    ctx.fillStyle = '#d4a373';
+    ctx.beginPath(); ctx.arc(128, 66, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(128, 124, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(0, 212, 256, 22);
+  } else if (preset.accessory === 'mikey_toman') {
+    // Black biker uniform with gold lapel piping & subtle emblem crest
+    ctx.fillStyle = '#1e2430';
+    ctx.beginPath(); ctx.moveTo(82, 0); ctx.lineTo(174, 0); ctx.lineTo(128, 118); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = preset.torsoAccent;
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(74, 0); ctx.lineTo(116, 232); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(182, 0); ctx.lineTo(140, 232); ctx.stroke();
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(164, 62, 46, 10);
+    ctx.fillRect(164, 80, 34, 8);
+    ctx.beginPath(); ctx.arc(82, 74, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111318';
+    ctx.beginPath(); ctx.arc(82, 74, 10, 0, Math.PI * 2); ctx.fill();
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -268,6 +373,112 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 8), beretMat);
     stem.position.set(-0.06, 0.46, -0.01);
     headGroup.add(stem);
+    return;
+  }
+
+  if (preset.headgear === 'sukuna_hair') {
+    // Spiked swept-back pink-salmon anime crown + dark undercut back
+    const under = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.232, 0.226, 0.14, 20, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+      absPlastic('#18181b', 0.15)
+    );
+    under.position.set(0, 0.21, -0.015);
+    headGroup.add(under);
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(0.252, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      hairMat
+    );
+    base.position.set(0, 0.29, -0.02);
+    base.scale.set(1.04, 0.88, 1.06);
+    base.castShadow = true;
+    headGroup.add(base);
+    const spikes: Array<[number, number, number, number, number, number]> = [
+      [0, 0.45, -0.02, -0.55, 0, 0],
+      [-0.12, 0.43, -0.04, -0.5, 0, 0.48],
+      [0.12, 0.43, -0.04, -0.5, 0, -0.48],
+      [-0.18, 0.37, -0.10, -0.7, 0, 0.72],
+      [0.18, 0.37, -0.10, -0.7, 0, -0.72],
+      [0, 0.39, -0.18, -0.95, 0, 0],
+      [-0.08, 0.41, 0.10, -0.18, 0, 0.24],
+      [0.08, 0.41, 0.10, -0.18, 0, -0.24],
+    ];
+    spikes.forEach(([x, y, z, rx, ry, rz]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.24, 7), hairMat);
+      sp.position.set(x, y, z);
+      sp.rotation.set(rx, ry, rz);
+      sp.castShadow = true;
+      headGroup.add(sp);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'gojo_hair') {
+    // Tall gravity-defying silver-white spiky hair + raised dark cloth neck collar ring
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.245, 0.258, 0.12, 22),
+      absPlastic('#0b0d12', 0.15)
+    );
+    collar.position.set(0, 0.04, 0);
+    headGroup.add(collar);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.236, 0.15, 22), hairMat);
+    base.position.set(0, 0.35, -0.005);
+    base.castShadow = true;
+    headGroup.add(base);
+    const spikes: Array<[number, number, number, number, number]> = [
+      [0, 0.56, 0.02, -0.12, 0],
+      [-0.11, 0.53, 0.05, 0.08, 0.34],
+      [0.11, 0.53, 0.05, 0.08, -0.34],
+      [-0.19, 0.47, -0.02, -0.1, 0.65],
+      [0.19, 0.47, -0.02, -0.1, -0.65],
+      [0, 0.50, -0.14, -0.45, 0],
+      [-0.12, 0.48, -0.13, -0.42, 0.42],
+      [0.12, 0.48, -0.13, -0.42, -0.42],
+      [-0.07, 0.49, 0.14, 0.32, 0.18],
+      [0.07, 0.49, 0.14, 0.32, -0.18],
+    ];
+    spikes.forEach(([x, y, z, rx, rz]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.32, 7), hairMat);
+      sp.position.set(x, y, z);
+      sp.rotation.set(rx, 0, rz);
+      sp.castShadow = true;
+      headGroup.add(sp);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'mikey_hair') {
+    // Flowing pale-blonde locks with signature side-swept bangs & back ponytail
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(0.258, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      hairMat
+    );
+    base.position.set(0, 0.28, -0.01);
+    base.scale.set(1.06, 0.92, 1.08);
+    base.castShadow = true;
+    headGroup.add(base);
+    // Side framing blonde curtains
+    [-0.22, 0.22].forEach((sx) => {
+      const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.22, 6, 8), hairMat);
+      lock.position.set(sx, 0.20, 0.04);
+      lock.rotation.z = sx < 0 ? 0.14 : -0.14;
+      lock.castShadow = true;
+      headGroup.add(lock);
+    });
+    // Back flowing hair + tied tail
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.14), hairMat);
+    back.position.set(0, 0.20, -0.20);
+    back.castShadow = true;
+    headGroup.add(back);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 8), hairMat);
+    tail.position.set(0, 0.08, -0.28);
+    tail.rotation.x = Math.PI + 0.28;
+    tail.castShadow = true;
+    headGroup.add(tail);
+    // Gold founder tie band
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 8, 16), absPlastic('#111318', 0.2));
+    band.position.set(0, 0.18, -0.25);
+    band.rotation.x = Math.PI / 2 - 0.3;
+    headGroup.add(band);
     return;
   }
 
