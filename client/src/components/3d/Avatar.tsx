@@ -1397,6 +1397,28 @@ export function updateAvatar(
       headPivot.rotation.y = Math.sin(t * 0.45) * 0.14;
       headPivot.rotation.x = 0;
     }
+
+    // Dynamic floating & billowing Toman Captain Jacket animation for Mikey!
+    if (mikeyCoatPivot && anim !== 'walk' && anim !== 'run') {
+      const isDance = anim.startsWith('dance') || anim === 'spin' || anim === 'cheer';
+      if (isDance) {
+        mikeyCoatPivot.rotation.x = 0.28 + Math.abs(Math.sin(t * 7.8)) * 0.24;
+        mikeyCoatPivot.rotation.z = Math.sin(t * 3.9) * 0.14;
+      } else {
+        mikeyCoatPivot.rotation.x = 0.10 + Math.sin(t * 2.1) * 0.045;
+        mikeyCoatPivot.rotation.z = Math.sin(t * 1.4) * 0.03;
+      }
+    }
+    if (mikeyCoatSleeves?.length === 2) {
+      const isMoving = anim === 'walk' || anim === 'run';
+      const isDance = anim.startsWith('dance') || anim === 'spin';
+      const amp = isMoving ? 0.24 : isDance ? 0.28 : 0.07;
+      const spd = isMoving ? 8.5 : isDance ? 7.6 : 2.2;
+      mikeyCoatSleeves[0].rotation.z = -Math.abs(Math.sin(t * spd)) * amp - (isDance ? 0.12 : 0.04);
+      mikeyCoatSleeves[1].rotation.z = Math.abs(Math.sin(t * spd + 0.6)) * amp + (isDance ? 0.12 : 0.04);
+      mikeyCoatSleeves[0].rotation.x = isMoving ? 0.26 : Math.sin(t * spd) * amp * 0.6;
+      mikeyCoatSleeves[1].rotation.x = isMoving ? 0.26 : -Math.sin(t * spd) * amp * 0.6;
+    }
   }
 
   if (ud.statusRing) {
