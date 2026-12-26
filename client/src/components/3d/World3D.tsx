@@ -21,7 +21,7 @@ import {
 } from './chunks/RegionChunk';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
-import { createAvatar, updateAvatar } from './Avatar';
+import { createAvatar, updateAvatar, getCrazyDanceMove } from './Avatar';
 import { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { isLiveKitConfigured } from '@/lib/livekitVoice';
 import { useStore } from '@/lib/store';
@@ -417,6 +417,27 @@ export default function World3D({
     seatsRef.current = campus.seats;
     heroPropsRef.current = campus.animatedProps || [];
 
+    // Spawn live animated DJ Solaris behind the turntables on Solaris Party Arena!
+    const partyIsl = CAMPUS_ISLANDS.find((i) => i.type === 'party');
+    const djPos = partyIsl ? { x: partyIsl.cx, y: 0.90, z: partyIsl.cz - 15.0 } : null;
+    const djAvatar = djPos
+      ? createAvatar({
+          socketId: 'npc-dj-solaris',
+          userId: 'npc-dj-solaris',
+          displayName: 'DJ Solaris',
+          profession: 'Request a Song · [E]',
+          position: djPos,
+          rotation: { x: 0, y: 0, z: 0 },
+          animation: 'dance_disco',
+          colors: ['#ec4899', '#22d3ee'],
+          style: 'developer',
+        })
+      : null;
+    if (djAvatar && djPos) {
+      djAvatar.position.set(djPos.x, djPos.y, djPos.z);
+      scene.add(djAvatar);
+    }
+
     const store = useStore.getState();
     const manager = new WorldManager({
       onConnectionChange: (connected) => store.setWorldConnected(connected),
@@ -612,6 +633,12 @@ export default function World3D({
         inputRef.current.walkTarget = null;
         manager.updatePosition({ x: bestSeat.x, y: bestSeat.y, z: bestSeat.z }, { x: 0, y: bestSeat.rotY, z: 0 }, 'sit');
         toast({ title: `Sitting on ${bestSeat.label}`, description: 'Press E or move with WASD to stand up.', variant: 'default' });
+        return;
+      }
+
+      // Interact with DJ Solaris on Solaris Party Arena to request a YouTube song!
+      if (djPos && Math.hypot(djPos.x - curPos.x, djPos.z - curPos.z) <= 8.2) {
+        window.dispatchEvent(new CustomEvent('nw-open-dj'));
       }
     };
 
@@ -744,6 +771,16 @@ export default function World3D({
       const petRunning = Boolean(inputRef.current.keys['ShiftLeft'] || inputRef.current.keys['ShiftRight']);
       updateGardenLife(crittersRef.current, elapsed, dt, petPos, curForPets.rotation?.y ?? Math.PI, petRunning);
       // Pure GPU shader particles animate automatically via uTime — zero CPU loop!
+      // Animate DJ Solaris continuously hyping the crowd behind the turntables!
+      if (djAvatar && djPos) {
+        updateAvatar(djAvatar, {
+          position: djPos,
+          rotation: { x: 0, y: Math.sin(elapsed * 0.65) * 0.32, z: 0 },
+          animation: getCrazyDanceMove(77, elapsed),
+          style: 'developer',
+        });
+      }
+
       for (const tree of swayingTreesRef.current) {
         const ph = tree.userData?.phase || 0;
         tree.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.018;
@@ -892,6 +929,9 @@ export default function World3D({
               if (d < nearSeatD) { nearSeatD = d; nearSeat = s; }
             }
             if (nearSeat) prompt = { kind: 'seat', label: nearSeat.label };
+            else if (djPos && Math.hypot(djPos.x - pos.x, djPos.z - pos.z) <= 8.2) {
+              prompt = { kind: 'dj' as any, label: 'Request Song · DJ Solaris' };
+            }
           }
         }
         const sig = prompt ? `${prompt.kind}:${prompt.label}` : '';
@@ -1052,11 +1092,14 @@ export default function World3D({
         }
 
         const isMe = (curState.me && u.socketId === curState.me.socketId) || u.socketId === 'local-me';
+        const avatarSeed = (u.userId || u.socketId || 'a').split('').reduce((acc: number, ch: string) => acc + ch.charCodeAt(0), 0);
         if (isMe) {
+          const onPartyDance = activeIsl.type === 'party' && anim === 'idle' && !activeSeatRef.current;
+          const visualAnim = onPartyDance ? getCrazyDanceMove(avatarSeed, elapsed) : anim;
           updateAvatar(mesh, {
             position: pos,
             rotation: { x: 0, y: rotY, z: 0 },
-            animation: anim,
+            animation: visualAnim,
             style: u.avatar_style || userRef.current?.avatar_style || 'architect',
             speaking: useStore.getState().speaking,
             muted: useStore.getState().muted,
@@ -1081,10 +1124,12 @@ export default function World3D({
           let dYaw = tgt.yaw - mesh.rotation.y;
           while (dYaw > Math.PI) dYaw -= Math.PI * 2;
           while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          const remoteOnParty = detectCurrentIsland(interpX, interpZ).type === 'party' && tgt.animation === 'idle';
+          const remoteAnim = remoteOnParty ? getCrazyDanceMove(avatarSeed, elapsed) : tgt.animation;
           updateAvatar(mesh, {
             position: { x: interpX, y: tgt.y, z: interpZ },
             rotation: { x: 0, y: mesh.rotation.y + dYaw * Math.min(1, dt * 10), z: 0 },
-            animation: tgt.animation,
+            animation: remoteAnim,
             style: u.avatar_style || 'architect',
             speaking: u.speaking,
             muted: u.muted,

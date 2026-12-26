@@ -32,6 +32,8 @@ import ChatPanel from '@/components/ui/ChatPanel';
 import EventsPanel from '@/components/ui/EventsPanel';
 import VideoCall from '@/components/ui/VideoCall';
 import CharacterPicker from '@/components/ui/CharacterPicker';
+import DJQueueModal from '@/components/ui/DJQueueModal';
+import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { canUserUseCharacter, type CharacterPreset } from '@/lib/characters';
 import type { WorldManager } from '@/world/WorldManager';
 import type { ProximityVoiceManager } from '@/lib/proximityVoice';
@@ -90,7 +92,9 @@ export default function World() {
   );
   const [cameraMode, setCameraMode] = useState<CameraMode>('follow');
   const [pointerLocked, setPointerLocked] = useState(false);
-  const [interactPrompt, setInteractPrompt] = useState<{ kind: 'seat' | 'pet' | 'holding' | 'seated'; label: string } | null>(null);
+  const [interactPrompt, setInteractPrompt] = useState<{ kind: 'seat' | 'pet' | 'holding' | 'seated' | 'dj'; label: string } | null>(null);
+  const [djState, setDjState] = useState<DJState>({ nowPlaying: null, queue: [] });
+  const [showDJModal, setShowDJModal] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
   const [huddle, setHuddle] = useState<HuddleMember[]>([]);
   const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
@@ -132,12 +136,23 @@ export default function World() {
     const onFirstGesture = () => {
       ambientRef.current?.unlockOceanAmbience();
     };
+    const onOpenDJ = () => setShowDJModal(true);
     window.addEventListener('nw-pointerlock', onLock);
     window.addEventListener('nw-island', onIsland);
     window.addEventListener('nw-ocean', onOcean);
     window.addEventListener('nw-prompt', onPrompt);
     window.addEventListener('nw-voice-stats', onVoiceStats);
     window.addEventListener('nw-prox-update', onProxUpdate);
+    window.addEventListener('nw-open-dj', onOpenDJ);
+    const unsubDJ = subscribeDJState((st) => {
+      setDjState(st);
+      ambientRef.current?.setPartyQueueTrack(
+        st.nowPlaying ? { videoId: st.nowPlaying.videoId, startedAt: st.nowPlaying.startedAt } : null,
+        (endedId) => {
+          void advanceDJQueue(endedId);
+        }
+      );
+    });
     window.addEventListener('pointerdown', onFirstGesture, { once: true });
     window.addEventListener('keydown', onFirstGesture, { once: true });
     // Initialize LiveKit SFU clients (Google Meet-grade voice circles & HD stage screen share!)
@@ -179,6 +194,8 @@ export default function World() {
       window.removeEventListener('nw-prompt', onPrompt);
       window.removeEventListener('nw-voice-stats', onVoiceStats);
       window.removeEventListener('nw-prox-update', onProxUpdate);
+      window.removeEventListener('nw-open-dj', onOpenDJ);
+      unsubDJ();
       window.removeEventListener('pointerdown', onFirstGesture);
       window.removeEventListener('keydown', onFirstGesture);
     };
@@ -599,6 +616,14 @@ export default function World() {
               <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
               {interactPrompt.label}
             </button>
+          ) : interactPrompt.kind === 'dj' ? (
+            <button
+              onClick={() => setShowDJModal(true)}
+              className="px-4 py-2 rounded-full bg-slate-950/90 hover:bg-fuchsia-950/90 border border-fuchsia-400/50 text-xs font-semibold text-fuchsia-200 backdrop-blur-xl shadow-2xl transition flex items-center gap-2"
+            >
+              <span className="px-1.5 py-0.5 rounded bg-fuchsia-400/20 text-fuchsia-200 font-bold text-[10px]">E</span>
+              🎧 {interactPrompt.label}
+            </button>
           ) : (
             <button
               onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'primary' }))}
@@ -818,6 +843,32 @@ export default function World() {
             setTimeout(() => setCameraMode('stage'), 250);
           }}
           onClose={() => setActivePanel(null)}
+        />
+      )}
+
+      {/* DJ Solaris Song Queue Pill when on Solaris Party Arena */}
+      {currentRegion?.type === 'party' && (
+        <button
+          onClick={() => setShowDJModal(true)}
+          className="fixed top-20 left-5 z-20 px-4 py-2 rounded-2xl border border-fuchsia-400/45 bg-slate-950/88 hover:bg-fuchsia-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-2.5 text-xs text-white transition pointer-events-auto"
+        >
+          <span className="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse" />
+          <span className="font-semibold">
+            {djState.nowPlaying ? djState.nowPlaying.title.slice(0, 26) : '🎧 DJ Solaris · Request Song'}
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 text-[10px] font-bold">
+            {djState.queue.length > 0 ? `${djState.queue.length} queued` : 'Queue'}
+          </span>
+        </button>
+      )}
+
+      {/* DJ Solaris YouTube-Only Song Request Queue Modal */}
+      {showDJModal && user && (
+        <DJQueueModal
+          djState={djState}
+          user={{ id: user.id, display_name: user.display_name, email: user.email }}
+          onClose={() => setShowDJModal(false)}
+          onSuccess={(msg) => toast({ title: msg, variant: 'success' })}
         />
       )}
 

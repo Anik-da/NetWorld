@@ -136,6 +136,12 @@ export class AmbientAudio {
   private partyReady = false;
   private partyVol = 0;
   private partyTimer: number | null = null;
+  private partyQueuePlayer: any = null;
+  private partyQueueReady = false;
+  private partyQueueLoadedId: string | null = null;
+  private partyQueueVol = 0;
+  private partyQueueTrack: { videoId: string; startedAt?: number } | null = null;
+  private onPartyTrackEnded?: (videoId: string) => void;
   private oceanPlayer: any = null;
   private oceanReady = false;
   private oceanProximity = 0;
@@ -174,12 +180,36 @@ export class AmbientAudio {
   setIsland(island: IslandAudioType) {
     if (island === this.currentIsland) return;
     this.currentIsland = island;
-    // Automatically fire up the shared YouTube PARTY PLAYLIST when stepping onto Solaris Party Arena!
+    // Automatically fire up the shared DJ Queue or default YouTube PARTY PLAYLIST on Solaris Party Arena!
     if (island === 'party' && this.oceanUnlocked) {
-      this.ensurePartyPlaylistPlayer();
+      if (this.partyQueueTrack) this.ensurePartyQueuePlayer(this.partyQueueTrack.videoId);
+      else this.ensurePartyPlaylistPlayer();
     }
     if (!this.running) return;
     this.applyIslandAudio(island);
+  }
+
+  /**
+   * Syncs the active DJ Solaris YouTube queue song on Solaris Party Arena.
+   * When active, pauses the default Party Playlist cleanly and plays the requested song in sync;
+   * fires onEnded(videoId) ONLY when the song finishes so the next queued song advances cleanly!
+   */
+  setPartyQueueTrack(
+    track: { videoId: string; startedAt?: number } | null,
+    onEnded?: (videoId: string) => void
+  ) {
+    this.partyQueueTrack = track;
+    this.onPartyTrackEnded = onEnded;
+    if (!track) {
+      this.partyQueueLoadedId = null;
+      if (this.currentIsland === 'party' && this.oceanUnlocked) {
+        this.ensurePartyPlaylistPlayer();
+      }
+      return;
+    }
+    if (this.oceanUnlocked && this.currentIsland === 'party') {
+      this.ensurePartyQueuePlayer(track.videoId);
+    }
   }
 
   /** Smoothly lowers background music while people are talking so conversations are never interrupted. */
@@ -211,22 +241,54 @@ export class AmbientAudio {
     }
     if (this.partyTimer === null) {
       this.partyTimer = window.setInterval(() => {
-        if (!this.partyPlayer || !this.partyReady) return;
         const onParty = this.currentIsland === 'party';
         const maxVol = this.voiceDucking ? PARTY_DUCKED_VOLUME : PARTY_BG_VOLUME;
-        const tgt = onParty ? maxVol : 0;
-        const nextP = this.partyVol + (tgt - this.partyVol) * 0.14;
-        this.partyVol = nextP;
-        try {
-          this.partyPlayer.setVolume(Math.round(Math.max(0, Math.min(100, nextP))));
-          const st = this.partyPlayer.getPlayerState?.();
-          if (onParty && st !== 1 && st !== 3) {
-            this.partyPlayer.playVideo();
-          } else if (!onParty && nextP < 0.5 && st === 1) {
-            this.partyPlayer.pauseVideo();
+        const hasQueueTrack = Boolean(this.partyQueueTrack?.videoId);
+
+        // 1) DJ Requested Queue Song (highest priority on Party Island!)
+        if (onParty && hasQueueTrack && this.partyQueueTrack) {
+          this.ensurePartyQueuePlayer(this.partyQueueTrack.videoId);
+        }
+        if (this.partyQueuePlayer && this.partyQueueReady) {
+          const tgtQ = onParty && hasQueueTrack ? maxVol : 0;
+          this.partyQueueVol += (tgtQ - this.partyQueueVol) * 0.16;
+          try {
+            this.partyQueuePlayer.setVolume(Math.round(Math.max(0, Math.min(100, this.partyQueueVol))));
+            const st = this.partyQueuePlayer.getPlayerState?.();
+            if (onParty && hasQueueTrack) {
+              if (this.partyQueueLoadedId !== this.partyQueueTrack!.videoId) {
+                this.partyQueueLoadedId = this.partyQueueTrack!.videoId;
+                const startSec = this.partyQueueTrack!.startedAt
+                  ? Math.max(0, Math.floor((Date.now() - this.partyQueueTrack!.startedAt) / 1000))
+                  : 0;
+                this.partyQueuePlayer.loadVideoById({ videoId: this.partyQueueTrack!.videoId, startSeconds: startSec });
+              } else if (st !== 1 && st !== 3 && st !== 0) {
+                this.partyQueuePlayer.playVideo();
+              }
+            } else if (this.partyQueueVol < 0.5 && st === 1) {
+              this.partyQueuePlayer.pauseVideo();
+            }
+          } catch {
+            // ignore player transition states
           }
-        } catch {
-          // ignore player transition states
+        }
+
+        // 2) Fallback Party Playlist (plays seamlessly whenever queue is empty!)
+        if (this.partyPlayer && this.partyReady) {
+          const tgt = onParty && !hasQueueTrack ? maxVol : 0;
+          const nextP = this.partyVol + (tgt - this.partyVol) * 0.14;
+          this.partyVol = nextP;
+          try {
+            this.partyPlayer.setVolume(Math.round(Math.max(0, Math.min(100, nextP))));
+            const st = this.partyPlayer.getPlayerState?.();
+            if (onParty && !hasQueueTrack && st !== 1 && st !== 3) {
+              this.partyPlayer.playVideo();
+            } else if ((!onParty || hasQueueTrack) && nextP < 0.5 && st === 1) {
+              this.partyPlayer.pauseVideo();
+            }
+          } catch {
+            // ignore player transition states
+          }
         }
       }, 90);
     }
@@ -260,9 +322,12 @@ export class AmbientAudio {
       this.partyTimer = null;
     }
     this.partyVol = 0;
+    this.partyQueueVol = 0;
     try {
       this.partyPlayer?.setVolume?.(0);
       this.partyPlayer?.pauseVideo?.();
+      this.partyQueuePlayer?.setVolume?.(0);
+      this.partyQueuePlayer?.pauseVideo?.();
     } catch {
       // ignore
     }
@@ -349,6 +414,68 @@ export class AmbientAudio {
           if (e.data === 0 && this.running && this.currentIsland === island) {
             e.target.seekTo(0);
             e.target.playVideo();
+          }
+        },
+      },
+    });
+  }
+
+  private async ensurePartyQueuePlayer(videoId: string) {
+    if (this.partyQueuePlayer) return;
+    await loadYouTubeIframeAPI();
+    if (!window.YT?.Player || this.partyQueuePlayer) return;
+
+    if (!this.ytContainer) {
+      const c = document.createElement('div');
+      c.id = 'nw-ambient-yt-host';
+      c.style.position = 'fixed';
+      c.style.left = '-9999px';
+      c.style.bottom = '0';
+      c.style.width = '1px';
+      c.style.height = '1px';
+      c.style.opacity = '0';
+      c.style.pointerEvents = 'none';
+      document.body.appendChild(c);
+      this.ytContainer = c;
+    }
+
+    const slot = document.createElement('div');
+    slot.id = 'nw-yt-party-queue';
+    this.ytContainer.appendChild(slot);
+    this.partyQueueLoadedId = videoId;
+
+    const startSec = this.partyQueueTrack?.startedAt
+      ? Math.max(0, Math.floor((Date.now() - this.partyQueueTrack.startedAt) / 1000))
+      : 0;
+
+    this.partyQueuePlayer = new window.YT.Player(slot.id, {
+      width: '1',
+      height: '1',
+      videoId,
+      playerVars: {
+        autoplay: 1,
+        start: startSec,
+        controls: 0,
+        disablekb: 1,
+        modestbranding: 1,
+        playsinline: 1,
+        rel: 0,
+      },
+      events: {
+        onReady: (e: any) => {
+          this.partyQueueReady = true;
+          e.target.setVolume(0);
+          if (this.currentIsland === 'party' && this.partyQueueTrack) {
+            e.target.playVideo();
+          } else {
+            e.target.pauseVideo();
+          }
+        },
+        onStateChange: (e: any) => {
+          // ONLY advance to the next queued song when the current one ENDS (state 0)!
+          if (e.data === 0 && this.partyQueueTrack) {
+            const endedId = this.partyQueueTrack.videoId;
+            this.onPartyTrackEnded?.(endedId);
           }
         },
       },

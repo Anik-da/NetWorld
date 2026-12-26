@@ -946,6 +946,21 @@ export function createAvatar(data: AvatarData): THREE.Group {
   return group;
 }
 
+export const CRAZY_DANCE_MOVES = [
+  'dance_disco',
+  'dance_wave',
+  'dance_spin',
+  'dance_bounce',
+  'dance_hype',
+] as const;
+
+/** Picks a unique cycling crazy dance move for each character on Solaris Party Arena! */
+export function getCrazyDanceMove(seed: number, elapsed: number): string {
+  const slot = Math.floor((elapsed + seed * 1.37) / 3.4);
+  const idx = Math.abs(slot + seed) % CRAZY_DANCE_MOVES.length;
+  return CRAZY_DANCE_MOVES[idx];
+}
+
 export function updateAvatar(
   group: THREE.Group,
   data: Partial<AvatarData> & { animation?: string; style?: string }
@@ -1045,6 +1060,81 @@ export function updateAvatar(
       rArmPivot.rotation.z = -0.55 - Math.sin(beat) * 0.45;
       headPivot.rotation.y = -Math.sin(beat * 0.5) * 0.22;
       headPivot.rotation.x = Math.sin(beat * 2) * 0.09;
+    } else if (anim === 'dance_disco') {
+      // Iconic sky-point disco groove + hip sway + knee bounce!
+      const b = t * 8.4;
+      body.position.y = Math.abs(Math.sin(b)) * 0.16;
+      body.rotation.x = 0.05;
+      body.rotation.y = Math.sin(b * 0.5) * 0.42;
+      body.rotation.z = Math.sin(b * 0.5) * 0.18;
+      lLegPivot.rotation.x = Math.sin(b) * 0.48;
+      rLegPivot.rotation.x = -Math.sin(b) * 0.48;
+      lArmPivot.rotation.x = Math.sin(b * 0.5) > 0 ? -2.75 : 0.45;
+      rArmPivot.rotation.x = Math.sin(b * 0.5) > 0 ? 0.45 : -2.75;
+      lArmPivot.rotation.z = 0.42;
+      rArmPivot.rotation.z = -0.42;
+      headPivot.rotation.y = Math.sin(b * 0.5) * 0.32;
+      headPivot.rotation.x = Math.sin(b) * 0.14;
+    } else if (anim === 'dance_wave') {
+      // Flowing double-arm rave body wave + wild lean!
+      const b = t * 6.8;
+      body.position.y = Math.abs(Math.sin(b * 1.2)) * 0.14;
+      body.rotation.x = Math.sin(b) * 0.20;
+      body.rotation.y = Math.cos(b * 0.5) * 0.35;
+      body.rotation.z = Math.sin(b * 0.7) * 0.24;
+      lLegPivot.rotation.x = Math.sin(b) * 0.32;
+      rLegPivot.rotation.x = Math.sin(b + Math.PI) * 0.32;
+      lArmPivot.rotation.x = -1.7 + Math.sin(b) * 0.95;
+      rArmPivot.rotation.x = -1.7 + Math.sin(b + 0.8) * 0.95;
+      lArmPivot.rotation.z = 0.65 + Math.cos(b) * 0.55;
+      rArmPivot.rotation.z = -0.65 - Math.cos(b + 0.8) * 0.55;
+      headPivot.rotation.y = Math.sin(b * 0.7) * 0.35;
+      headPivot.rotation.x = Math.cos(b) * 0.18;
+    } else if (anim === 'dance_spin') {
+      // Crazy 360 breakdance spin hops with outstretched arms!
+      const b = t * 9.0;
+      body.position.y = Math.abs(Math.sin(b * 0.8)) * 0.22;
+      body.rotation.x = Math.sin(b) * 0.12;
+      body.rotation.y = (t * 4.8) % (Math.PI * 2);
+      body.rotation.z = Math.cos(b) * 0.14;
+      lLegPivot.rotation.x = Math.sin(b * 1.4) * 0.55;
+      rLegPivot.rotation.x = -Math.sin(b * 1.4) * 0.55;
+      lArmPivot.rotation.x = -1.45;
+      rArmPivot.rotation.x = -1.45;
+      lArmPivot.rotation.z = 1.15;
+      rArmPivot.rotation.z = -1.15;
+      headPivot.rotation.y = Math.sin(b) * 0.22;
+      headPivot.rotation.x = 0.08;
+    } else if (anim === 'dance_bounce') {
+      // High-energy double fist-pump jump rave!
+      const b = t * 10.2;
+      body.position.y = Math.pow(Math.abs(Math.sin(b * 0.5)), 1.4) * 0.30;
+      body.rotation.x = Math.sin(b) * 0.10;
+      body.rotation.y = Math.sin(b * 0.25) * 0.22;
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = Math.abs(Math.sin(b * 0.5)) * 0.55;
+      rLegPivot.rotation.x = Math.abs(Math.sin(b * 0.5)) * 0.55;
+      lArmPivot.rotation.x = -2.45 + Math.sin(b) * 0.65;
+      rArmPivot.rotation.x = -2.45 + Math.sin(b) * 0.65;
+      lArmPivot.rotation.z = 0.28;
+      rArmPivot.rotation.z = -0.28;
+      headPivot.rotation.x = Math.sin(b) * 0.20;
+      headPivot.rotation.y = 0;
+    } else if (anim === 'dance_hype') {
+      // Wild windmill arms + rapid shuffle footwork + headbang!
+      const b = t * 11.0;
+      body.position.y = Math.abs(Math.sin(b * 0.7)) * 0.18;
+      body.rotation.x = Math.sin(b * 0.5) * 0.16;
+      body.rotation.y = Math.sin(b * 0.5) * 0.52;
+      body.rotation.z = Math.cos(b * 0.7) * 0.18;
+      lLegPivot.rotation.x = Math.sin(b) * 0.68;
+      rLegPivot.rotation.x = -Math.sin(b) * 0.68;
+      lArmPivot.rotation.x = (t * 8.2) % (Math.PI * 2);
+      rArmPivot.rotation.x = -((t * 8.2) % (Math.PI * 2));
+      lArmPivot.rotation.z = 0.35;
+      rArmPivot.rotation.z = -0.35;
+      headPivot.rotation.x = Math.sin(b) * 0.24;
+      headPivot.rotation.y = Math.cos(b * 0.5) * 0.26;
     } else if (anim === 'sit') {
       body.position.y = -0.26;
       body.rotation.x = 0;
