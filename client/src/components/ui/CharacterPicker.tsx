@@ -68,8 +68,8 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       )}
       {preset.headgear === 'mikey_hair' && (
         <>
-          <path d="M37 46 L35 28 Q48 10 64 13 Q83 14 84 30 L83 46 Q78 33 73 30 Q60 22 46 31 Q41 34 37 46 Z" fill={preset.hair} />
-          <rect x="52" y="42" width="16" height="16" rx="4" fill={preset.hair} opacity="0.35" />
+          <path d="M36 46 L34 26 Q48 10 60 14 Q72 10 86 26 L84 46 Q78 36 73 27 Q66 22 60 28 Q54 22 47 27 Q42 36 36 46 Z" fill={preset.hair} />
+          <path d="M36 44 L29 52 L39 50 Z M84 44 L91 52 L81 50 Z" fill={preset.hair} />
         </>
       )}
       {(preset.headgear === 'swept' || preset.headgear === 'wavy' || preset.headgear === 'slick') && (
@@ -202,10 +202,15 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       )}
       {preset.accessory === 'mikey_toman' && (
         <>
-          <polygon points="47,57 73,57 60,80" fill="#f8fafc" opacity="0.14" />
-          <line x1="48" y1="58" x2="56" y2="96" stroke={preset.torsoAccent} strokeWidth="2.5" />
-          <line x1="72" y1="58" x2="64" y2="96" stroke={preset.torsoAccent} strokeWidth="2.5" />
-          <circle cx="60" cy="76" r="5" fill="none" stroke={preset.torsoAccent} strokeWidth="2" />
+          {/* Popped black Toman floating coat shoulders & upturned collar */}
+          <path d="M27 56 L36 44 L45 57 L45 96 L24 94 Z M93 56 L84 44 L75 57 L75 96 L96 94 Z" fill="#151821" stroke="#eab308" strokeWidth="1.2" />
+          {/* White wrapped stomach bandage (sarashi) */}
+          <rect x="44" y="79" width="32" height="13" fill="#f8fafc" />
+          <line x1="44" y1="84" x2="76" y2="85" stroke="#cbd5e1" strokeWidth="1.2" />
+          <line x1="44" y1="88" x2="76" y2="87" stroke="#cbd5e1" strokeWidth="1.2" />
+          {/* White belt & silver buckle */}
+          <rect x="42" y="92" width="36" height="6" fill="#f1f5f9" />
+          <rect x="56" y="91" width="8" height="8" rx="1" fill="#94a3b8" />
         </>
       )}
       {preset.accessory === 'spidey_suit' && (

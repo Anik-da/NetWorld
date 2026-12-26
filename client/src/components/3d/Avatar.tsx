@@ -401,19 +401,44 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(128, 114); ctx.lineTo(154, 68); ctx.lineTo(102, 68); ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (preset.accessory === 'mikey_toman') {
-    // Black biker uniform with gold lapel piping & subtle emblem crest
-    ctx.fillStyle = '#1e2430';
-    ctx.beginPath(); ctx.moveTo(82, 0); ctx.lineTo(174, 0); ctx.lineTo(128, 118); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = preset.torsoAccent;
-    ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(74, 0); ctx.lineTo(116, 232); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(182, 0); ctx.lineTo(140, 232); ctx.stroke();
-    ctx.fillStyle = preset.torsoAccent;
-    ctx.fillRect(164, 62, 46, 10);
-    ctx.fillRect(164, 80, 34, 8);
-    ctx.beginPath(); ctx.arc(82, 74, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#111318';
-    ctx.beginPath(); ctx.arc(82, 74, 10, 0, Math.PI * 2); ctx.fill();
+    // Reference-accurate Mikey torso: bare sculpted chest + white wrapped stomach bandage + white belt & buckle!
+    // Subtle chest / collarbone / ab line shading on skin base
+    ctx.strokeStyle = 'rgba(138, 86, 52, 0.36)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(128, 30); ctx.lineTo(128, 126); ctx.stroke(); // sternum
+    ctx.beginPath(); ctx.moveTo(46, 80); ctx.quadraticCurveTo(88, 108, 126, 84); ctx.stroke(); // left pec
+    ctx.beginPath(); ctx.moveTo(210, 80); ctx.quadraticCurveTo(168, 108, 130, 84); ctx.stroke(); // right pec
+    ctx.beginPath(); ctx.moveTo(128, 118); ctx.lineTo(128, 152); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(96, 126); ctx.quadraticCurveTo(128, 136, 160, 126); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(56, 20); ctx.lineTo(106, 46); ctx.stroke(); // left collarbone
+    ctx.beginPath(); ctx.moveTo(200, 20); ctx.lineTo(150, 46); ctx.stroke(); // right collarbone
+
+    // White wrapped stomach bandage (sarashi)
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(10, 152, 236, 66);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    [168, 184, 200].forEach((by) => {
+      ctx.beginPath(); ctx.moveTo(10, by); ctx.lineTo(246, by + (by === 184 ? -3 : 3)); ctx.stroke();
+    });
+    // Subtle shadow edges on bandage
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+    ctx.fillRect(10, 152, 20, 66);
+    ctx.fillRect(226, 152, 20, 66);
+
+    // Dark charcoal Toman pants waistband + crisp WHITE belt + metallic silver buckle!
+    ctx.fillStyle = '#1c2029';
+    ctx.fillRect(0, 214, 256, 42);
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 224, 256, 20);
+    // Belt loops
+    ctx.fillStyle = '#1c2029';
+    [42, 92, 164, 214].forEach((lx) => ctx.fillRect(lx, 222, 8, 24));
+    // Silver buckle
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(108, 220, 40, 28);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(116, 226, 24, 16);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -590,38 +615,54 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
   }
 
   if (preset.headgear === 'mikey_hair') {
-    // Flowing pale-blonde locks with signature side-swept bangs & back ponytail
+    // Reference-accurate golden-blonde swept shoulder-length layered locks (NO ponytail!)
     const base = new THREE.Mesh(
-      new THREE.SphereGeometry(0.258, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      new THREE.SphereGeometry(0.258, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
       hairMat
     );
-    base.position.set(0, 0.28, -0.01);
-    base.scale.set(1.06, 0.92, 1.08);
+    base.position.set(0, 0.29, -0.01);
+    base.scale.set(1.08, 0.90, 1.08);
     base.castShadow = true;
     headGroup.add(base);
-    // Side framing blonde curtains
-    [-0.22, 0.22].forEach((sx) => {
-      const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.22, 6, 8), hairMat);
-      lock.position.set(sx, 0.20, 0.04);
-      lock.rotation.z = sx < 0 ? 0.14 : -0.14;
-      lock.castShadow = true;
-      headGroup.add(lock);
+
+    // Swept center-parted front blonde bangs framing the forehead
+    [-1, 1].forEach((s) => {
+      const bang = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.13, 6, 8), hairMat);
+      bang.position.set(s * 0.12, 0.30, 0.165);
+      bang.rotation.z = s * -0.58;
+      bang.rotation.x = 0.26;
+      bang.castShadow = true;
+      headGroup.add(bang);
+
+      // Feathered mid-length cheek locks flaring outward
+      const mid = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.20, 6, 8), hairMat);
+      mid.position.set(s * 0.235, 0.19, 0.03);
+      mid.rotation.z = s * 0.28;
+      mid.rotation.x = -0.10;
+      mid.castShadow = true;
+      headGroup.add(mid);
+
+      // Lower feathered wing tips curving cleanly into the popped black coat collar!
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.18, 7), hairMat);
+      tip.position.set(s * 0.265, 0.10, -0.02);
+      tip.rotation.z = s * -0.95;
+      tip.castShadow = true;
+      headGroup.add(tip);
     });
-    // Back flowing hair + tied tail
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.14), hairMat);
-    back.position.set(0, 0.20, -0.20);
-    back.castShadow = true;
-    headGroup.add(back);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 8), hairMat);
-    tail.position.set(0, 0.08, -0.28);
-    tail.rotation.x = Math.PI + 0.28;
-    tail.castShadow = true;
-    headGroup.add(tail);
-    // Gold founder tie band
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 8, 16), absPlastic('#111318', 0.2));
-    band.position.set(0, 0.18, -0.25);
-    band.rotation.x = Math.PI / 2 - 0.3;
-    headGroup.add(band);
+
+    // Layered full shoulder-length back hair sweeping softly behind neck
+    const backUpper = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.15), hairMat);
+    backUpper.position.set(0, 0.20, -0.19);
+    backUpper.castShadow = true;
+    headGroup.add(backUpper);
+    [-0.14, 0, 0.14].forEach((ox, i) => {
+      const flare = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.22, 7), hairMat);
+      flare.position.set(ox, 0.05, -0.22);
+      flare.rotation.x = Math.PI - 0.38;
+      flare.rotation.z = (i - 1) * 0.22;
+      flare.castShadow = true;
+      headGroup.add(flare);
+    });
     return;
   }
 
@@ -735,6 +776,35 @@ function makeNameplate(displayName: string, profession?: string) {
   return sprite;
 }
 
+function makeTomanCoatBackTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 384;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#151821';
+  ctx.fillRect(0, 0, 256, 384);
+  // Subtle vertical gold seam piping
+  ctx.strokeStyle = 'rgba(212, 163, 115, 0.25)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 236, 364);
+  // Bold golden Toman vertical emblem down the back
+  ctx.fillStyle = '#eab308';
+  ctx.textAlign = 'center';
+  ctx.font = '800 54px serif';
+  ctx.fillText('東', 128, 108);
+  ctx.fillText('京', 128, 174);
+  ctx.font = '800 44px serif';
+  ctx.fillText('卍', 128, 236);
+  ctx.font = '800 54px serif';
+  ctx.fillText('會', 128, 302);
+  ctx.font = '700 20px Inter, sans-serif';
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText('INVINCIBLE MIKEY', 128, 352);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** Builds the complete glossy ABS brick-minifigure character rig. */
 function buildMinifigure(preset: CharacterPreset): THREE.Group {
   const fig = new THREE.Group();
@@ -743,7 +813,7 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   const skinMat = absPlastic(preset.skin, 0.24);
   const legMat = absPlastic(preset.legs, 0.22);
   const shoeMat = absPlastic(preset.shoes, 0.22);
-  const armMat = absPlastic(preset.torso, 0.22);
+  const armMat = preset.accessory === 'mikey_toman' ? skinMat : absPlastic(preset.torso, 0.22);
 
   // Subtle classic rounded trapezoid torso geometry (wider at waist, tapered shoulders)
   const torsoFrontTex = makeTorsoTexture(preset);
@@ -827,6 +897,98 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     body.add(band);
   }
 
+  // Iconic FLOATING / DRAPED Black Toman Captain Jacket over Mikey's bare shoulders!
+  let mikeyCoatPivot: THREE.Group | null = null;
+  let mikeyCoatSleeves: THREE.Group[] = [];
+  if (preset.accessory === 'mikey_toman') {
+    const coatBlack = absPlastic('#151821', 0.48);
+    const goldTrim = absPlastic('#eab308', 0.28);
+    const backTex = makeTomanCoatBackTex();
+    const backMat = new THREE.MeshPhysicalMaterial({
+      map: backTex,
+      roughness: 0.48,
+      metalness: 0.05,
+      clearcoat: 0.25,
+    });
+
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 1.34, -0.06); // hinged softly right off the upper shoulders!
+
+    // High popped upturned black collar flaring dramatically behind & around Mikey's jaw!
+    const collarBack = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.28, 0.07), coatBlack);
+    collarBack.position.set(0, 0.14, -0.14);
+    collarBack.rotation.x = -0.26;
+    collarBack.castShadow = true;
+    mikeyCoatPivot.add(collarBack);
+    [-1, 1].forEach((s) => {
+      const collarSide = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.27, 0.24), coatBlack);
+      collarSide.position.set(s * 0.30, 0.13, -0.03);
+      collarSide.rotation.z = s * -0.34;
+      collarSide.rotation.y = s * -0.26;
+      collarSide.castShadow = true;
+      mikeyCoatPivot!.add(collarSide);
+      // Gold inner lapel stripe edge
+      const collarEdge = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.26, 0.025), goldTrim);
+      collarEdge.position.set(s * 0.34, 0.13, 0.08);
+      collarEdge.rotation.z = s * -0.34;
+      mikeyCoatPivot!.add(collarEdge);
+    });
+
+    // Draped top shoulder mantle bridging smoothly across his bare shoulders
+    const shoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.40), coatBlack);
+    shoulderCap.position.set(0, 0.02, -0.02);
+    shoulderCap.castShadow = true;
+    mikeyCoatPivot.add(shoulderCap);
+
+    // Front open chest lapel flaps with gold buttons & Toman gold kanji bars!
+    [-1, 1].forEach((s) => {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.065), coatBlack);
+      flap.position.set(s * 0.285, -0.28, 0.19);
+      flap.rotation.y = s * -0.30;
+      flap.rotation.z = s * 0.10;
+      flap.castShadow = true;
+      mikeyCoatPivot!.add(flap);
+      // Gold chest button + tiny gold embroidery badge
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 10), goldTrim);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(s * 0.26, -0.18, 0.23);
+      mikeyCoatPivot!.add(btn);
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.026, 0.02), goldTrim);
+      badge.position.set(s * 0.28, -0.08, 0.228);
+      badge.rotation.y = s * -0.30;
+      mikeyCoatPivot!.add(badge);
+    });
+
+    // Wide flowing back cape/coat hem displaying bold golden Toman kanji down the back!
+    const backMats = [coatBlack, coatBlack, coatBlack, coatBlack, coatBlack, backMat];
+    const backPanel = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.96, 0.07), backMats);
+    backPanel.position.set(0, -0.46, -0.21);
+    backPanel.rotation.x = 0.12;
+    backPanel.castShadow = true;
+    mikeyCoatPivot.add(backPanel);
+
+    // TWO EMPTY BILLOWING COAT SLEEVES floating off both outer shoulders (clearly separate from his bare arms!)
+    [-1, 1].forEach((s) => {
+      const sleevePivot = new THREE.Group();
+      sleevePivot.position.set(s * 0.48, -0.02, -0.06);
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.66, 0.22), coatBlack);
+      sleeve.position.set(s * 0.06, -0.30, -0.06);
+      sleeve.rotation.z = s * 0.26;
+      sleeve.rotation.x = 0.22;
+      sleeve.castShadow = true;
+      sleevePivot.add(sleeve);
+      const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.055, 0.24), goldTrim);
+      cuff.position.set(s * 0.14, -0.58, -0.12);
+      cuff.rotation.z = s * 0.26;
+      cuff.rotation.x = 0.22;
+      sleevePivot.add(cuff);
+      mikeyCoatPivot!.add(sleevePivot);
+      mikeyCoatSleeves.push(sleevePivot);
+    });
+
+    body.add(mikeyCoatPivot);
+  }
+
   // --- Arms + Iconic C-Clamp Minifigure Hands ---
   function makeArm(side: -1 | 1) {
     const pivot = new THREE.Group();
@@ -899,7 +1061,7 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
 
   fig.userData = {
     styleId: preset.id,
-    parts: { body, headPivot, lArmPivot, rArmPivot, lLegPivot, rLegPivot },
+    parts: { body, headPivot, lArmPivot, rArmPivot, lLegPivot, rLegPivot, mikeyCoatPivot, mikeyCoatSleeves },
   };
   return fig;
 }
@@ -1014,7 +1176,7 @@ export function updateAvatar(
   const t = performance.now() * 0.001 + (ud.phaseOffset || 0);
 
   if (parts) {
-    const { body, headPivot, lArmPivot, rArmPivot, lLegPivot, rLegPivot } = parts;
+    const { body, headPivot, lArmPivot, rArmPivot, lLegPivot, rLegPivot, mikeyCoatPivot, mikeyCoatSleeves } = parts;
     const anim = data.animation || 'idle';
 
     if (anim === 'walk' || anim === 'run') {
@@ -1035,6 +1197,10 @@ export function updateAvatar(
       rArmPivot.rotation.z = 0;
       headPivot.rotation.y = s * 0.06;
       headPivot.rotation.x = 0;
+      if (mikeyCoatPivot) {
+        mikeyCoatPivot.rotation.x = (isRun ? 0.46 : 0.22) + Math.abs(s) * (isRun ? 0.12 : 0.06);
+        mikeyCoatPivot.rotation.z = s * (isRun ? 0.09 : 0.05);
+      }
     } else if (anim === 'wave') {
       body.position.y = 0;
       body.rotation.x = 0;
