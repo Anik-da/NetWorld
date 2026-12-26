@@ -121,7 +121,18 @@ export function createCausticsMaterial(uTime: { value: number }, opacity = 0.42)
 /**
  * Combines a real-time Three.js Planar Reflector mirror with a subtle
  * shimmering water caustics + Fresnel overlay.
+ *
+ * Performance safeguard (ZERO visual loss):
+ * - Global recursion guard prevents Reflector A from triggering Reflector B/C/D/E inside its pass
+ * - Distance & frustum culling skips off-screen or distant (> 78m) full-scene reflection passes
  */
+let _inReflectorPass = false;
+const _reflWorldPos = new THREE.Vector3();
+const _reflSphere = new THREE.Sphere();
+const _reflFrustum = new THREE.Frustum();
+const _reflProjScreen = new THREE.Matrix4();
+const _reflCullDistSq = 78 * 78;
+
 export function createPlanarReflectivePool(
   geometry: THREE.BufferGeometry,
   pos: [number, number, number],
@@ -140,6 +151,27 @@ export function createPlanarReflectivePool(
   });
   reflector.rotation.x = -Math.PI / 2;
   reflector.position.y = 0;
+
+  // Wrap Reflector's expensive full-scene onBeforeRender pass with recursion + distance + frustum guards
+  const origBeforeRender = reflector.onBeforeRender;
+  geometry.computeBoundingSphere();
+  const radius = geometry.boundingSphere?.radius ?? 8;
+  reflector.onBeforeRender = function (renderer, scene, camera, geo, mat, grp) {
+    if (_inReflectorPass) return;
+    reflector.getWorldPosition(_reflWorldPos);
+    if (camera.position.distanceToSquared(_reflWorldPos) > _reflCullDistSq) return;
+    _reflProjScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _reflFrustum.setFromProjectionMatrix(_reflProjScreen);
+    _reflSphere.set(_reflWorldPos, radius + 2.0);
+    if (!_reflFrustum.intersectsSphere(_reflSphere)) return;
+
+    _inReflectorPass = true;
+    try {
+      origBeforeRender.call(reflector, renderer, scene, camera, geo, mat, grp);
+    } finally {
+      _inReflectorPass = false;
+    }
+  };
   poolGroup.add(reflector);
 
   // Subtle animated caustics shimmer hovering cleanly just above the mirror plane

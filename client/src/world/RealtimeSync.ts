@@ -101,14 +101,14 @@ export class RealtimeSyncSocket implements RTSocketLike {
       this.fire('auth_ok', this.user);
     }, 0);
 
-    // 1) Watch ALL online players across the world in real time!
+    // 1) Watch ALL online players across the world — DIFF-BASED so unchanged peers trigger ZERO fan-out!
     const presenceRef = ref(rtdb, 'presence');
     this.refs.push(presenceRef);
     let known = new Set<string>();
+    const peerCache = new Map<string, { moveKey: string; avatarKey: string; voiceKey: string }>();
     onValue(presenceRef, (snap) => {
       const val = snap.val() || {};
       const nextIds = new Set<string>();
-      const others: any[] = [];
       for (const sid of Object.keys(val)) {
         const u = val[sid];
         if (!u || !u.socketId) continue;
@@ -116,34 +116,46 @@ export class RealtimeSyncSocket implements RTSocketLike {
         if (u.updatedAt && Date.now() - u.updatedAt > 7200000) continue;
         nextIds.add(sid);
         if (sid === this.id) continue;
-        others.push(u);
+        const moveKey = `${u.position?.x?.toFixed?.(2) ?? u.position?.x}|${u.position?.y?.toFixed?.(2) ?? u.position?.y}|${u.position?.z?.toFixed?.(2) ?? u.position?.z}|${u.rotation?.y?.toFixed?.(2) ?? u.rotation?.y}|${u.animation}`;
+        const avatarKey = `${u.avatar_style}|${u.avatar_colors}`;
+        const voiceKey = `${u.muted ? 1 : 0}|${u.speaking ? 1 : 0}`;
         if (!known.has(sid)) {
+          peerCache.set(sid, { moveKey, avatarKey, voiceKey });
           this.fire('user_joined', u);
         } else {
-          this.fire('user_moved', {
-            socketId: sid,
-            userId: u.userId,
-            position: u.position,
-            rotation: u.rotation,
-            animation: u.animation,
-          });
-          this.fire('user_avatar_updated', {
-            socketId: sid,
-            userId: u.userId,
-            avatar_style: u.avatar_style,
-            avatar_colors: u.avatar_colors,
-          });
-          this.fire('user_voice_state', {
-            socketId: sid,
-            userId: u.userId,
-            muted: Boolean(u.muted),
-            speaking: Boolean(u.speaking),
-          });
+          const prev = peerCache.get(sid);
+          if (!prev || prev.moveKey !== moveKey) {
+            this.fire('user_moved', {
+              socketId: sid,
+              userId: u.userId,
+              position: u.position,
+              rotation: u.rotation,
+              animation: u.animation,
+            });
+          }
+          if (!prev || prev.avatarKey !== avatarKey) {
+            this.fire('user_avatar_updated', {
+              socketId: sid,
+              userId: u.userId,
+              avatar_style: u.avatar_style,
+              avatar_colors: u.avatar_colors,
+            });
+          }
+          if (!prev || prev.voiceKey !== voiceKey) {
+            this.fire('user_voice_state', {
+              socketId: sid,
+              userId: u.userId,
+              muted: Boolean(u.muted),
+              speaking: Boolean(u.speaking),
+            });
+          }
+          peerCache.set(sid, { moveKey, avatarKey, voiceKey });
         }
       }
       // Notify departures
       for (const oldId of known) {
         if (oldId !== this.id && !nextIds.has(oldId)) {
+          peerCache.delete(oldId);
           this.fire('user_left', { socketId: oldId });
         }
       }

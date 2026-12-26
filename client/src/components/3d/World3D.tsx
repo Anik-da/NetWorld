@@ -312,6 +312,15 @@ export default function World3D({
     const oceanUniforms = (oceanMesh.material as THREE.ShaderMaterial).uniforms;
     scene.add(oceanMesh);
 
+    // Pre-allocated scratch vectors/state for zero-GC per-frame animation loop
+    const _huddleTargetScale = new THREE.Vector3(1, 1, 1);
+    const _seenUserIds = new Set<string>();
+    const _sharedCircleRingGeo = new THREE.RingGeometry(0.955, 1.0, 64);
+    _sharedCircleRingGeo.rotateX(-Math.PI / 2);
+    const _sharedCircleDiscGeo = new THREE.CircleGeometry(1, 64);
+    _sharedCircleDiscGeo.rotateX(-Math.PI / 2);
+    const _sharedCircleWallGeo = new THREE.CylinderGeometry(1, 1, 1.35, 64, 1, true);
+
     // Pre-allocated color pairs for smooth Party-Island-ONLY Night Concert transition!
     const dayFogCol = new THREE.Color('#c4b49f');
     const nightFogCol = new THREE.Color('#0c0b24');
@@ -817,8 +826,26 @@ export default function World3D({
         bu.value = THREE.MathUtils.lerp(bu.value, targetBoost, 1 - Math.exp(-4.5 * dt));
       }
 
-      // Animate hero sculptures across the 4 new islands (Orrery, Cyber Arcade, Lagoon Orbs, Crystal Cores!)
+      // Distance-gate Party Island dynamic PointLights & CPU prop loops (zero visual loss: 100% active within 125m!)
+      const partyNear = partyIsl
+        ? (pos.x - partyIsl.cx) * (pos.x - partyIsl.cx) + (pos.z - partyIsl.cz) * (pos.z - partyIsl.cz) < 125 * 125
+        : false;
+      const partyAnimNear = partyIsl
+        ? (pos.x - partyIsl.cx) * (pos.x - partyIsl.cx) + (pos.z - partyIsl.cz) * (pos.z - partyIsl.cz) < 185 * 185
+        : false;
+
+      // Animate hero sculptures & Party Island festival rigs (skip distant CPU updates when > 185m away)
       for (const hp of heroPropsRef.current) {
+        if (hp.kind === 'concertLight') {
+          const pl = hp.obj as THREE.PointLight;
+          if (pl.visible !== partyNear) pl.visible = partyNear;
+          if (partyNear) {
+            const ph = hp.phase || 0;
+            pl.intensity = (14 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * (hp.amp ?? 24)) * (0.35 + 1.45 * partyNightMix);
+          }
+          continue;
+        }
+        if ((hp.kind === 'partyTile' || hp.kind === 'spark') && !partyAnimNear) continue;
         const ph = hp.phase || 0;
         if (hp.kind === 'spin') {
           if (hp.axis === 'x') hp.obj.rotation.x += hp.speed * dt;
@@ -842,9 +869,6 @@ export default function World3D({
           hp.obj.position.y = (hp.baseY ?? 1.0) + cycle * (hp.amp ?? 4.8);
           const sc = (1 - cycle) * 1.15;
           hp.obj.scale.setScalar(Math.max(0.05, sc));
-        } else if (hp.kind === 'concertLight') {
-          const pl = hp.obj as THREE.PointLight;
-          pl.intensity = (14 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * (hp.amp ?? 24)) * (0.35 + 1.45 * partyNightMix);
         }
       }
       for (const w of animatedWaterRef.current) {
@@ -1126,10 +1150,14 @@ export default function World3D({
               muted: useStore.getState().muted,
             }
           : null;
+      const storeState = useStore.getState();
+      const mySpeaking = storeState.speaking;
+      const myMuted = storeState.muted;
+      const myStyleFallback = userRef.current?.avatar_style || 'architect';
       const allUsers = [...(curState.others || []), curState.me || localFallback].filter(Boolean) as any[];
-      const seenIds = new Set<string>();
+      _seenUserIds.clear();
       for (const u of allUsers) {
-        seenIds.add(u.socketId);
+        _seenUserIds.add(u.socketId);
         let mesh = avatarMeshesRef.current.get(u.socketId);
         if (!mesh) {
           mesh = createAvatar({
@@ -1145,13 +1173,17 @@ export default function World3D({
             speaking: u.speaking,
             muted: u.muted,
           });
+          const key = u.userId || u.socketId || 'a';
+          let seedAcc = 0;
+          for (let ci = 0; ci < key.length; ci++) seedAcc += key.charCodeAt(ci);
+          mesh.userData.avatarSeed = seedAcc;
           mesh.position.set(u.position?.x || 0, u.position?.y || 0, u.position?.z || 14);
           scene.add(mesh);
           avatarMeshesRef.current.set(u.socketId, mesh);
         }
 
         const isMe = (curState.me && u.socketId === curState.me.socketId) || u.socketId === 'local-me';
-        const avatarSeed = (u.userId || u.socketId || 'a').split('').reduce((acc: number, ch: string) => acc + ch.charCodeAt(0), 0);
+        const avatarSeed = (mesh.userData.avatarSeed as number) || 0;
         if (isMe) {
           const onPartyDance = activeIsl.type === 'party' && anim === 'idle' && !activeSeatRef.current;
           const visualAnim = onPartyDance ? getCrazyDanceMove(avatarSeed, elapsed) : anim;
@@ -1159,32 +1191,42 @@ export default function World3D({
             position: pos,
             rotation: { x: 0, y: rotY, z: 0 },
             animation: visualAnim,
-            style: u.avatar_style || userRef.current?.avatar_style || 'architect',
-            speaking: useStore.getState().speaking,
-            muted: useStore.getState().muted,
+            style: u.avatar_style || myStyleFallback,
+            speaking: mySpeaking,
+            muted: myMuted,
           });
         } else {
-          const tgt = remoteTargetsRef.current.get(u.socketId) || {
-            x: u.position?.x || 0,
-            y: u.position?.y || 0,
-            z: u.position?.z || 0,
-            yaw: u.rotation?.y || 0,
-            animation: u.animation || 'idle',
-          };
-          tgt.x = u.position?.x ?? tgt.x;
-          tgt.y = u.position?.y ?? tgt.y;
-          tgt.z = u.position?.z ?? tgt.z;
-          tgt.yaw = u.rotation?.y ?? tgt.yaw;
-          tgt.animation = u.animation || 'idle';
-          remoteTargetsRef.current.set(u.socketId, tgt);
+          let tgt = remoteTargetsRef.current.get(u.socketId);
+          if (!tgt) {
+            tgt = {
+              x: u.position?.x || 0,
+              y: u.position?.y || 0,
+              z: u.position?.z || 0,
+              yaw: u.rotation?.y || 0,
+              animation: u.animation || 'idle',
+            };
+            remoteTargetsRef.current.set(u.socketId, tgt);
+          } else {
+            tgt.x = u.position?.x ?? tgt.x;
+            tgt.y = u.position?.y ?? tgt.y;
+            tgt.z = u.position?.z ?? tgt.z;
+            tgt.yaw = u.rotation?.y ?? tgt.yaw;
+            tgt.animation = u.animation || 'idle';
+          }
 
           const interpX = THREE.MathUtils.lerp(mesh.position.x, tgt.x, Math.min(1, dt * 10));
           const interpZ = THREE.MathUtils.lerp(mesh.position.z, tgt.z, Math.min(1, dt * 10));
           let dYaw = tgt.yaw - mesh.rotation.y;
           while (dYaw > Math.PI) dYaw -= Math.PI * 2;
           while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-          const remoteOnParty = detectCurrentIsland(interpX, interpZ).type === 'party' && tgt.animation === 'idle';
-          const remoteAnim = remoteOnParty ? getCrazyDanceMove(avatarSeed, elapsed) : tgt.animation;
+          // Cache remote island type per avatar, refreshing only when they move > 1m!
+          const ud = mesh.userData;
+          if (ud.lastIslX === undefined || Math.abs(interpX - ud.lastIslX) > 1.0 || Math.abs(interpZ - ud.lastIslZ) > 1.0) {
+            ud.lastIslX = interpX;
+            ud.lastIslZ = interpZ;
+            ud.onParty = detectCurrentIsland(interpX, interpZ).type === 'party';
+          }
+          const remoteAnim = ud.onParty && tgt.animation === 'idle' ? getCrazyDanceMove(avatarSeed, elapsed) : tgt.animation;
           updateAvatar(mesh, {
             position: { x: interpX, y: tgt.y, z: interpZ },
             rotation: { x: 0, y: mesh.rotation.y + dYaw * Math.min(1, dt * 10), z: 0 },
@@ -1197,7 +1239,8 @@ export default function World3D({
       }
 
       avatarMeshesRef.current.forEach((mesh, socketId) => {
-        if (!seenIds.has(socketId)) {
+        if (!_seenUserIds.has(socketId)) {
+          disposeGroup(mesh);
           scene.remove(mesh);
           avatarMeshesRef.current.delete(socketId);
           remoteTargetsRef.current.delete(socketId);
@@ -1222,7 +1265,8 @@ export default function World3D({
         });
         const ringR = Math.max(2.6, maxR + 1.5);
         huddleRing.position.set(cx, 0.06, cz);
-        huddleRing.scale.lerp(new THREE.Vector3(ringR, 1, ringR), Math.min(1, dt * 8));
+        _huddleTargetScale.set(ringR, 1, ringR);
+        huddleRing.scale.lerp(_huddleTargetScale, Math.min(1, dt * 8));
         huddleRingMat.opacity = THREE.MathUtils.lerp(huddleRingMat.opacity, 0.55, Math.min(1, dt * 6));
       } else {
         huddleRingMat.opacity = THREE.MathUtils.lerp(huddleRingMat.opacity, 0.0, Math.min(1, dt * 6));
@@ -1256,9 +1300,7 @@ export default function World3D({
           const yGround = getGroundHeight(c.x, c.z);
           cg.position.set(c.x, yGround + 0.08, c.z);
 
-          // Glowing floor perimeter ring
-          const ringGeo = new THREE.RingGeometry(Math.max(0.2, targetRadius - 0.16), targetRadius, 64);
-          ringGeo.rotateX(-Math.PI / 2);
+          // Glowing floor perimeter ring (shared unit geometry scaled smoothly — zero GPU realloc!)
           const ringMat = new THREE.MeshBasicMaterial({
             color: 0x34d399,
             transparent: true,
@@ -1266,24 +1308,22 @@ export default function World3D({
             side: THREE.DoubleSide,
             depthWrite: false,
           });
-          const ring = new THREE.Mesh(ringGeo, ringMat);
+          const ring = new THREE.Mesh(_sharedCircleRingGeo, ringMat);
+          ring.scale.set(targetRadius, 1, targetRadius);
           cg.add(ring);
 
-          // Subtle translucent tinted soundproof floor disc (unit radius, scaled smoothly!)
-          const discGeo = new THREE.CircleGeometry(1, 64);
-          discGeo.rotateX(-Math.PI / 2);
+          // Subtle translucent tinted soundproof floor disc (shared unit radius, scaled smoothly!)
           const discMat = new THREE.MeshBasicMaterial({
             color: 0x10b981,
             transparent: true,
             opacity: 0.12,
             depthWrite: false,
           });
-          const disc = new THREE.Mesh(discGeo, discMat);
+          const disc = new THREE.Mesh(_sharedCircleDiscGeo, discMat);
           disc.scale.set(Math.max(0.2, targetRadius - 0.16), 1, Math.max(0.2, targetRadius - 0.16));
           cg.add(disc);
 
-          // Translucent glass acoustic boundary wall rim (unit radius, scaled smoothly!)
-          const wallGeo = new THREE.CylinderGeometry(1, 1, 1.35, 64, 1, true);
+          // Translucent glass acoustic boundary wall rim (shared unit radius, scaled smoothly!)
           const wallMat = new THREE.MeshBasicMaterial({
             color: 0x34d399,
             transparent: true,
@@ -1291,7 +1331,7 @@ export default function World3D({
             side: THREE.DoubleSide,
             depthWrite: false,
           });
-          const wall = new THREE.Mesh(wallGeo, wallMat);
+          const wall = new THREE.Mesh(_sharedCircleWallGeo, wallMat);
           wall.position.y = 0.675;
           wall.scale.set(targetRadius, 1, targetRadius);
           cg.add(wall);
@@ -1316,19 +1356,14 @@ export default function World3D({
           };
           circleMeshesRef.current.set(c.id, entry);
         } else {
-          // Smoothly grow/shrink circle as people join or leave (no upper limit!)
+          // Smoothly grow/shrink circle by scaling shared unit geometries (zero GPU rebuild/GC!)
           entry.currentRadius = THREE.MathUtils.lerp(entry.currentRadius, targetRadius, 1 - Math.exp(-6 * dt));
           const r = entry.currentRadius;
           const innerR = Math.max(0.2, r - 0.16);
+          entry.ring.scale.set(r, 1, r);
           entry.disc.scale.set(innerR, 1, innerR);
           entry.wall.scale.set(r, 1, r);
-          if (Math.abs(r - entry.builtRingRadius) > 0.08) {
-            const newRingGeo = new THREE.RingGeometry(innerR, r, 64);
-            newRingGeo.rotateX(-Math.PI / 2);
-            entry.ring.geometry.dispose();
-            entry.ring.geometry = newRingGeo;
-            entry.builtRingRadius = r;
-          }
+          entry.builtRingRadius = r;
           if (entry.labelKey !== labelKey) {
             const mat = entry.label.material as THREE.SpriteMaterial;
             mat.map?.dispose();
@@ -1341,9 +1376,10 @@ export default function World3D({
       circleMeshesRef.current.forEach((entry, cid) => {
         if (!seenCircleIds.has(cid)) {
           (entry.label.material as THREE.SpriteMaterial).map?.dispose();
-          entry.ring.geometry.dispose();
-          entry.disc.geometry.dispose();
-          entry.wall.geometry.dispose();
+          (entry.label.material as THREE.SpriteMaterial).dispose();
+          (entry.ring.material as THREE.Material).dispose();
+          (entry.disc.material as THREE.Material).dispose();
+          (entry.wall.material as THREE.Material).dispose();
           scene.remove(entry.group);
           circleMeshesRef.current.delete(cid);
         }
@@ -1420,7 +1456,11 @@ export default function World3D({
       chunkGroupsRef.current.forEach((g) => disposeGroup(g));
       chunkGroupsRef.current.clear();
       chunkCollidersRef.current.clear();
+      avatarMeshesRef.current.forEach((m) => disposeGroup(m));
       avatarMeshesRef.current.clear();
+      _sharedCircleRingGeo.dispose();
+      _sharedCircleDiscGeo.dispose();
+      _sharedCircleWallGeo.dispose();
     };
   }, [token]);
 

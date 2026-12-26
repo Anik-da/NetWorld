@@ -159,12 +159,19 @@ export function preloadAllModels(): Promise<void> {
 
 export function disposeGroup(group: THREE.Object3D) {
   group.traverse((obj) => {
+    const sprite = obj as THREE.Sprite;
+    if (sprite.isSprite && sprite.material) {
+      const sm = sprite.material as THREE.SpriteMaterial;
+      sm.map?.dispose();
+      sm.dispose();
+      return;
+    }
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh && mesh.userData?.procedural) {
-      mesh.geometry?.dispose();
+      if (!mesh.userData?.sharedGeo) mesh.geometry?.dispose();
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       mats.forEach((m) => {
-        if (m && m.userData?.procedural) m.dispose();
+        if (m && m.userData?.procedural && !mesh.userData?.sharedMat) m.dispose();
       });
     }
   });

@@ -33,6 +33,17 @@ function makeMat(color: number, opts: THREE.MeshStandardMaterialParameters = {})
   return mat;
 }
 
+const _partyBoxGeoCache = new Map<string, THREE.BoxGeometry>();
+function getCachedBoxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
+  const key = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
+  let g = _partyBoxGeoCache.get(key);
+  if (!g) {
+    g = new THREE.BoxGeometry(w, h, d);
+    _partyBoxGeoCache.set(key, g);
+  }
+  return g;
+}
+
 function addBox(
   parent: THREE.Group,
   w: number,
@@ -45,11 +56,11 @@ function addBox(
   receive = true,
   cast = false
 ) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(getCachedBoxGeo(w, h, d), mat);
   m.position.set(x, y, z);
   m.receiveShadow = receive;
   m.castShadow = cast;
-  m.userData = { procedural: true };
+  m.userData = { procedural: true, sharedGeo: true };
   parent.add(m);
   return m;
 }
@@ -546,27 +557,35 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
   colliders.push({ minX: cx - 3.8, maxX: cx + 3.8, minZ: cz - 24.2, maxZ: cz - 21.8 });
 
   // =========================================================================
-  // 2) ENORMOUS CENTRAL INTERACTIVE DANCE ARENA (12 × 8 = 96 LED TILES!)
+  // 2) ENORMOUS CENTRAL INTERACTIVE DANCE ARENA (12 × 8 = 96 LED TILES, 12 SHARED MATERIALS!)
   // =========================================================================
-  const tileGeo = new THREE.BoxGeometry(2.35, 0.08, 2.35);
+  const tileGeo = getCachedBoxGeo(2.35, 0.08, 2.35);
+  // Share 12 radial-wave materials (6 colors × 2 wave phases) instead of 96 duplicate materials!
+  const tileMats: THREE.MeshStandardMaterial[] = [];
+  for (let mi = 0; mi < 12; mi++) {
+    const hex = ledColors[mi % ledColors.length];
+    const tMat = new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: hex,
+      emissiveIntensity: 1.4,
+      roughness: 0.12,
+      metalness: 0.30,
+      toneMapped: false,
+    });
+    tMat.userData = { procedural: true };
+    tileMats.push(tMat);
+    // Animate ONLY the 12 shared materials instead of 96 individual tile meshes!
+    const proxy = new THREE.Mesh(tileGeo, tMat);
+    animatedProps.push({ obj: proxy, kind: 'partyTile', speed: 2.6 + (mi % 3) * 0.5, phase: mi * 0.65 });
+  }
   for (let gx = 0; gx < 12; gx++) {
     for (let gz = 0; gz < 8; gz++) {
       const distCenter = Math.hypot(gx - 5.5, gz - 3.5);
-      const hex = ledColors[(Math.floor(distCenter) + gx) % ledColors.length];
-      const tMat = new THREE.MeshStandardMaterial({
-        color: hex,
-        emissive: hex,
-        emissiveIntensity: 1.4,
-        roughness: 0.12,
-        metalness: 0.30,
-        toneMapped: false,
-      });
-      tMat.userData = { procedural: true };
-      const tile = new THREE.Mesh(tileGeo, tMat);
+      const matIdx = (Math.floor(distCenter) + (gx % 2) * 6) % tileMats.length;
+      const tile = new THREE.Mesh(tileGeo, tileMats[matIdx]);
       tile.position.set(cx + (gx - 5.5) * 2.55, 0.06, cz + (gz - 3.5) * 2.55 + 4.5);
-      tile.userData = { procedural: true };
+      tile.userData = { procedural: true, sharedGeo: true, sharedMat: true };
       group.add(tile);
-      animatedProps.push({ obj: tile, kind: 'partyTile', speed: 2.6 + (distCenter % 3) * 0.5, phase: distCenter * 0.85 });
     }
   }
 
@@ -742,6 +761,7 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
   ].forEach(([ox, oy, oz, hex], idx) => {
     const pl = new THREE.PointLight(hex as number, 34, 48, 1.3);
     pl.position.set(cx + (ox as number), oy as number, cz + (oz as number));
+    pl.userData = { isPartyLight: true };
     group.add(pl);
     animatedProps.push({ obj: pl, kind: 'concertLight', speed: 2.6 + idx * 0.7, amp: 28, phase: idx * 1.15 });
   });

@@ -91,16 +91,17 @@ export class WorldManager {
         this._emitState();
       },
       onUserMoved: (data) => {
-        this.others = this.others.map((o) =>
-          o.socketId === data.socketId
-            ? { ...o, position: data.position, rotation: data.rotation, animation: data.animation || o.animation, updated_at: Date.now() }
-            : o
-        );
+        const target = this.others.find((o) => o.socketId === data.socketId);
+        if (target) {
+          target.position = data.position;
+          target.rotation = data.rotation;
+          if (data.animation) target.animation = data.animation;
+          target.updated_at = Date.now();
+        }
       },
       onUserGesture: (data) => {
-        this.others = this.others.map((o) =>
-          o.socketId === data.socketId ? { ...o, animation: data.animation } : o
-        );
+        const target = this.others.find((o) => o.socketId === data.socketId);
+        if (target) target.animation = data.animation;
       },
       onUserAvatarUpdated: (data) => {
         this.others = this.others.map((o) =>

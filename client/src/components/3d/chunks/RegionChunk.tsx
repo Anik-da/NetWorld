@@ -225,6 +225,17 @@ function makeMat(color: number, opts: THREE.MeshStandardMaterialParameters = {})
   return mat;
 }
 
+const _boxGeoCache = new Map<string, THREE.BoxGeometry>();
+function getCachedBoxGeometry(w: number, h: number, d: number): THREE.BoxGeometry {
+  const key = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
+  let geo = _boxGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.BoxGeometry(w, h, d);
+    _boxGeoCache.set(key, geo);
+  }
+  return geo;
+}
+
 function addBox(
   parent: THREE.Group,
   w: number,
@@ -237,11 +248,11 @@ function addBox(
   receive = true,
   cast = false
 ) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const mesh = new THREE.Mesh(getCachedBoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
   mesh.receiveShadow = receive;
   mesh.castShadow = cast;
-  mesh.userData = { procedural: true };
+  mesh.userData = { procedural: true, sharedGeo: true };
   parent.add(mesh);
   return mesh;
 }
