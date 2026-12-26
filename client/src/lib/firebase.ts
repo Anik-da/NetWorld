@@ -149,13 +149,16 @@ async function hydrateProfileAndRole(
     void updateProfile(fbUser, { displayName }).catch(() => {});
   }
 
+  // Exact role rule: anikda9945@gmail.com = Founder, all other exclusive-character members = Co-Founder, rest = Explorer!
+  const effectiveProfession = group ? group.badgeLabel : 'Explorer';
+
   const user: NetWorldUserProfile = {
     id: uid,
     email,
     display_name: displayName,
     avatar_style: storedProfile.avatar_style || 'architect',
     avatar_colors: storedProfile.avatar_colors || JSON.stringify(['#283645', '#d4a373']),
-    profession: storedProfile.profession || (group?.badgeLabel || 'Explorer'),
+    profession: effectiveProfession,
     headline: storedProfile.headline || '',
     bio: storedProfile.bio || '',
     skills: storedProfile.skills || '',
