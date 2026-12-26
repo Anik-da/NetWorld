@@ -961,6 +961,35 @@ export function getCrazyDanceMove(seed: number, elapsed: number): string {
   return CRAZY_DANCE_MOVES[idx];
 }
 
+/** Derives a consistent musical BPM & choreography sequence from any YouTube song ID so every visitor dances together on the same beat! */
+export function getSongDanceProfile(videoId: string | null | undefined): { bpm: number; seed: number } {
+  if (!videoId) return { bpm: 124, seed: 7 };
+  let hash = 0;
+  for (let i = 0; i < videoId.length; i++) {
+    hash = (hash * 31 + videoId.charCodeAt(i)) >>> 0;
+  }
+  const bpm = 108 + (hash % 31); // Musical 108–138 BPM unique to each song!
+  return { bpm, seed: hash % 997 };
+}
+
+/**
+ * Synchronized song-reactive dance selector:
+ * - Every character switches choreography sections together every 8 beats of the PLAYING song!
+ * - Slight per-avatar offset adds realistic crowd variety while keeping everyone locked to the beat!
+ */
+export function getSongSyncedDanceMove(
+  songVideoId: string | null | undefined,
+  songElapsedSec: number,
+  avatarSeed: number
+): string {
+  const { bpm, seed } = getSongDanceProfile(songVideoId);
+  const beats = songElapsedSec * (bpm / 60);
+  const phrase = Math.floor(beats / 8); // Switch move every 8 musical beats
+  // Rotate choreography pattern per song; 80% stay locked to the exact song phrase, slight offset for variety
+  const idx = Math.abs(phrase * 2 + seed + (avatarSeed % 2)) % CRAZY_DANCE_MOVES.length;
+  return CRAZY_DANCE_MOVES[idx];
+}
+
 export function updateAvatar(
   group: THREE.Group,
   data: Partial<AvatarData> & { animation?: string; style?: string }

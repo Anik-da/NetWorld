@@ -835,13 +835,25 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
     addIslandBalustrade(group, colliders, cx, cz, islHalf, ensureGap(isl.id));
 
-    // Corner sculpted Mediterranean olive trees on standard islands (Party Mega-Island uses crystalline festival pylons!)
+    // Corner sculpted Mediterranean olive trees on standard islands — NEVER blocking any straight or diagonal bridge entrance!
     if (type !== 'party') {
       [[-21, -21, 0.2, 1.08], [21, -21, 1.4, 1.02], [-21, 21, 2.5, 0.98], [21, 21, 3.8, 1.06]].forEach(([dx, dz, rot, sc]) => {
-        const treeObj = buildArchitecturalTree(cx + dx, cz + dz, rot, sc);
+        const tx = cx + dx;
+        const tz = cz + dz;
+        const blocksBridge = bridgeHits.some(({ br, hits }) => {
+          if (distToSegment(tx, tz, br.ax, br.az, br.bx, br.bz) <= BRIDGE_HALF_WIDTH + 4.4) return true;
+          return (
+            Math.hypot(tx - hits[0].hAx, tz - hits[0].hAz) <= 5.8 ||
+            Math.hypot(tx - hits[1].hAx, tz - hits[1].hAz) <= 5.8 ||
+            Math.hypot(tx - hits[0].hBx, tz - hits[0].hBz) <= 5.8 ||
+            Math.hypot(tx - hits[1].hBx, tz - hits[1].hBz) <= 5.8
+          );
+        });
+        if (blocksBridge) return;
+        const treeObj = buildArchitecturalTree(tx, tz, rot, sc);
         group.add(treeObj);
         swayingTrees.push(treeObj);
-        colliders.push({ minX: cx + dx - 1.1, maxX: cx + dx + 1.1, minZ: cz + dz - 1.1, maxZ: cz + dz + 1.1 });
+        colliders.push({ minX: tx - 1.1, maxX: tx + 1.1, minZ: tz - 1.1, maxZ: tz + 1.1 });
       });
     }
 

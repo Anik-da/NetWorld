@@ -95,6 +95,7 @@ export default function World() {
   const [interactPrompt, setInteractPrompt] = useState<{ kind: 'seat' | 'pet' | 'holding' | 'seated' | 'dj'; label: string } | null>(null);
   const [djState, setDjState] = useState<DJState>({ nowPlaying: null, queue: [] });
   const [showDJModal, setShowDJModal] = useState(false);
+  const [partyAudioBlocked, setPartyAudioBlocked] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
   const [huddle, setHuddle] = useState<HuddleMember[]>([]);
   const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
@@ -136,7 +137,18 @@ export default function World() {
     const onFirstGesture = () => {
       ambientRef.current?.unlockOceanAmbience();
     };
-    const onOpenDJ = () => setShowDJModal(true);
+    const onOpenDJ = () => {
+      ambientRef.current?.forcePlayPartyAudio();
+      setShowDJModal(true);
+    };
+    const onDJError = (e: Event) => {
+      const msg = (e as CustomEvent<string>).detail;
+      if (msg) toast({ title: msg, variant: 'error' });
+    };
+    const onPartyAudioState = (e: Event) => {
+      const blocked = Boolean((e as CustomEvent<{ blocked?: boolean }>).detail?.blocked);
+      setPartyAudioBlocked(blocked);
+    };
     window.addEventListener('nw-pointerlock', onLock);
     window.addEventListener('nw-island', onIsland);
     window.addEventListener('nw-ocean', onOcean);
@@ -144,8 +156,14 @@ export default function World() {
     window.addEventListener('nw-voice-stats', onVoiceStats);
     window.addEventListener('nw-prox-update', onProxUpdate);
     window.addEventListener('nw-open-dj', onOpenDJ);
+    window.addEventListener('nw-dj-error', onDJError);
+    window.addEventListener('nw-party-audio-state', onPartyAudioState);
     const unsubDJ = subscribeDJState((st) => {
       setDjState(st);
+      // Share live song metadata with 3D loop so ALL dancers, DJ Solaris & stage lights sync to the exact song!
+      (window as any).__nwPartySong = st.nowPlaying
+        ? { videoId: st.nowPlaying.videoId, startedAt: st.nowPlaying.startedAt || Date.now() }
+        : { videoId: null, startedAt: 0 };
       ambientRef.current?.setPartyQueueTrack(
         st.nowPlaying ? { videoId: st.nowPlaying.videoId, startedAt: st.nowPlaying.startedAt } : null,
         (endedId) => {
@@ -195,6 +213,8 @@ export default function World() {
       window.removeEventListener('nw-voice-stats', onVoiceStats);
       window.removeEventListener('nw-prox-update', onProxUpdate);
       window.removeEventListener('nw-open-dj', onOpenDJ);
+      window.removeEventListener('nw-dj-error', onDJError);
+      window.removeEventListener('nw-party-audio-state', onPartyAudioState);
       unsubDJ();
       window.removeEventListener('pointerdown', onFirstGesture);
       window.removeEventListener('keydown', onFirstGesture);
@@ -848,28 +868,43 @@ export default function World() {
 
       {/* DJ Solaris Song Queue Pill when on Solaris Party Arena */}
       {currentRegion?.type === 'party' && (
-        <button
-          onClick={() => setShowDJModal(true)}
-          className="fixed top-20 left-5 z-20 px-4 py-2 rounded-2xl border border-fuchsia-400/45 bg-slate-950/88 hover:bg-fuchsia-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-2.5 text-xs text-white transition pointer-events-auto"
-        >
-          <span className="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse" />
-          <span className="font-semibold">
-            {djState.nowPlaying ? djState.nowPlaying.title.slice(0, 26) : '🎧 DJ Solaris · Request Song'}
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 text-[10px] font-bold">
-            {djState.queue.length > 0 ? `${djState.queue.length} queued` : 'Queue'}
-          </span>
-        </button>
-      )}
-      {currentRegion?.type === 'party' && (
-        <button
-          onClick={() => window.dispatchEvent(new CustomEvent('nw-party-burst'))}
-          title="Launch fireworks & confetti burst on Party Island"
-          className="fixed top-20 left-[17.5rem] z-20 px-3 py-2 rounded-2xl border border-cyan-400/45 bg-slate-950/88 hover:bg-cyan-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-semibold text-cyan-200 transition pointer-events-auto"
-        >
-          <span>🎆</span>
-          <span>Burst FX</span>
-        </button>
+        <div className="fixed top-20 left-5 z-20 flex items-center gap-2 pointer-events-auto">
+          <button
+            onClick={() => {
+              ambientRef.current?.forcePlayPartyAudio();
+              setShowDJModal(true);
+            }}
+            className="px-4 py-2 rounded-2xl border border-fuchsia-400/45 bg-slate-950/88 hover:bg-fuchsia-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-2.5 text-xs text-white transition"
+          >
+            <span className="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse" />
+            <span className="font-semibold">
+              {djState.nowPlaying ? djState.nowPlaying.title.slice(0, 26) : '🎧 DJ Solaris · Request Song'}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 text-[10px] font-bold">
+              {djState.queue.length > 0 ? `${djState.queue.length} queued` : 'Queue'}
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              ambientRef.current?.forcePlayPartyAudio();
+              window.dispatchEvent(new CustomEvent('nw-party-burst'));
+            }}
+            title="Launch fireworks & confetti burst on Party Island"
+            className="px-3 py-2 rounded-2xl border border-cyan-400/45 bg-slate-950/88 hover:bg-cyan-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-semibold text-cyan-200 transition"
+          >
+            <span>🎆</span>
+            <span>Burst FX</span>
+          </button>
+          {partyAudioBlocked && (
+            <button
+              onClick={() => ambientRef.current?.forcePlayPartyAudio()}
+              className="px-3 py-2 rounded-2xl border border-amber-400/60 bg-amber-500/20 hover:bg-amber-500/35 backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-bold text-amber-200 animate-pulse transition"
+            >
+              <span>🔊</span>
+              <span>Tap to Hear DJ</span>
+            </button>
+          )}
+        </div>
       )}
 
       {/* DJ Solaris YouTube-Only Song Request Queue Modal */}
@@ -878,7 +913,10 @@ export default function World() {
           djState={djState}
           user={{ id: user.id, display_name: user.display_name, email: user.email }}
           onClose={() => setShowDJModal(false)}
-          onSuccess={(msg) => toast({ title: msg, variant: 'success' })}
+          onSuccess={(msg) => {
+            ambientRef.current?.forcePlayPartyAudio();
+            toast({ title: msg, variant: 'success' });
+          }}
         />
       )}
 

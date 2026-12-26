@@ -71,8 +71,8 @@ export const ISLAND_PLAYLIST_IDS: Partial<Record<IslandAudioType, string>> = {
   party: 'OLAK5uy_mD1ng7_4ruI7eVLv8uk7iCXiuSX2fmqMs',
 };
 
-const PARTY_BG_VOLUME = 44;     // Energetic festival vibe on Solaris Party Arena
-const PARTY_DUCKED_VOLUME = 14; // Still clear to talk when speaking on the party deck!
+const PARTY_BG_VOLUME = 52;     // Energetic festival vibe on Solaris Party Arena
+const PARTY_DUCKED_VOLUME = 15; // Still clear to talk when speaking on the party deck!
 
 export const OCEAN_YOUTUBE_ID = 'bn9F19Hi1Lk'; // 11-hour high-quality stereo rolling ocean waves
 const OCEAN_MAX_VOLUME = 22;    // Subtle realistic surf volume right by water/bridges
@@ -176,6 +176,8 @@ export class AmbientAudio {
   private partyQueueLoadedId: string | null = null;
   private partyQueueVol = 0;
   private partyQueueTrack: { videoId: string; startedAt?: number } | null = null;
+  private partyLastSyncSeek = 0;
+  private partyAudioBlocked: boolean | null = null;
   private onPartyTrackEnded?: (videoId: string) => void;
   private oceanPlayer: any = null;
   private oceanReady = false;
@@ -236,12 +238,57 @@ export class AmbientAudio {
    * When active, pauses the default Party Playlist cleanly and plays the requested song in sync;
    * fires onEnded(videoId) ONLY when the song finishes so the next queued song advances cleanly!
    */
+  /**
+   * Unlocks & immediately starts/unmutes Party DJ audio inside a direct user click gesture!
+   * Guarantees every visitor on Party Island hears the exact requested song right away.
+   */
+  forcePlayPartyAudio() {
+    this.unlockOceanAmbience();
+    if (this.partyQueueTrack?.videoId) {
+      this.ensurePartyQueuePlayer(this.partyQueueTrack.videoId);
+      try {
+        if (this.partyQueuePlayer && this.partyQueueReady) {
+          this.partyQueuePlayer.unMute?.();
+          const maxVol = this.voiceDucking ? PARTY_DUCKED_VOLUME : PARTY_BG_VOLUME;
+          this.partyQueueVol = maxVol;
+          this.partyQueuePlayer.setVolume?.(maxVol);
+          this.partyQueuePlayer.playVideo?.();
+        }
+      } catch {
+        // ignore transition states
+      }
+    } else {
+      this.ensurePartyPlaylistPlayer();
+      try {
+        if (this.partyPlayer && this.partyReady) {
+          this.partyPlayer.unMute?.();
+          const maxVol = this.voiceDucking ? PARTY_DUCKED_VOLUME : PARTY_BG_VOLUME;
+          this.partyVol = maxVol;
+          this.partyPlayer.setVolume?.(maxVol);
+          this.partyPlayer.playVideo?.();
+        }
+      } catch {
+        // ignore transition states
+      }
+    }
+    this.emitPartyAudioState(false);
+  }
+
+  private emitPartyAudioState(blocked: boolean) {
+    if (this.partyAudioBlocked === blocked) return;
+    this.partyAudioBlocked = blocked;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('nw-party-audio-state', { detail: { blocked } }));
+    }
+  }
+
   setPartyQueueTrack(
     track: { videoId: string; startedAt?: number } | null,
     onEnded?: (videoId: string) => void
   ) {
     this.partyQueueTrack = track;
     this.onPartyTrackEnded = onEnded;
+    this.partyLastSyncSeek = 0;
     if (!track) {
       this.partyQueueLoadedId = null;
       if (this.currentIsland === 'party' && this.oceanUnlocked) {
@@ -293,19 +340,32 @@ export class AmbientAudio {
         }
         if (this.partyQueuePlayer && this.partyQueueReady) {
           const tgtQ = onParty && hasQueueTrack ? maxVol : 0;
-          this.partyQueueVol += (tgtQ - this.partyQueueVol) * 0.16;
+          this.partyQueueVol += (tgtQ - this.partyQueueVol) * 0.22;
           try {
+            if (onParty && hasQueueTrack) {
+              this.partyQueuePlayer.unMute?.();
+            }
             this.partyQueuePlayer.setVolume(Math.round(Math.max(0, Math.min(100, this.partyQueueVol))));
             const st = this.partyQueuePlayer.getPlayerState?.();
             if (onParty && hasQueueTrack) {
+              const targetSec = this.partyQueueTrack!.startedAt
+                ? Math.max(0, Math.floor((Date.now() - this.partyQueueTrack!.startedAt) / 1000))
+                : 0;
               if (this.partyQueueLoadedId !== this.partyQueueTrack!.videoId) {
                 this.partyQueueLoadedId = this.partyQueueTrack!.videoId;
-                const startSec = this.partyQueueTrack!.startedAt
-                  ? Math.max(0, Math.floor((Date.now() - this.partyQueueTrack!.startedAt) / 1000))
-                  : 0;
-                this.partyQueuePlayer.loadVideoById({ videoId: this.partyQueueTrack!.videoId, startSeconds: startSec });
+                this.partyLastSyncSeek = Date.now();
+                this.partyQueuePlayer.loadVideoById({ videoId: this.partyQueueTrack!.videoId, startSeconds: targetSec });
               } else if (st !== 1 && st !== 3 && st !== 0) {
                 this.partyQueuePlayer.playVideo();
+                if (st === -1 || st === 5 || st === 2) this.emitPartyAudioState(true);
+              } else if (st === 1) {
+                this.emitPartyAudioState(false);
+                // Keep every visitor synced to the same timestamp of the live DJ song!
+                const curSec = Number(this.partyQueuePlayer.getCurrentTime?.() || 0);
+                if (Date.now() - this.partyLastSyncSeek > 5000 && Math.abs(curSec - targetSec) > 4.5 && targetSec > 1) {
+                  this.partyLastSyncSeek = Date.now();
+                  this.partyQueuePlayer.seekTo?.(targetSec, true);
+                }
               }
             } else if (this.partyQueueVol < 0.5 && st === 1) {
               this.partyQueuePlayer.pauseVideo();
@@ -318,13 +378,17 @@ export class AmbientAudio {
         // 2) Fallback Party Playlist (plays seamlessly whenever queue is empty!)
         if (this.partyPlayer && this.partyReady) {
           const tgt = onParty && !hasQueueTrack ? maxVol : 0;
-          const nextP = this.partyVol + (tgt - this.partyVol) * 0.14;
+          const nextP = this.partyVol + (tgt - this.partyVol) * 0.18;
           this.partyVol = nextP;
           try {
+            if (onParty && !hasQueueTrack) this.partyPlayer.unMute?.();
             this.partyPlayer.setVolume(Math.round(Math.max(0, Math.min(100, nextP))));
             const st = this.partyPlayer.getPlayerState?.();
             if (onParty && !hasQueueTrack && st !== 1 && st !== 3) {
               this.partyPlayer.playVideo();
+              if (st === -1 || st === 5 || st === 2) this.emitPartyAudioState(true);
+            } else if (onParty && !hasQueueTrack && st === 1) {
+              this.emitPartyAudioState(false);
             } else if ((!onParty || hasQueueTrack) && nextP < 0.5 && st === 1) {
               this.partyPlayer.pauseVideo();
             }
@@ -501,11 +565,18 @@ export class AmbientAudio {
         disablekb: 1,
         modestbranding: 1,
         playsinline: 1,
+        origin: window.location.origin,
         rel: 0,
       },
       events: {
         onReady: (e: any) => {
           this.partyQueueReady = true;
+          try {
+            e.target.getIframe?.()?.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+            e.target.unMute?.();
+          } catch {
+            // ignore
+          }
           e.target.setVolume(0);
           if (this.currentIsland === 'party' && this.partyQueueTrack) {
             e.target.playVideo();
@@ -518,6 +589,16 @@ export class AmbientAudio {
           if (e.data === 0 && this.partyQueueTrack) {
             const endedId = this.partyQueueTrack.videoId;
             this.onPartyTrackEnded?.(endedId);
+          } else if (e.data === 1 && this.currentIsland === 'party') {
+            this.emitPartyAudioState(false);
+          }
+        },
+        onError: () => {
+          // If a requested YouTube video blocks embedding (101/150) or is deleted, notify & advance queue cleanly!
+          if (this.partyQueueTrack) {
+            const badId = this.partyQueueTrack.videoId;
+            window.dispatchEvent(new CustomEvent('nw-dj-error', { detail: 'That YouTube track cannot be embedded — skipping to next song in queue.' }));
+            this.onPartyTrackEnded?.(badId);
           }
         },
       },
@@ -560,11 +641,18 @@ export class AmbientAudio {
         loop: 1,
         modestbranding: 1,
         playsinline: 1,
+        origin: window.location.origin,
         rel: 0,
       },
       events: {
         onReady: (e: any) => {
           this.partyReady = true;
+          try {
+            e.target.getIframe?.()?.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+            e.target.unMute?.();
+          } catch {
+            // ignore
+          }
           e.target.setVolume(0);
           e.target.setLoop?.(true);
           if (this.currentIsland === 'party') {

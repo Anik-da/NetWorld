@@ -23,7 +23,7 @@ import {
 import { PARTY_STAGE_Y } from './chunks/PartyMegaIsland';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
-import { createAvatar, updateAvatar, getCrazyDanceMove } from './Avatar';
+import { createAvatar, updateAvatar, getSongDanceProfile, getSongSyncedDanceMove } from './Avatar';
 import { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { isLiveKitConfigured } from '@/lib/livekitVoice';
 import { useStore } from '@/lib/store';
@@ -805,12 +805,21 @@ export default function World3D({
       const petRunning = Boolean(inputRef.current.keys['ShiftLeft'] || inputRef.current.keys['ShiftRight']);
       updateGardenLife(crittersRef.current, elapsed, dt, petPos, curForPets.rotation?.y ?? Math.PI, petRunning);
       // Pure GPU shader particles animate automatically via uTime — zero CPU loop!
-      // Animate DJ Solaris continuously hyping the crowd behind the turntables!
+      // Synced Party Island song clock & musical beat envelope (shared across DJ Solaris, dancers, LEDs & lights!)
+      const partySong = (window as any).__nwPartySong as { videoId: string | null; startedAt: number } | undefined;
+      const activeSongId = partySong?.videoId || null;
+      const songStartedAt = partySong?.startedAt || 0;
+      const songElapsed = songStartedAt > 0 ? Math.max(0, (Date.now() - songStartedAt) / 1000) : elapsed;
+      const { bpm: songBpm } = getSongDanceProfile(activeSongId);
+      const songBeatPhase = songElapsed * (songBpm / 60);
+      const beatPulse = Math.pow(Math.abs(Math.sin(songBeatPhase * Math.PI)), 3.2);
+
+      // Animate DJ Solaris continuously hyping the crowd locked to the exact playing song!
       if (djAvatar && djPos) {
         updateAvatar(djAvatar, {
           position: djPos,
-          rotation: { x: 0, y: Math.sin(elapsed * 0.65) * 0.32, z: 0 },
-          animation: getCrazyDanceMove(77, elapsed),
+          rotation: { x: 0, y: Math.sin(songBeatPhase * 0.5) * 0.34, z: 0 },
+          animation: getSongSyncedDanceMove(activeSongId, songElapsed, 0),
           style: 'developer',
         });
       }
@@ -840,7 +849,8 @@ export default function World3D({
           if (pl.visible !== partyNear) pl.visible = partyNear;
           if (partyNear) {
             const ph = hp.phase || 0;
-            pl.intensity = (14 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * (hp.amp ?? 24)) * (0.35 + 1.45 * partyNightMix);
+            const wave = Math.sin(songBeatPhase * Math.PI + ph) * 0.5 + 0.5;
+            pl.intensity = (14 + (wave * 0.55 + beatPulse * 0.45) * (hp.amp ?? 24)) * (0.35 + 1.45 * partyNightMix);
           }
           continue;
         }
@@ -861,7 +871,8 @@ export default function World3D({
         } else if (hp.kind === 'partyTile') {
           const m = (hp.obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
           if (m && m.emissiveIntensity !== undefined) {
-            m.emissiveIntensity = 0.75 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * 2.4;
+            const wave = Math.sin(songBeatPhase * Math.PI + ph) * 0.5 + 0.5;
+            m.emissiveIntensity = 0.72 + (wave * 0.5 + beatPulse * 0.5) * 2.55;
           }
         } else if (hp.kind === 'spark') {
           const cycle = (elapsed * hp.speed * 0.4 + ph) % 1;
@@ -1185,7 +1196,7 @@ export default function World3D({
         const avatarSeed = (mesh.userData.avatarSeed as number) || 0;
         if (isMe) {
           const onPartyDance = activeIsl.type === 'party' && anim === 'idle' && !activeSeatRef.current;
-          const visualAnim = onPartyDance ? getCrazyDanceMove(avatarSeed, elapsed) : anim;
+          const visualAnim = onPartyDance ? getSongSyncedDanceMove(activeSongId, songElapsed, avatarSeed) : anim;
           updateAvatar(mesh, {
             position: pos,
             rotation: { x: 0, y: rotY, z: 0 },
@@ -1225,7 +1236,9 @@ export default function World3D({
             ud.lastIslZ = interpZ;
             ud.onParty = detectCurrentIsland(interpX, interpZ).type === 'party';
           }
-          const remoteAnim = ud.onParty && tgt.animation === 'idle' ? getCrazyDanceMove(avatarSeed, elapsed) : tgt.animation;
+          const remoteAnim = ud.onParty && tgt.animation === 'idle'
+            ? getSongSyncedDanceMove(activeSongId, songElapsed, avatarSeed)
+            : tgt.animation;
           updateAvatar(mesh, {
             position: { x: interpX, y: tgt.y, z: interpZ },
             rotation: { x: 0, y: mesh.rotation.y + dYaw * Math.min(1, dt * 10), z: 0 },
