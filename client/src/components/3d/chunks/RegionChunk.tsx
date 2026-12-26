@@ -565,17 +565,19 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeGLB(group, colliders, swayingTrees, 'planter', cx + dx, cz + dz, dx < 0 ? 0.4 : -0.4, 1.05, [1.4, 0.7]);
       });
       [[-9.5, 14], [9.5, 14]].forEach(([dx, dz], i) => {
-        placeGLB(group, colliders, swayingTrees, 'bench', cx + dx, cz + dz, Math.PI, 1.0, [1.2, 0.5]);
-        seats.push({ id: `plaza-bench-${i}`, label: 'Bench', x: cx + dx, y: 0.34, z: cz + dz, rotY: Math.PI });
+        // GLB front faces -Z at rotY=0 (toward the Rotunda fountain); avatar faces -Z at rotY=Math.PI
+        placeGLB(group, colliders, swayingTrees, 'bench', cx + dx, cz + dz, 0, 1.0, [1.2, 0.5]);
+        seats.push({ id: `plaza-bench-${i}`, label: 'Bench', x: cx + dx, y: 0.34, z: cz + dz - 0.05, rotY: Math.PI });
       });
       addWayfindingMonolith(group, 'THE SOLARIUM', 'N: Stage · E: Lounge · W: Studio · S: Gardens', [cx - 10.5, 0, cz + 19.5], 0.32);
     } else if (type === 'lounge') {
       placeGLB(group, colliders, swayingTrees, 'conservatory', cx, cz - 4, 0, 1.0);
       [[0, -4], [-6.2, -4], [6.2, -4], [-8.5, 10.5], [8.5, 10.5]].forEach(([dx, dz], i) => {
-        placeGLB(group, colliders, swayingTrees, 'coffee_table', cx + dx, cz + dz, 0, 1.0, [0.95, 0.95]);
-        placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + dz - 2.35, 0, 1.0, [1.3, 0.5]);
-        placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + dz + 2.35, Math.PI, 1.0, [1.3, 0.5]);
         const sy = i < 3 ? 0.42 : 0.0;
+        placeGLB(group, colliders, swayingTrees, 'coffee_table', cx + dx, cz + dz, 0, 1.0, [0.95, 0.95], sy);
+        // GLB front faces -Z at rotY=0; so north sofa needs Math.PI (+Z toward table) & south sofa needs 0 (-Z toward table)!
+        placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + dz - 2.35, Math.PI, 1.0, [1.3, 0.5], sy);
+        placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + dz + 2.35, 0, 1.0, [1.3, 0.5], sy);
         seats.push({ id: `sofa-n-${i}`, label: 'Sofa', x: cx + dx, y: sy + 0.30, z: cz + dz - 2.25, rotY: 0 });
         seats.push({ id: `sofa-s-${i}`, label: 'Sofa', x: cx + dx, y: sy + 0.30, z: cz + dz + 2.25, rotY: Math.PI });
       });
@@ -621,10 +623,11 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         const rugMat = makeMat(0x2d343e, { roughness: 0.92 });
         addBox(group, 8.2, 0.03, 7.6, cx + dx, 0.015, cz + dz, rugMat, true, false);
         placeGLB(group, colliders, swayingTrees, 'collab_table', cx + dx, cz + dz, 0, 1.0, [1.75, 0.72]);
-        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx - 0.95, cz + dz + 1.25, Math.PI, 1.0);
-        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx + 0.95, cz + dz + 1.25, Math.PI, 1.0);
-        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx - 0.95, cz + dz - 1.25, 0, 1.0);
-        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx + 0.95, cz + dz - 1.25, 0, 1.0);
+        // GLB front faces -Z at rotY=0; so south chairs (+1.25) use 0 (face -Z table) & north chairs (-1.25) use Math.PI (face +Z table)!
+        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx - 0.95, cz + dz + 1.25, 0, 1.0);
+        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx + 0.95, cz + dz + 1.25, 0, 1.0);
+        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx - 0.95, cz + dz - 1.25, Math.PI, 1.0);
+        placeGLB(group, colliders, swayingTrees, 'chair', cx + dx + 0.95, cz + dz - 1.25, Math.PI, 1.0);
         seats.push({ id: `hub-${pIdx}-a`, label: 'Chair', x: cx + dx - 0.95, y: 0.30, z: cz + dz + 1.25, rotY: Math.PI });
         seats.push({ id: `hub-${pIdx}-b`, label: 'Chair', x: cx + dx + 0.95, y: 0.30, z: cz + dz + 1.25, rotY: Math.PI });
         seats.push({ id: `hub-${pIdx}-c`, label: 'Chair', x: cx + dx - 0.95, y: 0.30, z: cz + dz - 1.25, rotY: 0 });
@@ -658,7 +661,8 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
       placeGLB(group, colliders, swayingTrees, 'pergola', cx + 11.5, cz - 11.5, 0, 1.0);
       placeGLB(group, colliders, swayingTrees, 'bench', cx + 11.5, cz - 11.5, 0, 1.0, [1.2, 0.5]);
-      seats.push({ id: 'garden-bench', label: 'Garden Bench', x: cx + 11.5, y: 0.34, z: cz - 11.5, rotY: 0 });
+      // GLB front faces -Z at rotY=0; avatar faces -Z at rotY=Math.PI
+      seats.push({ id: 'garden-bench', label: 'Garden Bench', x: cx + 11.5, y: 0.34, z: cz - 11.5 - 0.05, rotY: Math.PI });
       placeGLB(group, colliders, swayingTrees, 'pergola', cx - 11.5, cz + 11.5, Math.PI / 2, 1.0);
       placeGLB(group, colliders, swayingTrees, 'coffee_table', cx - 11.5, cz + 11.5, 0, 1.0, [0.95, 0.95]);
       [[-3.2, 7], [3.2, -7], [7, -3.2], [-7, 3.2]].forEach(([dx, dz]) => {
