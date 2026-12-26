@@ -219,6 +219,83 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  // Dedicated ultra-realistic face print for Samay Raina (natural non-cartoon proportions, shading & combed beard!)
+  if (preset.accessory === 'samay_flannel') {
+    // Soft natural forehead & cheek warmth shading
+    const cheekGrad = ctx.createRadialGradient(cx, eyeY + 8, 22, cx, eyeY + 8, 128);
+    cheekGrad.addColorStop(0, 'rgba(255, 224, 198, 0.22)');
+    cheekGrad.addColorStop(1, 'rgba(130, 82, 54, 0.16)');
+    ctx.fillStyle = cheekGrad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Natural tapered thick dark eyebrows
+    ctx.fillStyle = '#1b1410';
+    ctx.beginPath();
+    ctx.moveTo(cx - eyeGap - 22, eyeY - 22);
+    ctx.quadraticCurveTo(cx - eyeGap - 2, eyeY - 34, cx - eyeGap + 18, eyeY - 26);
+    ctx.quadraticCurveTo(cx - eyeGap - 2, eyeY - 22, cx - eyeGap - 22, eyeY - 17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + eyeGap + 22, eyeY - 22);
+    ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY - 34, cx + eyeGap - 18, eyeY - 26);
+    ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY - 22, cx + eyeGap + 22, eyeY - 17);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle realistic almond eyes with dark brown irises & soft under-eye crease
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f0';
+      ctx.beginPath(); ctx.ellipse(ex, eyeY - 2, 13, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2d1c12';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 6.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0e0a08';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath(); ctx.arc(ex + 2.2, eyeY - 4.2, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1c1512';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(ex - 13, eyeY - 3); ctx.quadraticCurveTo(ex, eyeY - 12, ex + 13, eyeY - 3); ctx.stroke();
+      ctx.strokeStyle = 'rgba(130, 82, 54, 0.25)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(ex, eyeY + 5, 11, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    });
+    // Subtle nose bridge & nostril shadows
+    ctx.strokeStyle = 'rgba(128, 82, 52, 0.34)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(cx - 2, eyeY - 6); ctx.lineTo(cx - 3, eyeY + 13); ctx.quadraticCurveTo(cx, eyeY + 17, cx + 5, eyeY + 13); ctx.stroke();
+    // Realistic combed short dark beard & mustache blending into cheeks
+    const bGrad = ctx.createLinearGradient(cx, eyeY + 16, cx, eyeY + 94);
+    bGrad.addColorStop(0, 'rgba(30, 22, 18, 0.72)');
+    bGrad.addColorStop(0.45, '#1d1512');
+    bGrad.addColorStop(1, '#120d0b');
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - 60, eyeY + 14);
+    ctx.quadraticCurveTo(cx - 56, eyeY + 88, cx, eyeY + 94);
+    ctx.quadraticCurveTo(cx + 56, eyeY + 88, cx + 60, eyeY + 14);
+    ctx.lineTo(cx + 43, eyeY + 29);
+    ctx.quadraticCurveTo(cx + 22, eyeY + 46, cx, eyeY + 48);
+    ctx.quadraticCurveTo(cx - 22, eyeY + 46, cx - 43, eyeY + 29);
+    ctx.closePath();
+    ctx.fill();
+    // Fine combed facial hair texture strokes
+    ctx.strokeStyle = 'rgba(14, 10, 8, 0.55)';
+    ctx.lineWidth = 1.6;
+    for (let bx = -46; bx <= 46; bx += 5) {
+      ctx.beginPath(); ctx.moveTo(cx + bx, eyeY + 38); ctx.lineTo(cx + bx * 0.9, eyeY + 74); ctx.stroke();
+    }
+    ctx.fillStyle = '#1b1411';
+    ctx.beginPath(); ctx.ellipse(cx - 14, eyeY + 26, 17, 6.2, -0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 14, eyeY + 26, 17, 6.2, 0.10, 0, Math.PI * 2); ctx.fill();
+    // Natural understated charismatic smile
+    ctx.strokeStyle = '#6d3f34';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(cx - 19, eyeY + 36); ctx.quadraticCurveTo(cx + 2, eyeY + 44, cx + 21, eyeY + 34); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -628,21 +705,39 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillStyle = '#eab308';
     ctx.fillRect(108, 202, 40, 36);
   } else if (preset.accessory === 'samay_flannel') {
-    // Bold red-and-black buffalo plaid flannel shirt matching Samay Raina's reference photo!
-    ctx.fillStyle = '#c81e1e';
+    // Authentic woven red-and-charcoal buffalo plaid cotton flannel matching Samay Raina's photo!
+    ctx.fillStyle = '#a81c22';
     ctx.fillRect(0, 0, 256, 256);
-    const stripeW = 36;
-    ctx.fillStyle = 'rgba(15, 17, 22, 0.72)';
-    for (let x = 0; x < 256; x += stripeW * 2) ctx.fillRect(x, 0, stripeW, 256);
-    for (let y = 0; y < 256; y += stripeW * 2) ctx.fillRect(0, y, 256, stripeW);
+    const sw = 32;
+    ctx.fillStyle = 'rgba(20, 21, 27, 0.78)';
+    for (let x = 0; x < 256; x += sw * 2) ctx.fillRect(x, 0, sw, 256);
+    for (let y = 0; y < 256; y += sw * 2) ctx.fillRect(0, y, 256, sw);
+    // Subtle brushed cotton diagonal twill weave grain
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+    for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+    for (let x = 0; x < 256; x += 6) ctx.fillRect(x, 0, 1, 256);
+    // Open collar V-neck revealing warm skin
     ctx.fillStyle = preset.skin;
-    ctx.beginPath(); ctx.moveTo(96, 0); ctx.lineTo(160, 0); ctx.lineTo(128, 56); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#18181b';
-    ctx.fillRect(122, 54, 12, 202);
-    [78, 118, 158, 198].forEach((by) => {
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath(); ctx.arc(128, by, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(96, 0); ctx.lineTo(160, 0); ctx.lineTo(128, 52); ctx.closePath(); ctx.fill();
+    // Tailored pointed collar flaps
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(122, 48); ctx.lineTo(74, 38); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(170, 0); ctx.lineTo(134, 48); ctx.lineTo(182, 38); ctx.closePath(); ctx.fill();
+    // Button placket & realistic dark-pearl buttons
+    ctx.fillStyle = 'rgba(15, 17, 22, 0.85)';
+    ctx.fillRect(121, 48, 14, 208);
+    [72, 108, 144, 180, 216].forEach((by) => {
+      ctx.fillStyle = '#d6d3d1';
+      ctx.beginPath(); ctx.arc(128, by, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#44403c';
+      ctx.beginPath(); ctx.arc(128, by, 1.3, 0, Math.PI * 2); ctx.fill();
     });
+    // Left chest pocket flap
+    ctx.strokeStyle = 'rgba(20, 21, 27, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(160, 74, 52, 44);
+    ctx.beginPath(); ctx.moveTo(160, 88); ctx.lineTo(186, 98); ctx.lineTo(212, 88); ctx.stroke();
   } else if (preset.accessory === 'shinchan_outfit') {
     // Clean iconic bright RED short-sleeve tee with simple round neckline & yellow shorts waistband!
     ctx.fillStyle = '#ef4444';
@@ -1169,30 +1264,67 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
   }
 
   if (preset.headgear === 'samay_curly') {
-    // Signature voluminous dark-brown/black curly hair puff matching Samay Raina's photo!
-    const puffMat = absPlastic('#1b1411', 0.78);
-    const curls: Array<[number, number, number, number]> = [
-      [ 0.00, 0.42,  0.00, 0.16],
-      [-0.12, 0.41,  0.06, 0.125],
-      [ 0.12, 0.41,  0.06, 0.125],
-      [-0.19, 0.36,  0.00, 0.115],
-      [ 0.19, 0.36,  0.00, 0.115],
-      [-0.08, 0.40,  0.14, 0.105],
-      [ 0.08, 0.40,  0.14, 0.105],
-      [ 0.00, 0.44,  0.10, 0.110],
-      [-0.14, 0.38, -0.10, 0.120],
-      [ 0.14, 0.38, -0.10, 0.120],
-      [ 0.00, 0.40, -0.15, 0.130],
-      [-0.20, 0.28, -0.08, 0.095],
-      [ 0.20, 0.28, -0.08, 0.095],
-      [ 0.00, 0.30, -0.19, 0.110],
+    // Realistic matte dark-espresso organic curly volume + faded sideburns + 3D trimmed beard + ears!
+    const hairMatDark = new THREE.MeshStandardMaterial({ color: 0x1b1411, roughness: 0.88, metalness: 0.0 });
+    const hairMatSoft = new THREE.MeshStandardMaterial({ color: 0x261c17, roughness: 0.90, metalness: 0.0 });
+    const skinEar = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62, metalness: 0.0 });
+
+    // Natural matte base cap (no shiny plastic look!)
+    const baseCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.244, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMatDark
+    );
+    baseCap.position.set(0, 0.295, -0.01);
+    baseCap.scale.set(1.03, 0.92, 1.04);
+    baseCap.castShadow = true;
+    headGroup.add(baseCap);
+    // Tapered back fade
+    const nape = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.228, 0.218, 0.21, 22, 1, false, Math.PI * 0.54, Math.PI * 0.92),
+      hairMatSoft
+    );
+    nape.position.set(0, 0.23, -0.012);
+    headGroup.add(nape);
+    // Organic tight textured curl tufts (irregular low-gloss icosahedra — realistic, NOT cartoon balls!)
+    const tuftGeo = new THREE.IcosahedronGeometry(1.0, 1);
+    const tufts: Array<[number, number, number, number]> = [
+      [0.00, 0.425, 0.01, 0.092], [-0.09, 0.42, 0.07, 0.078], [0.09, 0.42, 0.07, 0.078],
+      [-0.16, 0.39, 0.02, 0.072], [0.16, 0.39, 0.02, 0.072], [-0.05, 0.43, 0.13, 0.068],
+      [0.05, 0.43, 0.13, 0.068], [-0.12, 0.39, 0.12, 0.065], [0.12, 0.39, 0.12, 0.065],
+      [0.00, 0.41, -0.09, 0.088], [-0.11, 0.40, -0.09, 0.076], [0.11, 0.40, -0.09, 0.076],
+      [-0.18, 0.33, -0.07, 0.066], [0.18, 0.33, -0.07, 0.066], [0.00, 0.36, -0.17, 0.080],
+      [-0.10, 0.34, -0.16, 0.068], [0.10, 0.34, -0.16, 0.068], [0.00, 0.45, -0.03, 0.072],
+      [-0.20, 0.27, 0.00, 0.052], [0.20, 0.27, 0.00, 0.052],
     ];
-    curls.forEach(([x, y, z, r]) => {
-      const c = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), puffMat);
-      c.position.set(x, y, z);
-      c.castShadow = true;
-      headGroup.add(c);
+    tufts.forEach(([x, y, z, r], i) => {
+      const t = new THREE.Mesh(tuftGeo, i % 3 === 0 ? hairMatSoft : hairMatDark);
+      t.position.set(x, y, z);
+      t.scale.set(r * (0.95 + (i % 2) * 0.16), r * 0.86, r * (1.0 + ((i + 1) % 2) * 0.12));
+      t.rotation.set(i * 0.6, i * 1.1, i * 0.4);
+      t.castShadow = true;
+      headGroup.add(t);
     });
+    // Tapered sideburns + natural rounded ears + 3D sculpted neat dark beard wrapping jawline & chin!
+    [-0.215, 0.215].forEach((sx) => {
+      const burn = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.17, 0.072), hairMatSoft);
+      burn.position.set(sx, 0.16, 0.018);
+      headGroup.add(burn);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), skinEar);
+      ear.position.set(sx * 1.04, 0.18, -0.018);
+      ear.scale.set(0.55, 1.0, 0.80);
+      headGroup.add(ear);
+    });
+    const beardJaw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.223, 0.205, 0.125, 22, 1, false, -Math.PI * 0.42, Math.PI * 0.84),
+      hairMatDark
+    );
+    beardJaw.position.set(0, 0.090, 0.012);
+    beardJaw.castShadow = true;
+    headGroup.add(beardJaw);
+    const chinBeard = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), hairMatDark);
+    chinBeard.position.set(0, 0.068, 0.142);
+    chinBeard.scale.set(1.30, 0.68, 0.72);
+    headGroup.add(chinBeard);
     return;
   }
 
@@ -1335,6 +1467,28 @@ function makeTomanCoatBackTex(): THREE.CanvasTexture {
   return tex;
 }
 
+function makeSamayFlannelBackTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#a81c22';
+  ctx.fillRect(0, 0, 256, 256);
+  const sw = 32;
+  ctx.fillStyle = 'rgba(20, 21, 27, 0.78)';
+  for (let x = 0; x < 256; x += sw * 2) ctx.fillRect(x, 0, sw, 256);
+  for (let y = 0; y < 256; y += sw * 2) ctx.fillRect(0, y, 256, sw);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+  for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+  // Tailored shoulder yoke seam on back of flannel shirt
+  ctx.strokeStyle = 'rgba(15, 17, 22, 0.65)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 62); ctx.lineTo(256, 62); ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeMessiBackTex(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -1399,6 +1553,12 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     });
     const mSideMat = absPlastic('#38bdf8', 0.34);
     torsoMats = [mSideMat, mSideMat, mSideMat, mSideMat, torsoFrontMat, mBackMat];
+  } else if (preset.accessory === 'samay_flannel') {
+    // Matte woven cotton flannel across ALL 360° sides (no glossy plastic sheen!)
+    const fBackTex = makeSamayFlannelBackTex();
+    const fClothFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.86, metalness: 0.0 });
+    const fClothBack = new THREE.MeshStandardMaterial({ map: fBackTex, roughness: 0.86, metalness: 0.0 });
+    torsoMats = [fClothBack, fClothBack, fClothBack, fClothBack, fClothFront, fClothBack];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---
@@ -1662,25 +1822,58 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     rArmPivot.add(mjolnir);
   }
 
-  // Stand-up comedy MICROPHONE held in Samay Raina's right hand (matching reference photo!)
+  // Upgraded realistic stand-up comedy MICROPHONE held in Samay Raina's right hand + rolled plaid sleeve look!
   if (preset.accessory === 'samay_flannel') {
+    // Natural skin forearm peeking below rolled red-black flannel cuff!
+    [lArmPivot, rArmPivot].forEach((ap, idx) => {
+      const s = idx === 0 ? -1 : 1;
+      const cuff = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.102, 0.104, 0.075, 14),
+        new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.88 })
+      );
+      cuff.position.set(s * 0.045, -0.22, 0.03);
+      cuff.rotation.z = s * 0.14;
+      cuff.rotation.x = -0.12;
+      ap.add(cuff);
+      const forearm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.089, 0.086, 0.19, 14),
+        new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62 })
+      );
+      forearm.position.set(s * 0.055, -0.32, 0.045);
+      forearm.rotation.z = s * 0.14;
+      forearm.rotation.x = -0.12;
+      ap.add(forearm);
+    });
+
     const mic = new THREE.Group();
-    mic.position.set(0.06, -0.47, 0.12);
-    mic.rotation.x = Math.PI / 2 - 0.55;
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.28, 10), absPlastic('#18181b', 0.42));
+    mic.position.set(0.06, -0.47, 0.13);
+    mic.rotation.x = Math.PI / 2 - 0.58;
+    const grip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.029, 0.020, 0.30, 14),
+      new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.45, metalness: 0.55 })
+    );
     grip.position.y = 0.10;
     mic.add(grip);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14), absPlastic('#e2e8f0', 0.18));
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.038, 0.009, 8, 18),
+      new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.92, roughness: 0.22 })
+    );
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.24;
+    ring.position.y = 0.245;
     mic.add(ring);
     const grille = new THREE.Mesh(
-      new THREE.SphereGeometry(0.058, 14, 12),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.34 })
+      new THREE.SphereGeometry(0.062, 18, 14),
+      new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.92, roughness: 0.32 })
     );
-    grille.position.y = 0.28;
+    grille.position.y = 0.295;
     grille.castShadow = true;
     mic.add(grille);
+    const meshWire = new THREE.Mesh(
+      new THREE.SphereGeometry(0.063, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0x1f2937, wireframe: true })
+    );
+    meshWire.position.y = 0.295;
+    mic.add(meshWire);
     rArmPivot.add(mic);
   }
 

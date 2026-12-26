@@ -58,6 +58,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: 'tanmaypawartp45@gmail.com',
     characterIds: ['messi'],
   },
+  {
+    id: 'cofounder-samay',
+    label: 'Co-Founder Exclusives · AMC',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: '1ax25cs148@amceducation.in',
+    characterIds: ['samay'],
+  },
 ];
 
 export type HeadgearType =
@@ -355,7 +362,7 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
   {
     id: 'samay',
     name: 'Samay Raina',
-    role: 'Co-Founder Exclusive · Koushik',
+    role: 'Co-Founder Exclusive',
     skin: '#eac09d',
     torso: '#b91c1c',
     torsoAccent: '#111318',

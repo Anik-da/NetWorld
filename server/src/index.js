@@ -260,14 +260,18 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
       spiderman: 'meghna6111@gmail.com',
       ironman: 'meghna6111@gmail.com',
       thor: 'witkoushik@gmail.com',
-      samay: 'witkoushik@gmail.com',
+      samay: ['witkoushik@gmail.com', '1ax25cs148@amceducation.in'],
       shinchan: 'yashlashkare47@gmail.com',
       modiji: '26f3001262@ds.study.iitm.ac.in',
       messi: 'tanmaypawartp45@gmail.com',
     };
     const requestedStyle = b.avatar_style ?? current.avatar_style ?? 'default';
-    const requiredEmail = EXCLUSIVE_OWNERS[requestedStyle];
-    if (requiredEmail && (current.email || '').trim().toLowerCase() !== requiredEmail) {
+    const requiredOwner = EXCLUSIVE_OWNERS[requestedStyle];
+    const userEmail = (current.email || '').trim().toLowerCase();
+    const allowed = Array.isArray(requiredOwner)
+      ? requiredOwner.includes(userEmail)
+      : !requiredOwner || userEmail === requiredOwner;
+    if (requiredOwner && !allowed) {
       return res.status(403).json({ error: 'This character is reserved for its assigned founder / co-founder only.' });
     }
     updateUser({
