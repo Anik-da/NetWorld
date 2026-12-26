@@ -85,6 +85,22 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M75 33 Q68 29 62 37 Q69 43 75 33 Z" fill="#ffffff" stroke="#090b10" strokeWidth="2.5" />
         </>
       )}
+      {preset.headgear === 'thor_hair' && (
+        <>
+          <path d="M36 44 L34 26 Q48 12 60 14 Q72 12 86 26 L84 44 Q77 30 60 28 Q43 30 36 44 Z" fill={preset.hair} />
+          <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
+        </>
+      )}
+      {preset.headgear === 'samay_curly' && (
+        <g fill="#1b1411">
+          <circle cx="44" cy="24" r="9" />
+          <circle cx="56" cy="18" r="10" />
+          <circle cx="68" cy="19" r="10" />
+          <circle cx="77" cy="26" r="8.5" />
+          <circle cx="39" cy="32" r="7.5" />
+          <circle cx="81" cy="33" r="7.5" />
+        </g>
+      )}
       {preset.headgear === 'ironman_helmet' && (
         <>
           <rect x="40" y="20" width="40" height="36" rx="9" fill="#b91c1c" />
@@ -122,7 +138,13 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {preset.expression === 'wink' ? (
             <path d="M64 37 Q68 33 72 37" stroke="#18181b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           ) : (
-            <circle cx="68" cy="37" r="3" fill="#18181b" />
+            <circle cx="68" cy="37" r="3" fill={preset.accessory === 'thor_armor' ? '#38bdf8' : '#18181b'} />
+          )}
+          {preset.accessory === 'samay_flannel' && (
+            <path d="M44 43 Q46 56 60 56 Q74 56 76 43 Q69 49 60 49 Q51 49 44 43 Z" fill="#1b1411" />
+          )}
+          {preset.accessory === 'thor_armor' && (
+            <path d="M43 44 Q46 57 60 57 Q74 57 77 44 Q69 50 60 50 Q51 50 43 44 Z" fill="#a37b36" />
           )}
           <path d="M51 46 Q60 53 69 46" stroke="#18181b" strokeWidth="2.6" fill="none" strokeLinecap="round" />
           {preset.accessory === 'glasses' && (
@@ -220,6 +242,33 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 66 H85 M60 57 V101" stroke="#7f1d1d" strokeWidth="1" opacity="0.55" />
           <ellipse cx="60" cy="76" rx="5.5" ry="7.5" fill="#090b10" />
           <path d="M55 71 L49 65 M55 75 L47 75 M55 79 L49 85 M65 71 L71 65 M65 75 L73 75 M65 79 L71 85" stroke="#090b10" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+      {preset.accessory === 'thor_armor' && (
+        <>
+          {/* Crimson cape shoulders */}
+          <path d="M27 56 L42 54 L42 98 L22 98 Z M93 56 L78 54 L78 98 L98 98 Z" fill="#b91c1c" />
+          {/* 6 silver chest discs */}
+          <circle cx="51" cy="67" r="4" fill="#cbd5e1" stroke="#38bdf8" strokeWidth="1" />
+          <circle cx="69" cy="67" r="4" fill="#cbd5e1" stroke="#38bdf8" strokeWidth="1" />
+          <circle cx="52" cy="79" r="4" fill="#cbd5e1" stroke="#38bdf8" strokeWidth="1" />
+          <circle cx="68" cy="79" r="4" fill="#cbd5e1" stroke="#38bdf8" strokeWidth="1" />
+          {/* Mjölnir hammer in right hand */}
+          <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
+          <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'samay_flannel' && (
+        <>
+          {/* Red-and-black buffalo plaid flannel */}
+          <rect x="35" y="57" width="50" height="44" fill="#b91c1c" />
+          <rect x="44" y="57" width="10" height="44" fill="#111318" opacity="0.78" />
+          <rect x="66" y="57" width="10" height="44" fill="#111318" opacity="0.78" />
+          <rect x="35" y="68" width="50" height="9" fill="#111318" opacity="0.78" />
+          <rect x="35" y="86" width="50" height="9" fill="#111318" opacity="0.78" />
+          {/* Stand-up mic in hand */}
+          <rect x="83" y="68" width="4" height="16" rx="1" fill="#18181b" />
+          <circle cx="85" cy="64" r="5" fill="#94a3b8" />
         </>
       )}
       {preset.accessory === 'ironman_armor' && (

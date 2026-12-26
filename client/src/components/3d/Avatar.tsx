@@ -183,8 +183,8 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
   }
 
   // Expressive eyebrows
-  ctx.strokeStyle = '#1b1613';
-  ctx.lineWidth = 7;
+  ctx.strokeStyle = preset.accessory === 'thor_armor' ? '#9e7630' : '#1b1613';
+  ctx.lineWidth = preset.accessory === 'samay_flannel' ? 9 : 7;
   ctx.lineCap = 'round';
   if (preset.expression === 'cool' || preset.expression === 'calm') {
     ctx.beginPath(); ctx.moveTo(cx - eyeGap - 16, eyeY - 26); ctx.lineTo(cx - eyeGap + 14, eyeY - 28); ctx.stroke();
@@ -194,10 +194,10 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.beginPath(); ctx.moveTo(cx + eyeGap - 15, eyeY - 28); ctx.quadraticCurveTo(cx + eyeGap, eyeY - 38, cx + eyeGap + 15, eyeY - 26); ctx.stroke();
   }
 
-  // Eyes
-  ctx.fillStyle = '#141414';
+  // Eyes (electric sky-blue lightning eyes for Thor!)
+  ctx.fillStyle = preset.accessory === 'thor_armor' ? '#38bdf8' : '#141414';
   ctx.beginPath(); ctx.arc(cx - eyeGap, eyeY, 11, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = preset.accessory === 'thor_armor' ? '#e0f2fe' : '#ffffff';
   ctx.beginPath(); ctx.arc(cx - eyeGap + 3, eyeY - 4, 3.8, 0, Math.PI * 2); ctx.fill();
 
   if (preset.expression === 'wink') {
@@ -207,10 +207,37 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.arc(cx + eyeGap, eyeY + 2, 12, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
   } else {
-    ctx.fillStyle = '#141414';
+    ctx.fillStyle = preset.accessory === 'thor_armor' ? '#38bdf8' : '#141414';
     ctx.beginPath(); ctx.arc(cx + eyeGap, eyeY, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = preset.accessory === 'thor_armor' ? '#e0f2fe' : '#ffffff';
     ctx.beginPath(); ctx.arc(cx + eyeGap + 3, eyeY - 4, 3.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Signature beard & mustache for Thor (golden Norse) and Samay Raina (neat dark beard matching photo!)
+  if (preset.accessory === 'thor_armor') {
+    ctx.fillStyle = '#a37b36';
+    ctx.beginPath();
+    ctx.moveTo(cx - 58, eyeY + 18);
+    ctx.quadraticCurveTo(cx - 52, eyeY + 86, cx, eyeY + 90);
+    ctx.quadraticCurveTo(cx + 52, eyeY + 86, cx + 58, eyeY + 18);
+    ctx.lineTo(cx + 42, eyeY + 34);
+    ctx.quadraticCurveTo(cx, eyeY + 52, cx - 42, eyeY + 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - 26, eyeY + 24, 52, 10);
+  } else if (preset.accessory === 'samay_flannel') {
+    ctx.fillStyle = '#1b1411';
+    ctx.beginPath();
+    ctx.moveTo(cx - 54, eyeY + 22);
+    ctx.quadraticCurveTo(cx - 48, eyeY + 80, cx, eyeY + 82);
+    ctx.quadraticCurveTo(cx + 48, eyeY + 80, cx + 54, eyeY + 22);
+    ctx.lineTo(cx + 40, eyeY + 34);
+    ctx.quadraticCurveTo(cx, eyeY + 46, cx - 40, eyeY + 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx, eyeY + 27, 26, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // Soft cheek blush dots
@@ -439,6 +466,50 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(108, 220, 40, 28);
     ctx.fillStyle = '#475569';
     ctx.fillRect(116, 226, 24, 16);
+  } else if (preset.accessory === 'thor_armor') {
+    // Classic Asgardian steel armor with 6 iconic silver chest discs & crimson cape clasps!
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(28, 12, 200, 178);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(32, 18, 192, 166);
+    ctx.beginPath(); ctx.moveTo(128, 18); ctx.lineTo(128, 184); ctx.stroke();
+    [[72, 56], [184, 56], [76, 112], [180, 112], [82, 164], [174, 164]].forEach(([dx, dy]) => {
+      const grad = ctx.createRadialGradient(dx - 5, dy - 5, 2, dx, dy, 22);
+      grad.addColorStop(0, '#f8fafc');
+      grad.addColorStop(0.55, '#94a3b8');
+      grad.addColorStop(1, '#334155');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(dx, dy, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(dx, dy, 13, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(8, 0, 36, 48);
+    ctx.fillRect(212, 0, 36, 48);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(0, 206, 256, 28);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(108, 202, 40, 36);
+  } else if (preset.accessory === 'samay_flannel') {
+    // Bold red-and-black buffalo plaid flannel shirt matching Samay Raina's reference photo!
+    ctx.fillStyle = '#c81e1e';
+    ctx.fillRect(0, 0, 256, 256);
+    const stripeW = 36;
+    ctx.fillStyle = 'rgba(15, 17, 22, 0.72)';
+    for (let x = 0; x < 256; x += stripeW * 2) ctx.fillRect(x, 0, stripeW, 256);
+    for (let y = 0; y < 256; y += stripeW * 2) ctx.fillRect(0, y, 256, stripeW);
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.moveTo(96, 0); ctx.lineTo(160, 0); ctx.lineTo(128, 56); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(122, 54, 12, 202);
+    [78, 118, 158, 198].forEach((by) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(128, by, 4, 0, Math.PI * 2); ctx.fill();
+    });
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -662,6 +733,70 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       flare.rotation.z = (i - 1) * 0.22;
       flare.castShadow = true;
       headGroup.add(flare);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'thor_hair') {
+    // Flowing golden-blonde Asgardian hair + silver winged Norse temple accents!
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(0.258, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMat
+    );
+    base.position.set(0, 0.29, -0.01);
+    base.scale.set(1.06, 0.90, 1.08);
+    base.castShadow = true;
+    headGroup.add(base);
+    [-0.22, 0.22].forEach((sx) => {
+      const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.28, 6, 8), hairMat);
+      lock.position.set(sx, 0.16, -0.01);
+      lock.rotation.z = sx < 0 ? 0.12 : -0.12;
+      lock.castShadow = true;
+      headGroup.add(lock);
+    });
+    const backMane = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.16), hairMat);
+    backMane.position.set(0, 0.14, -0.19);
+    backMane.castShadow = true;
+    headGroup.add(backMane);
+    const silverMat = absPlastic('#cbd5e1', 0.18);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.018, 8, 28), silverMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.29;
+    headGroup.add(band);
+    [-1, 1].forEach((s) => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.03), silverMat);
+      wing.position.set(s * 0.27, 0.34, -0.02);
+      wing.rotation.z = s * 0.38;
+      wing.rotation.y = s * -0.22;
+      headGroup.add(wing);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'samay_curly') {
+    // Signature voluminous dark-brown/black curly hair puff matching Samay Raina's photo!
+    const puffMat = absPlastic('#1b1411', 0.78);
+    const curls: Array<[number, number, number, number]> = [
+      [ 0.00, 0.42,  0.00, 0.16],
+      [-0.12, 0.41,  0.06, 0.125],
+      [ 0.12, 0.41,  0.06, 0.125],
+      [-0.19, 0.36,  0.00, 0.115],
+      [ 0.19, 0.36,  0.00, 0.115],
+      [-0.08, 0.40,  0.14, 0.105],
+      [ 0.08, 0.40,  0.14, 0.105],
+      [ 0.00, 0.44,  0.10, 0.110],
+      [-0.14, 0.38, -0.10, 0.120],
+      [ 0.14, 0.38, -0.10, 0.120],
+      [ 0.00, 0.40, -0.15, 0.130],
+      [-0.20, 0.28, -0.08, 0.095],
+      [ 0.20, 0.28, -0.08, 0.095],
+      [ 0.00, 0.30, -0.19, 0.110],
+    ];
+    curls.forEach(([x, y, z, r]) => {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), puffMat);
+      c.position.set(x, y, z);
+      c.castShadow = true;
+      headGroup.add(c);
     });
     return;
   }
@@ -989,6 +1124,26 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     body.add(mikeyCoatPivot);
   }
 
+  // Iconic floating crimson billowing CAPE for Thor!
+  if (preset.accessory === 'thor_armor') {
+    const capeMat = absPlastic('#b91c1c', 0.42);
+    const silverClasp = absPlastic('#cbd5e1', 0.20);
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 1.32, -0.08);
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.12, 0.055), capeMat);
+    cape.position.set(0, -0.54, -0.14);
+    cape.rotation.x = 0.14;
+    cape.castShadow = true;
+    mikeyCoatPivot.add(cape);
+    [-0.26, 0.26].forEach((sx) => {
+      const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 14), silverClasp);
+      clasp.rotation.x = Math.PI / 2;
+      clasp.position.set(sx, -0.02, 0.23);
+      mikeyCoatPivot!.add(clasp);
+    });
+    body.add(mikeyCoatPivot);
+  }
+
   // --- Arms + Iconic C-Clamp Minifigure Hands ---
   function makeArm(side: -1 | 1) {
     const pivot = new THREE.Group();
@@ -1017,6 +1172,58 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
 
   const lArmPivot = makeArm(-1);
   const rArmPivot = makeArm(1);
+
+  // Iconic MJÖLNIR hammer held in Thor's right hand (with electric lightning glint!)
+  if (preset.accessory === 'thor_armor') {
+    const mjolnir = new THREE.Group();
+    mjolnir.position.set(0.06, -0.49, 0.14);
+    mjolnir.rotation.x = Math.PI / 2 - 0.15;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.46, 10), absPlastic('#5c3d28', 0.65));
+    handle.position.y = 0.14;
+    mjolnir.add(handle);
+    const headMat = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, metalness: 0.92, roughness: 0.22, clearcoat: 0.5 });
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 0.36), headMat);
+    head.position.y = 0.40;
+    head.castShadow = true;
+    mjolnir.add(head);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.37), absPlastic('#e2e8f0', 0.18));
+    band.position.y = 0.40;
+    mjolnir.add(band);
+    const spark = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.012, 8, 18),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    spark.position.y = 0.40;
+    spark.rotation.y = Math.PI / 2;
+    mjolnir.add(spark);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 14), absPlastic('#422006', 0.8));
+    strap.position.set(0, -0.10, 0);
+    mjolnir.add(strap);
+    rArmPivot.add(mjolnir);
+  }
+
+  // Stand-up comedy MICROPHONE held in Samay Raina's right hand (matching reference photo!)
+  if (preset.accessory === 'samay_flannel') {
+    const mic = new THREE.Group();
+    mic.position.set(0.06, -0.47, 0.12);
+    mic.rotation.x = Math.PI / 2 - 0.55;
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.28, 10), absPlastic('#18181b', 0.42));
+    grip.position.y = 0.10;
+    mic.add(grip);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14), absPlastic('#e2e8f0', 0.18));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.24;
+    mic.add(ring);
+    const grille = new THREE.Mesh(
+      new THREE.SphereGeometry(0.058, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.34 })
+    );
+    grille.position.y = 0.28;
+    grille.castShadow = true;
+    mic.add(grille);
+    rArmPivot.add(mic);
+  }
+
   body.add(lArmPivot);
   body.add(rArmPivot);
 

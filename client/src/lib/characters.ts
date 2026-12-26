@@ -30,6 +30,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     displayName: 'Meghana',
     characterIds: ['spiderman', 'ironman'],
   },
+  {
+    id: 'cofounder-koushik',
+    label: 'Co-Founder Exclusives · Koushik',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'witkoushik@gmail.com',
+    characterIds: ['thor', 'samay'],
+  },
 ];
 
 export type HeadgearType =
@@ -45,7 +52,9 @@ export type HeadgearType =
   | 'gojo_hair'
   | 'mikey_hair'
   | 'spidey_mask'
-  | 'ironman_helmet';
+  | 'ironman_helmet'
+  | 'thor_hair'
+  | 'samay_curly';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -59,7 +68,9 @@ export type AccessoryType =
   | 'gojo_blindfold'
   | 'mikey_toman'
   | 'spidey_suit'
-  | 'ironman_armor';
+  | 'ironman_armor'
+  | 'thor_armor'
+  | 'samay_flannel';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -295,6 +306,40 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'cool',
     colors: ['#b91c1c', '#eab308'],
     badge: '⚡',
+    founderOnly: true,
+  },
+  {
+    id: 'thor',
+    name: 'Thor',
+    role: 'Co-Founder Exclusive · Koushik',
+    skin: '#f1c7a4',
+    torso: '#1e293b',
+    torsoAccent: '#b91c1c',
+    legs: '#172033',
+    hair: '#e6c26e',
+    shoes: '#111827',
+    headgear: 'thor_hair',
+    accessory: 'thor_armor',
+    expression: 'cool',
+    colors: ['#1e293b', '#b91c1c'],
+    badge: '🔨',
+    founderOnly: true,
+  },
+  {
+    id: 'samay',
+    name: 'Samay Raina',
+    role: 'Co-Founder Exclusive · Koushik',
+    skin: '#eac09d',
+    torso: '#b91c1c',
+    torsoAccent: '#111318',
+    legs: '#1e293b',
+    hair: '#1b1411',
+    shoes: '#0f172a',
+    headgear: 'samay_curly',
+    accessory: 'samay_flannel',
+    expression: 'smile',
+    colors: ['#b91c1c', '#111318'],
+    badge: '🎤',
     founderOnly: true,
   },
 ];
