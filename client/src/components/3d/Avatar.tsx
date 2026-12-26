@@ -461,6 +461,48 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  // Realistic Vladimir Putin face print: calm steel-blue eyes, light ash brows, subtle lines & composed expression
+  if (preset.accessory === 'putin_suit') {
+    const faceGrad = ctx.createRadialGradient(cx, eyeY + 10, 22, cx, eyeY + 10, 128);
+    faceGrad.addColorStop(0, 'rgba(255, 232, 218, 0.22)');
+    faceGrad.addColorStop(1, 'rgba(138, 98, 76, 0.16)');
+    ctx.fillStyle = faceGrad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Light ash-blonde straight eyebrows
+    ctx.fillStyle = '#9c8f7a';
+    ctx.beginPath(); ctx.roundRect(cx - eyeGap - 18, eyeY - 24, 34, 6.5, 3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx + eyeGap - 16, eyeY - 24, 34, 6.5, 3); ctx.fill();
+    // Calm narrow steel-blue almond eyes
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f0';
+      ctx.beginPath(); ctx.ellipse(ex, eyeY - 2, 11.5, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5b7f9c';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.beginPath(); ctx.arc(ex + 1.8, eyeY - 3.6, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#6b5c4d';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(ex - 11.5, eyeY - 3); ctx.quadraticCurveTo(ex, eyeY - 9, ex + 11.5, eyeY - 3); ctx.stroke();
+    });
+    // Subtle nose bridge & forehead lines
+    ctx.strokeStyle = 'rgba(130, 88, 66, 0.30)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(cx, eyeY - 8); ctx.lineTo(cx, eyeY + 14); ctx.quadraticCurveTo(cx + 3, eyeY + 18, cx + 6, eyeY + 13); ctx.stroke();
+    ctx.strokeStyle = 'rgba(130, 88, 66, 0.18)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 28, eyeY - 38); ctx.quadraticCurveTo(cx, eyeY - 40, cx + 28, eyeY - 38); ctx.stroke();
+    // Composed calm neutral mouth
+    ctx.strokeStyle = '#8b5e50';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(cx - 19, eyeY + 36); ctx.quadraticCurveTo(cx, eyeY + 38, cx + 19, eyeY + 35); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -1147,6 +1189,40 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(112, 194, 32, 30);
     ctx.fillStyle = '#0b0e17';
     ctx.fillRect(120, 200, 16, 18);
+  } else if (preset.accessory === 'putin_suit') {
+    // Tailored deep navy diplomatic suit jacket, crisp white shirt, burgundy silk tie & pocket square!
+    ctx.fillStyle = '#162032';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    for (let x = 0; x < 256; x += 6) ctx.fillRect(x, 0, 1, 256);
+    // White dress shirt V-front
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(170, 0); ctx.lineTo(128, 128); ctx.closePath(); ctx.fill();
+    // Classic deep burgundy silk tie
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath(); ctx.moveTo(118, 8); ctx.lineTo(138, 8); ctx.lineTo(132, 28); ctx.lineTo(142, 114); ctx.lineTo(128, 134); ctx.lineTo(114, 114); ctx.lineTo(124, 28); ctx.closePath(); ctx.fill();
+    // Crisp suit lapels
+    ctx.strokeStyle = '#0c1320';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(82, 0); ctx.lineTo(124, 132); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(174, 0); ctx.lineTo(132, 132); ctx.stroke();
+    // White shirt collar folds
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(96, 0); ctx.lineTo(124, 26); ctx.lineTo(112, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(160, 0); ctx.lineTo(132, 26); ctx.lineTo(144, 0); ctx.closePath(); ctx.fill();
+    // Jacket buttons
+    [152, 192].forEach((by) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(128, by, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    // Left chest pocket & crisp white pocket square
+    ctx.fillStyle = '#0c1320';
+    ctx.fillRect(164, 76, 48, 6);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(172, 68, 30, 8);
+    // Small gold lapel pin dot
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath(); ctx.arc(160, 48, 3.8, 0, Math.PI * 2); ctx.fill();
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -1406,6 +1482,37 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       wing.rotation.z = s * 0.38;
       wing.rotation.y = s * -0.22;
       headGroup.add(wing);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'putin_hair') {
+    // Short receding sandy-ash hair with neat trimmed back & rounded ears
+    const pHair = new THREE.MeshStandardMaterial({ color: 0xb8aa92, roughness: 0.72, metalness: 0.0 });
+    const pSkin = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62 });
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.232, 0.224, 0.22, 22, 1, false, Math.PI * 0.56, Math.PI * 0.88),
+      pHair
+    );
+    back.position.set(0, 0.24, -0.016);
+    back.castShadow = true;
+    headGroup.add(back);
+    // Receding thin cropped crown slightly back from forehead
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.240, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.44),
+      pHair
+    );
+    crown.position.set(0, 0.295, -0.055);
+    crown.scale.set(1.02, 0.74, 0.96);
+    headGroup.add(crown);
+    [-0.214, 0.214].forEach((sx) => {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.14, 0.085), pHair);
+      side.position.set(sx, 0.21, -0.02);
+      headGroup.add(side);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), pSkin);
+      ear.position.set(sx * 1.04, 0.18, -0.018);
+      ear.scale.set(0.55, 1.0, 0.80);
+      headGroup.add(ear);
     });
     return;
   }
@@ -1987,6 +2094,11 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const hFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.90, metalness: 0.0 });
     const hBack = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.92, metalness: 0.0 });
     torsoMats = [hBack, hBack, hBack, hBack, hFront, hBack];
+  } else if (preset.accessory === 'putin_suit') {
+    // Matte tailored deep navy wool suit across ALL 360° sides!
+    const sFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.78, metalness: 0.02 });
+    const sBack = new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.82, metalness: 0.02 });
+    torsoMats = [sBack, sBack, sBack, sBack, sFront, sBack];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---

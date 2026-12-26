@@ -91,6 +91,9 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'putin_hair' && (
+        <path d="M40 31 Q44 17 60 18 Q76 17 80 31 L81 36 Q74 22 60 22 Q46 22 39 36 Z" fill="#b8aa92" />
+      )}
       {preset.headgear === 'hajime_hair' && (
         <path d="M35 36 L30 22 L44 20 L52 10 L62 18 L74 11 L79 22 L90 25 L84 38 Q68 26 35 36 Z" fill="#e5e7eb" />
       )}
@@ -331,6 +334,15 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'putin_suit' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill="#162032" />
+          <polygon points="48,57 72,57 60,84" fill="#f8fafc" />
+          <polygon points="57,57 63,57 65,81 60,87 55,81" fill="#991b1b" />
+          <rect x="68" y="68" width="9" height="3" fill="#f8fafc" />
+          <circle cx="71" cy="63" r="1.5" fill="#eab308" />
         </>
       )}
       {preset.accessory === 'hajime_coat' && (

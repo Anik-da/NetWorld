@@ -77,7 +77,7 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     label: 'Co-Founder Exclusives · Siddhant',
     badgeLabel: 'Co-Founder',
     defaultEmail: 'siddhantconnect7721@gmail.com',
-    characterIds: ['hajime', 'jinwoo'],
+    characterIds: ['hajime', 'jinwoo', 'putin'],
   },
 ];
 
@@ -103,7 +103,8 @@ export type HeadgearType =
   | 'jethalal_hair'
   | 'mrbeast_hair'
   | 'hajime_hair'
-  | 'jinwoo_hair';
+  | 'jinwoo_hair'
+  | 'putin_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -126,7 +127,8 @@ export type AccessoryType =
   | 'jethalal_shirt'
   | 'mrbeast_hoodie'
   | 'hajime_coat'
-  | 'jinwoo_cloak';
+  | 'jinwoo_cloak'
+  | 'putin_suit';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -515,6 +517,23 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'cool',
     colors: ['#6366f1', '#22d3ee'],
     badge: '🗡️',
+    founderOnly: true,
+  },
+  {
+    id: 'putin',
+    name: 'Vladimir Putin',
+    role: 'Co-Founder Exclusive · Siddhant',
+    skin: '#edd0bc',
+    torso: '#162032',
+    torsoAccent: '#991b1b',
+    legs: '#111827',
+    hair: '#b8aa92',
+    shoes: '#0a0c10',
+    headgear: 'putin_hair',
+    accessory: 'putin_suit',
+    expression: 'calm',
+    colors: ['#162032', '#991b1b'],
+    badge: '🕴️',
     founderOnly: true,
   },
 ];
