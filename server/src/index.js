@@ -264,6 +264,8 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
       shinchan: 'yashlashkare47@gmail.com',
       modiji: '26f3001262@ds.study.iitm.ac.in',
       messi: 'tanmaypawartp45@gmail.com',
+      jethalal: 'kaushalpriyanshu.10@gmail.com',
+      mrbeast: 'kaushalpriyanshu.10@gmail.com',
     };
     const requestedStyle = b.avatar_style ?? current.avatar_style ?? 'default';
     const requiredOwner = EXCLUSIVE_OWNERS[requestedStyle];

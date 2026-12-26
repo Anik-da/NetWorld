@@ -91,6 +91,12 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'jethalal_hair' && (
+        <path d="M38 33 Q40 13 60 15 Q80 13 82 33 Q72 24 60 25 Q48 24 38 33 Z" fill="#151518" />
+      )}
+      {preset.headgear === 'mrbeast_hair' && (
+        <path d="M38 34 Q42 12 60 14 Q79 13 82 34 L82 40 Q74 26 60 27 Q46 26 38 40 Z" fill="#6e5236" />
+      )}
       {preset.headgear === 'messi_hair' && (
         <path d="M38 34 Q40 13 60 14 Q80 14 82 34 L82 42 Q76 29 60 27 Q44 29 38 42 Z" fill="#4a3222" />
       )}
@@ -169,6 +175,12 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
             <path d="M64 37 Q68 33 72 37" stroke="#18181b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           ) : (
             <circle cx="68" cy="37" r="3" fill={preset.accessory === 'thor_armor' ? '#38bdf8' : '#18181b'} />
+          )}
+          {preset.accessory === 'jethalal_shirt' && (
+            <rect x="49" y="42" width="22" height="5" rx="2" fill="#141210" />
+          )}
+          {preset.accessory === 'mrbeast_hoodie' && (
+            <path d="M44 43 Q46 56 60 56 Q74 56 76 43 Q69 50 60 50 Q51 50 44 43 Z" fill="#6e5236" opacity="0.72" />
           )}
           {preset.accessory === 'messi_kit' && (
             <path d="M43 42 Q44 56 60 57 Q76 56 77 42 Q69 49 60 49 Q51 49 43 42 Z" fill="#4a3222" />
@@ -300,6 +312,28 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'jethalal_shirt' && (
+        <>
+          {/* Bright blue shirt with turquoise diamond chest bands & white button placket */}
+          <rect x="35" y="57" width="50" height="44" fill="#0284c7" />
+          <rect x="35" y="65" width="50" height="7" fill="#0d9488" />
+          <rect x="35" y="74" width="50" height="7" fill="#14b8a6" />
+          <rect x="56" y="57" width="8" height="44" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1" />
+          <circle cx="60" cy="67" r="1.4" fill="#ffffff" />
+          <circle cx="60" cy="79" r="1.4" fill="#ffffff" />
+          <circle cx="60" cy="91" r="1.4" fill="#ffffff" />
+        </>
+      )}
+      {preset.accessory === 'mrbeast_hoodie' && (
+        <>
+          {/* Black MrBeast hoodie with cyan/pink panther emblem & green cash stack */}
+          <rect x="35" y="57" width="50" height="44" fill="#14161c" />
+          <polygon points="48,72 60,65 72,72 69,85 60,91 51,85" fill="#06b6d4" />
+          <path d="M66 64 L57 77 H63 L55 91" stroke="#ec4899" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <rect x="82" y="74" width="12" height="16" rx="2" fill="#16a34a" />
+          <rect x="82" y="80" width="12" height="4" fill="#fbbf24" />
         </>
       )}
       {preset.accessory === 'messi_kit' && (

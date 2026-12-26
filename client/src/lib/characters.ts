@@ -65,6 +65,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: '1ax25cs148@amceducation.in',
     characterIds: ['samay'],
   },
+  {
+    id: 'cofounder-priyanshu',
+    label: 'Co-Founder Exclusives · Priyanshu',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'kaushalpriyanshu.10@gmail.com',
+    characterIds: ['jethalal', 'mrbeast'],
+  },
 ];
 
 export type HeadgearType =
@@ -85,7 +92,9 @@ export type HeadgearType =
   | 'samay_curly'
   | 'shinchan_buzz'
   | 'modi_hair'
-  | 'messi_hair';
+  | 'messi_hair'
+  | 'jethalal_hair'
+  | 'mrbeast_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -104,7 +113,9 @@ export type AccessoryType =
   | 'samay_flannel'
   | 'shinchan_outfit'
   | 'modi_jacket'
-  | 'messi_kit';
+  | 'messi_kit'
+  | 'jethalal_shirt'
+  | 'mrbeast_hoodie';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -425,6 +436,40 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'smile',
     colors: ['#38bdf8', '#eab308'],
     badge: '⚽',
+    founderOnly: true,
+  },
+  {
+    id: 'jethalal',
+    name: 'Jethalal',
+    role: 'Co-Founder Exclusive · Priyanshu',
+    skin: '#e0aa83',
+    torso: '#0284c7',
+    torsoAccent: '#2dd4bf',
+    legs: '#1e293b',
+    hair: '#141518',
+    shoes: '#0f172a',
+    headgear: 'jethalal_hair',
+    accessory: 'jethalal_shirt',
+    expression: 'calm',
+    colors: ['#0284c7', '#2dd4bf'],
+    badge: '📺',
+    founderOnly: true,
+  },
+  {
+    id: 'mrbeast',
+    name: 'MrBeast',
+    role: 'Co-Founder Exclusive · Priyanshu',
+    skin: '#f0cbb0',
+    torso: '#14161c',
+    torsoAccent: '#06b6d4',
+    legs: '#181a22',
+    hair: '#6e5236',
+    shoes: '#f8fafc',
+    headgear: 'mrbeast_hair',
+    accessory: 'mrbeast_hoodie',
+    expression: 'grin',
+    colors: ['#06b6d4', '#ec4899'],
+    badge: '💸',
     founderOnly: true,
   },
 ];

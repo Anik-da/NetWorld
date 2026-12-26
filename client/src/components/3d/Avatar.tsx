@@ -296,6 +296,110 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  // Realistic Jethalal face print matching the uploaded photo (iconic mustache, arched brows, warm skin!)
+  if (preset.accessory === 'jethalal_shirt') {
+    const faceGrad = ctx.createRadialGradient(cx, eyeY + 12, 24, cx, eyeY + 12, 128);
+    faceGrad.addColorStop(0, 'rgba(255, 224, 194, 0.25)');
+    faceGrad.addColorStop(1, 'rgba(138, 86, 52, 0.20)');
+    ctx.fillStyle = faceGrad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Expressive slightly raised dark eyebrows (classic Jethalal worried-funny look!)
+    ctx.fillStyle = '#181412';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 22, eyeY - 22); ctx.quadraticCurveTo(cx - eyeGap, eyeY - 36, cx - eyeGap + 18, eyeY - 28); ctx.quadraticCurveTo(cx - eyeGap, eyeY - 24, cx - eyeGap - 22, eyeY - 17); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 22, eyeY - 22); ctx.quadraticCurveTo(cx + eyeGap, eyeY - 36, cx + eyeGap - 18, eyeY - 28); ctx.quadraticCurveTo(cx + eyeGap, eyeY - 24, cx + eyeGap + 22, eyeY - 17); ctx.closePath(); ctx.fill();
+    // Subtle forehead creases
+    ctx.strokeStyle = 'rgba(128, 78, 48, 0.26)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 28, eyeY - 40); ctx.quadraticCurveTo(cx, eyeY - 44, cx + 28, eyeY - 40); ctx.stroke();
+    // Realistic warm dark almond eyes
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f0';
+      ctx.beginPath(); ctx.ellipse(ex, eyeY - 2, 12.5, 8.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2d1c12';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0d0907';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 3.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath(); ctx.arc(ex + 2, eyeY - 4, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1d1612';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(ex - 12.5, eyeY - 3); ctx.quadraticCurveTo(ex, eyeY - 11, ex + 12.5, eyeY - 3); ctx.stroke();
+    });
+    // Natural nose bridge & subtle cheek smile lines
+    ctx.strokeStyle = 'rgba(120, 72, 46, 0.36)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(cx, eyeY - 8); ctx.lineTo(cx - 2, eyeY + 13); ctx.quadraticCurveTo(cx, eyeY + 18, cx + 8, eyeY + 12); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120, 72, 46, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 22, eyeY + 18); ctx.quadraticCurveTo(cx - 38, eyeY + 34, cx - 34, eyeY + 48); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 22, eyeY + 18); ctx.quadraticCurveTo(cx + 38, eyeY + 34, cx + 34, eyeY + 48); ctx.stroke();
+    // Iconic neat thick rectangular black MUSTACHE (Jethalal's signature!)
+    ctx.fillStyle = '#141210';
+    ctx.beginPath();
+    ctx.roundRect(cx - 32, eyeY + 21, 64, 12.5, 4);
+    ctx.fill();
+    // Classic slight downturn pouted expression matching uploaded photo!
+    ctx.strokeStyle = '#7c4538';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.arc(cx, eyeY + 52, 18, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Realistic MrBeast face print (friendly wide signature smile, sandy brows & neat light stubble!)
+  if (preset.accessory === 'mrbeast_hoodie') {
+    const faceGrad = ctx.createRadialGradient(cx, eyeY + 10, 22, cx, eyeY + 10, 128);
+    faceGrad.addColorStop(0, 'rgba(255, 232, 214, 0.22)');
+    faceGrad.addColorStop(1, 'rgba(148, 98, 66, 0.14)');
+    ctx.fillStyle = faceGrad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Natural sandy-brown eyebrows
+    ctx.fillStyle = '#5c432b';
+    ctx.beginPath(); ctx.roundRect(cx - eyeGap - 19, eyeY - 29, 38, 8.5, 4); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx + eyeGap - 19, eyeY - 29, 38, 8.5, 4); ctx.fill();
+    // Bright blue-hazel realistic almond eyes
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#faf8f5';
+      ctx.beginPath(); ctx.ellipse(ex, eyeY - 2, 12.5, 8.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3b82b6';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath(); ctx.arc(ex + 2, eyeY - 4, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3a2b1d';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(ex - 12.5, eyeY - 3); ctx.quadraticCurveTo(ex, eyeY - 11, ex + 12.5, eyeY - 3); ctx.stroke();
+    });
+    // Light trimmed sandy-brown beard & mustache
+    const bGrad = ctx.createLinearGradient(cx, eyeY + 18, cx, eyeY + 90);
+    bGrad.addColorStop(0, 'rgba(92, 67, 43, 0.50)');
+    bGrad.addColorStop(0.55, 'rgba(92, 67, 43, 0.72)');
+    bGrad.addColorStop(1, 'rgba(72, 52, 32, 0.80)');
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - 56, eyeY + 18);
+    ctx.quadraticCurveTo(cx - 52, eyeY + 86, cx, eyeY + 92);
+    ctx.quadraticCurveTo(cx + 52, eyeY + 86, cx + 56, eyeY + 18);
+    ctx.lineTo(cx + 42, eyeY + 32);
+    ctx.quadraticCurveTo(cx, eyeY + 46, cx - 42, eyeY + 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(92, 67, 43, 0.72)';
+    ctx.beginPath(); ctx.ellipse(cx, eyeY + 23, 24, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    // Friendly wide signature smile
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#5c3a2e';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.arc(cx, eyeY + 32, 26, 0.08 * Math.PI, 0.92 * Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -859,6 +963,84 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(0, 224, 256, 32);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 222, 256, 5);
+  } else if (preset.accessory === 'jethalal_shirt') {
+    // EXACT match to uploaded photo: bright blue cotton shirt with turquoise/aqua horizontal diamond-lattice bands!
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(0, 0, 256, 256);
+    // Subtle cotton weave grain
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    for (let y = 0; y < 256; y += 5) ctx.fillRect(0, y, 256, 1);
+    // Horizontal turquoise & white beaded diamond-lattice pattern bands across chest (EXACT photo look!)
+    const drawBand = (by: number, bh: number, bg: string) => {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, by, 256, bh);
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+      ctx.lineWidth = 1.6;
+      for (let x = -20; x < 276; x += 18) {
+        ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + bh, by + bh); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + bh, by); ctx.lineTo(x, by + bh); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(15, 118, 110, 0.42)';
+      for (let x = 4; x < 256; x += 9) {
+        for (let y = by + 4; y < by + bh - 2; y += 8) ctx.fillRect(x, y, 3, 3);
+      }
+    };
+    drawBand(36, 26, '#0d9488');
+    drawBand(66, 22, '#0ea5e9');
+    drawBand(92, 26, '#14b8a6');
+    drawBand(122, 18, '#0284c7');
+    // Sharp collar V-neck revealing warm skin
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.moveTo(98, 0); ctx.lineTo(158, 0); ctx.lineTo(128, 36); ctx.closePath(); ctx.fill();
+    // Folded shirt collar flaps
+    ctx.fillStyle = '#0369a1';
+    ctx.beginPath(); ctx.moveTo(76, 0); ctx.lineTo(122, 42); ctx.lineTo(66, 36); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(180, 0); ctx.lineTo(134, 42); ctx.lineTo(190, 36); ctx.closePath(); ctx.fill();
+    // Crisp white edge-stitched center button placket + pearly white buttons!
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(114, 34, 28, 222);
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(116, 34); ctx.lineTo(116, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(140, 34); ctx.lineTo(140, 256); ctx.stroke();
+    [48, 86, 130, 178, 226].forEach((by) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(128, by, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+    // Left chest pocket seam outline
+    ctx.strokeStyle = 'rgba(3, 105, 161, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(164, 144, 58, 52);
+  } else if (preset.accessory === 'mrbeast_hoodie') {
+    // Rich matte black MrBeast Merch Hoodie with cyan & hot-pink panther lightning emblem!
+    ctx.fillStyle = '#14161c';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 1);
+    // Drawstrings
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(108, 12); ctx.lineTo(108, 76); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(148, 12); ctx.lineTo(148, 76); ctx.stroke();
+    // Iconic cyan-blue + hot-pink stylized panther emblem on center chest!
+    ctx.fillStyle = '#06b6d4';
+    ctx.beginPath();
+    ctx.moveTo(80, 96); ctx.lineTo(102, 74); ctx.lineTo(128, 82); ctx.lineTo(154, 74); ctx.lineTo(176, 96);
+    ctx.lineTo(166, 134); ctx.lineTo(128, 154); ctx.lineTo(90, 134); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ec4899';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(156, 68); ctx.lineTo(126, 114); ctx.lineTo(146, 114); ctx.lineTo(116, 158); ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(104, 102); ctx.lineTo(122, 108); ctx.lineTo(104, 114); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(152, 102); ctx.lineTo(134, 108); ctx.lineTo(152, 114); ctx.closePath(); ctx.fill();
+    // Front kangaroo pocket
+    ctx.strokeStyle = '#272b36';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(64, 182); ctx.lineTo(192, 182); ctx.lineTo(208, 244); ctx.lineTo(48, 244); ctx.closePath(); ctx.stroke();
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -1119,6 +1301,84 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       wing.rotation.y = s * -0.22;
       headGroup.add(wing);
     });
+    return;
+  }
+
+  if (preset.headgear === 'jethalal_hair') {
+    // Realistic matte black neatly side-parted swept hair matching Jethalal photo!
+    const jHair = new THREE.MeshStandardMaterial({ color: 0x151518, roughness: 0.80, metalness: 0.0 });
+    const jSkin = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62 });
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      jHair
+    );
+    crown.position.set(0, 0.285, -0.008);
+    crown.scale.set(1.04, 0.88, 1.07);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    // Slight swept left-parted front hair wave
+    const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.25, 6, 10), jHair);
+    wave.rotation.z = Math.PI / 2 - 0.14;
+    wave.position.set(-0.02, 0.36, 0.15);
+    wave.castShadow = true;
+    headGroup.add(wave);
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.236, 0.226, 0.22, 22, 1, false, Math.PI * 0.54, Math.PI * 0.92),
+      jHair
+    );
+    back.position.set(0, 0.225, -0.014);
+    headGroup.add(back);
+    [-0.214, 0.214].forEach((sx) => {
+      const burn = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.17, 0.072), jHair);
+      burn.position.set(sx, 0.17, 0.016);
+      headGroup.add(burn);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), jSkin);
+      ear.position.set(sx * 1.04, 0.18, -0.018);
+      ear.scale.set(0.55, 1.0, 0.80);
+      headGroup.add(ear);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'mrbeast_hair') {
+    // Realistic matte sandy-brown side-swept hair + subtle trimmed 3D beard + ears!
+    const bHair = new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.84, metalness: 0.0 });
+    const bFade = new THREE.MeshStandardMaterial({ color: 0x7d6042, roughness: 0.86, metalness: 0.0 });
+    const bSkin = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.62 });
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      bHair
+    );
+    crown.position.set(0, 0.285, -0.01);
+    crown.scale.set(1.04, 0.90, 1.07);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    const quiff = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.24, 6, 10), bHair);
+    quiff.rotation.z = Math.PI / 2 + 0.18;
+    quiff.position.set(-0.02, 0.37, 0.145);
+    quiff.castShadow = true;
+    headGroup.add(quiff);
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.234, 0.222, 0.21, 22, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+      bFade
+    );
+    back.position.set(0, 0.23, -0.014);
+    headGroup.add(back);
+    [-0.214, 0.214].forEach((sx) => {
+      const burn = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.17, 0.072), bFade);
+      burn.position.set(sx, 0.16, 0.018);
+      headGroup.add(burn);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), bSkin);
+      ear.position.set(sx * 1.04, 0.18, -0.018);
+      ear.scale.set(0.55, 1.0, 0.80);
+      headGroup.add(ear);
+    });
+    const beardJaw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.222, 0.204, 0.115, 22, 1, false, -Math.PI * 0.40, Math.PI * 0.80),
+      bFade
+    );
+    beardJaw.position.set(0, 0.090, 0.012);
+    headGroup.add(beardJaw);
     return;
   }
 
@@ -1559,6 +1819,16 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const fClothFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.86, metalness: 0.0 });
     const fClothBack = new THREE.MeshStandardMaterial({ map: fBackTex, roughness: 0.86, metalness: 0.0 });
     torsoMats = [fClothBack, fClothBack, fClothBack, fClothBack, fClothFront, fClothBack];
+  } else if (preset.accessory === 'jethalal_shirt') {
+    // Matte cerulean cotton shirt across ALL 360° sides!
+    const jClothFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.80, metalness: 0.0 });
+    const jClothSide = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.82, metalness: 0.0 });
+    torsoMats = [jClothSide, jClothSide, jClothSide, jClothSide, jClothFront, jClothSide];
+  } else if (preset.accessory === 'mrbeast_hoodie') {
+    // Matte heavy charcoal-black fleece hoodie across ALL 360° sides!
+    const hFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.90, metalness: 0.0 });
+    const hBack = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.92, metalness: 0.0 });
+    torsoMats = [hBack, hBack, hBack, hBack, hFront, hBack];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---
@@ -1901,6 +2171,34 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     rArmPivot.add(ball);
   }
 
+  // Signature MrBeast emerald cash stack held in right hand + folded 3D hood collar on back!
+  if (preset.accessory === 'mrbeast_hoodie') {
+    const hood = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.22, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.92 })
+    );
+    hood.position.set(0, 1.33, -0.17);
+    hood.rotation.x = 0.25;
+    hood.castShadow = true;
+    body.add(hood);
+
+    const cash = new THREE.Group();
+    cash.position.set(0.06, -0.46, 0.14);
+    cash.rotation.x = 0.35;
+    const bills = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.08, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 })
+    );
+    bills.castShadow = true;
+    cash.add(bills);
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(0.184, 0.084, 0.065),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 })
+    );
+    cash.add(band);
+    rArmPivot.add(cash);
+  }
+
   body.add(lArmPivot);
   body.add(rArmPivot);
 
@@ -1949,6 +2247,9 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   } else if (preset.accessory === 'messi_kit') {
     // Agile striker build
     fig.scale.set(0.95, 0.94, 0.95);
+  } else if (preset.accessory === 'jethalal_shirt') {
+    // Iconic friendly Jethalal proportions
+    fig.scale.set(1.06, 0.96, 1.12);
   }
   // Raised tailored mandarin collar around neck for Modi Ji's saffron Nehru jacket
   if (preset.accessory === 'modi_jacket') {
