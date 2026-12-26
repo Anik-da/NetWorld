@@ -307,20 +307,74 @@ function addIslandBalustrade(
   buildEdge('z', 1, edgeGaps.e);
 }
 
+export interface BridgeRailHit {
+  s: -1 | 1;
+  lA: number;
+  lB: number;
+  hAx: number;
+  hAz: number;
+  hBx: number;
+  hBz: number;
+  offA: number;
+  offB: number;
+}
+
+/**
+ * Exact intersection of both left/right bridge side rails (local x = ±BRIDGE_HALF_WIDTH)
+ * with each island's exact perimeter balustrade line (supports straight & angled bridges).
+ */
+function computeBridgeRailHits(br: BridgeGeometry): [BridgeRailHit, BridgeRailHit] {
+  const a = CAMPUS_ISLANDS.find((i) => i.id === br.fromId)!;
+  const b = CAMPUS_ISLANDS.find((i) => i.id === br.toId)!;
+  const dx = br.bx - br.ax;
+  const dz = br.bz - br.az;
+  const len = Math.hypot(dx, dz);
+  const ux = dx / len;
+  const uz = dz / len;
+  const midX = (br.ax + br.bx) / 2;
+  const midZ = (br.az + br.bz) / 2;
+  const hw = BRIDGE_HALF_WIDTH;
+
+  const hitEdge = (isl: IslandDef, edge: 'n' | 's' | 'e' | 'w', rx: number, rz: number) => {
+    let l: number;
+    if (edge === 'n' || edge === 's') {
+      const edgeZ = isl.cz + (edge === 's' ? ISLAND_HALF : -ISLAND_HALF);
+      l = (edgeZ - rz) / uz;
+    } else {
+      const edgeX = isl.cx + (edge === 'e' ? ISLAND_HALF : -ISLAND_HALF);
+      l = (edgeX - rx) / ux;
+    }
+    const hx = rx + l * ux;
+    const hz = rz + l * uz;
+    const off = edge === 'n' || edge === 's' ? hx - isl.cx : hz - isl.cz;
+    return { l, hx, hz, off };
+  };
+
+  const makeHit = (s: -1 | 1): BridgeRailHit => {
+    // Matches local +X rotation by angleY = atan2(dx, dz): (cos, 0, -sin) = (uz, 0, -ux)
+    const rx = midX + s * hw * uz;
+    const rz = midZ - s * hw * ux;
+    const hA = hitEdge(a, br.fromEdge, rx, rz);
+    const hB = hitEdge(b, br.toEdge, rx, rz);
+    return { s, lA: hA.l, lB: hB.l, hAx: hA.hx, hAz: hA.hz, hBx: hB.hx, hBz: hB.hz, offA: hA.off, offB: hB.off };
+  };
+
+  return [makeHit(-1), makeHit(1)];
+}
+
 /**
  * Builds a sleek ocean promenade bridge linking ANY two island edges at ANY angle
- * (orthogonal OR diagonal Y-branch!) using the exact existing cedar, steel, glass & bronze style.
+ * (orthogonal OR diagonal Y-branch!) with seamless balustrade-to-bridge rail junctions.
  */
 function addOceanBridge(
   group: THREE.Group,
   colliders: ColliderBox[],
   swayingTrees: THREE.Object3D[],
-  fromX: number,
-  fromZ: number,
-  toX: number,
-  toZ: number,
+  br: BridgeGeometry,
+  railHits: [BridgeRailHit, BridgeRailHit],
   deckMat: THREE.Material
 ) {
+  const { ax: fromX, az: fromZ, bx: toX, bz: toZ } = br;
   const dx = toX - fromX;
   const dz = toZ - fromZ;
   const length = Math.hypot(dx, dz);
@@ -330,7 +384,8 @@ function addOceanBridge(
   const width = BRIDGE_HALF_WIDTH * 2;
 
   const steelMat = makeMat(0x23272e, { roughness: 0.4, metalness: 0.85 });
-  const glassMat = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.25 });
+  const curbMat = makeMat(0x282c33, { roughness: 0.65, metalness: 0.15 });
+  const glassMat = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.24 });
   const railMat = makeMat(0xb8925a, { roughness: 0.3, metalness: 0.9 });
 
   const bg = new THREE.Group();
@@ -341,12 +396,24 @@ function addOceanBridge(
   addBox(bg, width, 0.16, length + 3.2, 0, -0.05, 0, deckMat, true, false);
   addBox(bg, width + 0.4, 0.34, length + 2.8, 0, -0.28, 0, steelMat, false, true);
 
-  // Side glass rails + bronze handrails
-  [-1, 1].forEach((s) => {
-    const rx = s * BRIDGE_HALF_WIDTH;
-    addBox(bg, 0.06, 0.95, length + 0.4, rx, 0.56, 0, glassMat, false, false);
-    addBox(bg, 0.11, 0.06, length + 0.4, rx, 1.06, 0, railMat, false, true);
-  });
+  // Per-side continuous curb + glass panel + bronze handrail matching island balustrade height EXACTLY!
+  for (const hit of railHits) {
+    const rx = hit.s * BRIDGE_HALF_WIDTH;
+    const zMin = Math.min(hit.lA, hit.lB);
+    const zMax = Math.max(hit.lA, hit.lB);
+    const rLen = zMax - zMin;
+    const rMid = (zMin + zMax) / 2;
+    addBox(bg, 0.45, 0.30, rLen, rx, 0.15, rMid, curbMat, true, true);
+    addBox(bg, 0.06, 0.92, rLen, rx, 0.76, rMid, glassMat, false, false);
+    addBox(bg, 0.10, 0.06, rLen, rx, 1.25, rMid, railMat, false, true);
+
+    // Matching architectural junction posts sealing both ends of every rail against the island border
+    for (const [hx, hz] of [[hit.hAx, hit.hAz], [hit.hBx, hit.hBz]]) {
+      addBox(group, 0.48, 0.31, 0.48, hx, 0.155, hz, curbMat, true, true);
+      addBox(group, 0.18, 1.26, 0.18, hx, 0.63, hz, steelMat, true, true);
+      addBox(group, 0.24, 0.07, 0.24, hx, 1.26, hz, railMat, false, true);
+    }
+  }
 
   // Support piers dipping into ocean + warm bridge bollards along the span
   [-0.32, 0, 0.32].forEach((t) => {
@@ -693,16 +760,22 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
   const span = ISLAND_HALF * 2;
 
+  // Precompute exact rail-to-perimeter intersection hits for every bridge so gaps are 0.00m wide!
+  const bridgeHits = COMPUTED_BRIDGES.map((br) => ({ br, hits: computeBridgeRailHits(br) }));
+
   // Precompute exact doorway gaps along every island's 4 edges from COMPUTED_BRIDGES
   const gapMap = new Map<string, Record<'n' | 's' | 'e' | 'w', Array<[number, number]>>>();
   const ensureGap = (id: string) => {
     if (!gapMap.has(id)) gapMap.set(id, { n: [], s: [], e: [], w: [] });
     return gapMap.get(id)!;
   };
-  for (const br of COMPUTED_BRIDGES) {
-    const halfGap = BRIDGE_HALF_WIDTH + 1.4; // generous clearance for angled diagonal walkways!
-    ensureGap(br.fromId)[br.fromEdge].push([br.fromOffset - halfGap, br.fromOffset + halfGap]);
-    ensureGap(br.toId)[br.toEdge].push([br.toOffset - halfGap, br.toOffset + halfGap]);
+  for (const { br, hits } of bridgeHits) {
+    const aMin = Math.min(hits[0].offA, hits[1].offA);
+    const aMax = Math.max(hits[0].offA, hits[1].offA);
+    const bMin = Math.min(hits[0].offB, hits[1].offB);
+    const bMax = Math.max(hits[0].offB, hits[1].offB);
+    ensureGap(br.fromId)[br.fromEdge].push([aMin, aMax]);
+    ensureGap(br.toId)[br.toEdge].push([bMin, bMax]);
   }
 
   for (const isl of CAMPUS_ISLANDS) {
@@ -1479,8 +1552,8 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
   addInstancedCoastalFlora(group, meadowPBR, concPBR);
 
   // --- All 12 Walkable Ocean Bridges matching the 1 + 4 + 8 branching blueprint! ---
-  for (const br of COMPUTED_BRIDGES) {
-    addOceanBridge(group, colliders, swayingTrees, br.ax, br.az, br.bx, br.bz, bridgeCedarMat);
+  for (const { br, hits } of bridgeHits) {
+    addOceanBridge(group, colliders, swayingTrees, br, hits, bridgeCedarMat);
   }
 
   return { group, colliders, stageScreenMesh, animatedWater, swayingTrees, critters, seats, animatedProps };
