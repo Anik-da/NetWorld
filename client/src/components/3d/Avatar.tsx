@@ -281,22 +281,48 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.ellipse(cx, eyeY + 27, 26, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (preset.accessory === 'modi_jacket') {
-    // Neat full white trimmed beard & mustache
-    ctx.fillStyle = '#f1f5f9';
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 2;
+    // Realistic layered silver-white trimmed beard, mustache, laugh lines & temple shading!
+    const beardGrad = ctx.createLinearGradient(cx, eyeY + 18, cx, eyeY + 96);
+    beardGrad.addColorStop(0, '#f8fafc');
+    beardGrad.addColorStop(0.55, '#e2e8f0');
+    beardGrad.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = beardGrad;
     ctx.beginPath();
-    ctx.moveTo(cx - 58, eyeY + 20);
-    ctx.quadraticCurveTo(cx - 54, eyeY + 90, cx, eyeY + 94);
-    ctx.quadraticCurveTo(cx + 54, eyeY + 90, cx + 58, eyeY + 20);
-    ctx.lineTo(cx + 44, eyeY + 34);
-    ctx.quadraticCurveTo(cx, eyeY + 48, cx - 44, eyeY + 34);
+    ctx.moveTo(cx - 64, eyeY + 10);
+    ctx.quadraticCurveTo(cx - 60, eyeY + 90, cx, eyeY + 98);
+    ctx.quadraticCurveTo(cx + 60, eyeY + 90, cx + 64, eyeY + 10);
+    ctx.lineTo(cx + 46, eyeY + 26);
+    ctx.quadraticCurveTo(cx + 28, eyeY + 46, cx, eyeY + 48);
+    ctx.quadraticCurveTo(cx - 28, eyeY + 46, cx - 46, eyeY + 26);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(cx, eyeY + 26, 30, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Fine vertical combed hair strokes for realistic beard texture!
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
+    ctx.lineWidth = 2;
+    for (let bx = -46; bx <= 46; bx += 7) {
+      const len = 34 + Math.cos((bx / 46) * 1.4) * 24;
+      ctx.beginPath();
+      ctx.moveTo(cx + bx, eyeY + 38);
+      ctx.lineTo(cx + bx * 0.85, eyeY + 38 + len);
+      ctx.stroke();
+    }
+    // Sculpted layered silver-white mustache
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.ellipse(cx - 14, eyeY + 25, 19, 8, -0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 14, eyeY + 25, 19, 8, 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 28, eyeY + 26); ctx.quadraticCurveTo(cx, eyeY + 19, cx + 28, eyeY + 26); ctx.stroke();
+    // Subtle warm nose bridge & gentle laugh creases beside eyes
+    ctx.strokeStyle = 'rgba(138, 86, 52, 0.30)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(cx, eyeY - 4); ctx.lineTo(cx, eyeY + 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 16, eyeY + 2); ctx.lineTo(cx - eyeGap - 22, eyeY + 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 16, eyeY + 2); ctx.lineTo(cx + eyeGap + 22, eyeY + 6); ctx.stroke();
+    // Soft forehead maturity crease
+    ctx.strokeStyle = 'rgba(138, 86, 52, 0.20)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 34, eyeY - 38); ctx.quadraticCurveTo(cx, eyeY - 42, cx + 34, eyeY - 38); ctx.stroke();
   }
 
   // Soft cheek blush dots
@@ -340,12 +366,20 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(cx - eyeGap - 14, eyeY - 11, 10, 6);
     ctx.fillRect(cx + eyeGap - 14, eyeY - 11, 10, 6);
   } else if (preset.accessory === 'modi_jacket') {
-    // Thin rimless rectangular spectacles
-    ctx.strokeStyle = '#64748b';
+    // Tailored gold-rimmed rimless spectacles with subtle glass highlight reflection
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.roundRect(cx - eyeGap - 24, eyeY - 14, 48, 26, 4); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(cx + eyeGap - 24, eyeY - 14, 48, 26, 4); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#b8925a';
     ctx.lineWidth = 4;
-    ctx.strokeRect(cx - eyeGap - 23, eyeY - 14, 46, 26);
-    ctx.strokeRect(cx + eyeGap - 23, eyeY - 14, 46, 26);
-    ctx.beginPath(); ctx.moveTo(cx - eyeGap + 23, eyeY - 2); ctx.lineTo(cx + eyeGap - 23, eyeY - 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap + 24, eyeY - 3); ctx.lineTo(cx + eyeGap - 24, eyeY - 3); ctx.stroke();
+    // Tiny specular diagonal lens glint
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 16, eyeY - 9); ctx.lineTo(cx - eyeGap - 8, eyeY + 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap - 16, eyeY - 9); ctx.lineTo(cx + eyeGap - 8, eyeY + 4); ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -593,27 +627,62 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(0, 208); ctx.lineTo(256, 208); ctx.stroke();
   } else if (preset.accessory === 'modi_jacket') {
-    // Classic crisp white kurta beneath iconic saffron sleeveless Nehru waistcoat (Modi jacket)!
+    // Rich hand-woven saffron silk/khadi sleeveless Nehru waistcoat (Modi jacket) over crisp white kurta!
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = '#ea580c';
+    const jGrad = ctx.createLinearGradient(0, 0, 256, 256);
+    jGrad.addColorStop(0, '#f97316');
+    jGrad.addColorStop(0.5, '#ea580c');
+    jGrad.addColorStop(1, '#d9480f');
+    ctx.fillStyle = jGrad;
     ctx.fillRect(10, 0, 236, 244);
-    // Mandarin band collar + crisp center white kurta peek
+    // Subtle woven khadi linen grain texture lines
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    for (let x = 14; x < 246; x += 6) ctx.fillRect(x, 0, 2, 244);
+    ctx.fillStyle = 'rgba(124, 45, 18, 0.06)';
+    for (let y = 0; y < 244; y += 8) ctx.fillRect(10, y, 236, 2);
+    // Crisp tailored side seams
+    ctx.strokeStyle = 'rgba(124, 45, 18, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(46, 20); ctx.lineTo(40, 244); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(210, 20); ctx.lineTo(216, 244); ctx.stroke();
+    // Band collar + crisp white kurta neck peek
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(112, 0, 32, 34);
-    ctx.strokeStyle = '#c2410c';
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(128, 34); ctx.lineTo(128, 244); ctx.stroke();
-    // Classic jacket buttons
-    [54, 92, 130, 168, 206].forEach((by) => {
-      ctx.fillStyle = '#fed7aa';
-      ctx.beginPath(); ctx.arc(128, by, 5, 0, Math.PI * 2); ctx.fill();
-    });
-    // Left chest pocket + crisp white folded pocket square
+    ctx.fillRect(108, 0, 40, 32);
     ctx.fillStyle = '#c2410c';
-    ctx.fillRect(162, 68, 52, 8);
+    ctx.fillRect(92, 0, 18, 30);
+    ctx.fillRect(146, 0, 18, 30);
+    // Center front button placket + tailored shadow
+    ctx.fillStyle = 'rgba(124, 45, 18, 0.16)';
+    ctx.fillRect(118, 32, 26, 212);
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(128, 32); ctx.lineTo(128, 244); ctx.stroke();
+    // Polished cream-gold horn buttons with subtle stitch dots
+    [54, 92, 130, 168, 206].forEach((by) => {
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath(); ctx.arc(128, by + 2, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(128, by, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.arc(126, by, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(130, by, 1.3, 0, Math.PI * 2); ctx.fill();
+    });
+    // Tailored chest welt pocket + crisp tri-fold white pocket square!
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(160, 72, 54, 9);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(168, 72); ctx.lineTo(182, 52); ctx.lineTo(194, 72); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(170, 68); ctx.lineTo(188, 52); ctx.lineTo(206, 68); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(180, 72); ctx.lineTo(194, 48); ctx.lineTo(208, 72); ctx.closePath(); ctx.fill();
+    // Lower waist flap pockets
+    ctx.fillStyle = '#c2410c';
+    ctx.fillRect(28, 178, 60, 10);
+    ctx.fillRect(168, 178, 60, 10);
+    ctx.strokeStyle = 'rgba(124, 45, 18, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 188, 60, 34);
+    ctx.strokeRect(168, 188, 60, 34);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -878,27 +947,60 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
   }
 
   if (preset.headgear === 'modi_hair') {
-    // Neat swept-back silver-white hair with classic clean forehead parting
-    const wHair = absPlastic('#e2e8f0', 0.36);
+    // Realistic multi-layered sculpted silver-white swept hair + sideburns + 3D trimmed beard + thin gold specs!
+    const wHair = absPlastic('#e5e9f0', 0.42);
+    const wSilver = absPlastic('#cbd5e1', 0.46);
     const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.254, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      new THREE.SphereGeometry(0.256, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.56),
       wHair
     );
     crown.position.set(0, 0.285, -0.01);
-    crown.scale.set(1.03, 0.86, 1.05);
+    crown.scale.set(1.04, 0.88, 1.07);
     crown.castShadow = true;
     headGroup.add(crown);
     const back = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.236, 0.228, 0.22, 20, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+      new THREE.CylinderGeometry(0.238, 0.228, 0.24, 22, 1, false, Math.PI * 0.53, Math.PI * 0.94),
+      wSilver
+    );
+    back.position.set(0, 0.22, -0.014);
+    back.castShadow = true;
+    headGroup.add(back);
+    // Natural feathered side-swept top wave + parted temples
+    const waveMain = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 12), wHair);
+    waveMain.rotation.z = Math.PI / 2 - 0.16;
+    waveMain.position.set(0.015, 0.365, 0.15);
+    waveMain.castShadow = true;
+    headGroup.add(waveMain);
+    [-0.215, 0.215].forEach((sx) => {
+      // Sideburn tapering neatly into the sculpted 3D white beard!
+      const burn = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.20, 0.085), wSilver);
+      burn.position.set(sx, 0.16, 0.02);
+      headGroup.add(burn);
+    });
+    // 3D sculpted full white trimmed beard wrapping jaw & chin (looks realistic in 360°!)
+    const beardJaw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.226, 0.205, 0.135, 22, 1, false, -Math.PI * 0.44, Math.PI * 0.88),
       wHair
     );
-    back.position.set(0, 0.23, -0.015);
-    headGroup.add(back);
-    const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.24, 6, 10), wHair);
-    wave.rotation.z = Math.PI / 2 - 0.14;
-    wave.position.set(0.0, 0.365, 0.155);
-    wave.castShadow = true;
-    headGroup.add(wave);
+    beardJaw.position.set(0, 0.095, 0.012);
+    beardJaw.castShadow = true;
+    headGroup.add(beardJaw);
+    const chinBeard = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), wHair);
+    chinBeard.position.set(0, 0.068, 0.145);
+    chinBeard.scale.set(1.38, 0.72, 0.78);
+    chinBeard.castShadow = true;
+    headGroup.add(chinBeard);
+    // 3D subtle rimless gold-bridge glasses hovering cleanly in front of eyes
+    const goldWire = new THREE.MeshStandardMaterial({ color: 0xb8925a, metalness: 0.9, roughness: 0.22 });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.014), goldWire);
+    bridge.position.set(0, 0.215, 0.226);
+    headGroup.add(bridge);
+    [-0.088, 0.088].forEach((gx) => {
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.010, 0.012), goldWire);
+      topBar.position.set(gx, 0.242, 0.222);
+      topBar.rotation.y = gx < 0 ? 0.28 : -0.28;
+      headGroup.add(topBar);
+    });
     return;
   }
 
@@ -1121,12 +1223,18 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   const torsoSideMat = absPlastic(preset.torso, 0.22);
   const torsoFrontMat = new THREE.MeshPhysicalMaterial({
     map: torsoFrontTex,
-    roughness: 0.22,
+    roughness: preset.accessory === 'modi_jacket' ? 0.56 : 0.22,
     metalness: 0.03,
-    clearcoat: 0.62,
+    clearcoat: preset.accessory === 'modi_jacket' ? 0.12 : 0.62,
     clearcoatRoughness: 0.16,
   });
-  const torsoMats = [torsoSideMat, torsoSideMat, torsoSideMat, torsoSideMat, torsoFrontMat, torsoSideMat];
+  let torsoMats: THREE.Material[] = [torsoSideMat, torsoSideMat, torsoSideMat, torsoSideMat, torsoFrontMat, torsoSideMat];
+  if (preset.accessory === 'modi_jacket') {
+    // Give Modi Ji's Nehru jacket a tailored saffron khadi BACK & SIDES so he looks crisp 360°!
+    const jBackMat = absPlastic('#ea580c', 0.56);
+    const jSideMat = absPlastic('#d9480f', 0.56);
+    torsoMats = [jSideMat, jSideMat, jSideMat, jSideMat, torsoFrontMat, jBackMat];
+  }
 
   // --- Body Root (hops lightly when walking/running!) ---
   const body = new THREE.Group();
@@ -1447,6 +1555,17 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   // Iconic short cute kid proportions for Shinchan (5 years old!)
   if (preset.accessory === 'shinchan_outfit') {
     fig.scale.set(0.84, 0.78, 0.84);
+  }
+  // Raised tailored mandarin collar around neck for Modi Ji's saffron Nehru jacket
+  if (preset.accessory === 'modi_jacket') {
+    const collarMat = absPlastic('#c2410c', 0.52);
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.165, 0.18, 0.085, 18, 1, true, Math.PI * 0.22, Math.PI * 1.56),
+      collarMat
+    );
+    collar.position.set(0, 1.35, -0.01);
+    collar.rotation.y = Math.PI;
+    body.add(collar);
   }
 
   fig.userData = {

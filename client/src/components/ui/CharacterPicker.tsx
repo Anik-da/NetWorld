@@ -169,11 +169,13 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           )}
           {preset.accessory === 'modi_jacket' && (
             <>
-              {/* Neat white beard & mustache + thin rectangular spectacles */}
-              <path d="M43 43 Q45 57 60 57 Q75 57 77 43 Q69 50 60 50 Q51 50 43 43 Z" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="0.8" />
-              <rect x="44" y="33" width="13" height="8" fill="none" stroke="#64748b" strokeWidth="1.2" />
-              <rect x="63" y="33" width="13" height="8" fill="none" stroke="#64748b" strokeWidth="1.2" />
-              <line x1="57" y1="37" x2="63" y2="37" stroke="#64748b" strokeWidth="1.2" />
+              {/* Realistic layered silver-white beard, mustache, gold-bridge spectacles & warm smile */}
+              <path d="M41 40 Q42 58 60 59 Q78 58 79 40 Q70 49 60 49 Q50 49 41 40 Z" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1" />
+              <ellipse cx="55" cy="46" rx="6" ry="2.2" fill="#f8fafc" />
+              <ellipse cx="65" cy="46" rx="6" ry="2.2" fill="#f8fafc" />
+              <rect x="43" y="32" width="14" height="9" rx="1.5" fill="#e0f2fe" fillOpacity="0.25" stroke="#94a3b8" strokeWidth="1.2" />
+              <rect x="63" y="32" width="14" height="9" rx="1.5" fill="#e0f2fe" fillOpacity="0.25" stroke="#94a3b8" strokeWidth="1.2" />
+              <line x1="57" y1="36" x2="63" y2="36" stroke="#b8925a" strokeWidth="1.5" />
             </>
           )}
           {preset.accessory === 'samay_flannel' && (
@@ -296,14 +298,18 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       )}
       {preset.accessory === 'modi_jacket' && (
         <>
-          {/* Saffron Nehru waistcoat over crisp white kurta + pocket square */}
+          {/* Tailored saffron khadi Nehru waistcoat, buttons, pockets & crisp tri-fold white pocket square */}
           <rect x="37" y="57" width="46" height="44" fill="#ea580c" />
-          <rect x="55" y="57" width="10" height="8" fill="#f8fafc" />
-          <line x1="60" y1="65" x2="60" y2="101" stroke="#c2410c" strokeWidth="1.6" />
-          <circle cx="60" cy="71" r="1.5" fill="#fed7aa" />
-          <circle cx="60" cy="81" r="1.5" fill="#fed7aa" />
-          <circle cx="60" cy="91" r="1.5" fill="#fed7aa" />
-          <polygon points="69,71 73,65 77,71" fill="#ffffff" />
+          <rect x="54" y="57" width="12" height="9" fill="#f8fafc" />
+          <line x1="60" y1="66" x2="60" y2="101" stroke="#9a3412" strokeWidth="1.6" />
+          <circle cx="60" cy="71" r="1.7" fill="#fde68a" />
+          <circle cx="60" cy="80" r="1.7" fill="#fde68a" />
+          <circle cx="60" cy="89" r="1.7" fill="#fde68a" />
+          <circle cx="60" cy="97" r="1.7" fill="#fde68a" />
+          <rect x="41" y="88" width="13" height="2.2" fill="#c2410c" />
+          <rect x="66" y="88" width="13" height="2.2" fill="#c2410c" />
+          <polygon points="68,72 72,64 76,72" fill="#e2e8f0" />
+          <polygon points="71,72 75,63 79,72" fill="#ffffff" />
         </>
       )}
       {preset.accessory === 'shinchan_outfit' && (
