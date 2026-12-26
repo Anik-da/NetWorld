@@ -91,6 +91,12 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'hajime_hair' && (
+        <path d="M35 36 L30 22 L44 20 L52 10 L62 18 L74 11 L79 22 L90 25 L84 38 Q68 26 35 36 Z" fill="#e5e7eb" />
+      )}
+      {preset.headgear === 'jinwoo_hair' && (
+        <path d="M36 38 L34 22 Q50 11 66 13 L84 24 L82 40 L74 30 L64 36 L58 28 L46 37 Z" fill="#0f121a" />
+      )}
       {preset.headgear === 'jethalal_hair' && (
         <path d="M38 33 Q40 13 60 15 Q80 13 82 33 Q72 24 60 25 Q48 24 38 33 Z" fill="#151518" />
       )}
@@ -175,6 +181,19 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
             <path d="M64 37 Q68 33 72 37" stroke="#18181b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           ) : (
             <circle cx="68" cy="37" r="3" fill={preset.accessory === 'thor_armor' ? '#38bdf8' : '#18181b'} />
+          )}
+          {preset.accessory === 'hajime_coat' && (
+            <>
+              <line x1="39" y1="24" x2="81" y2="41" stroke="#111216" strokeWidth="2.5" />
+              <rect x="44" y="30" width="14" height="11" rx="2.5" fill="#0e0f14" />
+              <circle cx="69" cy="36" r="3.2" fill="#dc2626" />
+            </>
+          )}
+          {preset.accessory === 'jinwoo_cloak' && (
+            <>
+              <ellipse cx="52" cy="36" rx="4.2" ry="2.2" fill="#38bdf8" />
+              <ellipse cx="68" cy="36" rx="4.2" ry="2.2" fill="#818cf8" />
+            </>
           )}
           {preset.accessory === 'jethalal_shirt' && (
             <rect x="49" y="42" width="22" height="5" rx="2" fill="#141210" />
@@ -312,6 +331,25 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'hajime_coat' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill="#171820" />
+          <polygon points="48,57 72,57 60,82" fill="#991b1b" />
+          <line x1="47" y1="57" x2="57" y2="101" stroke="#dc2626" strokeWidth="2" />
+          <line x1="73" y1="57" x2="63" y2="101" stroke="#dc2626" strokeWidth="2" />
+          <rect x="26" y="64" width="9" height="28" rx="3" fill="#94a3b8" />
+          <rect x="84" y="76" width="13" height="6" rx="1" fill="#1e2028" />
+        </>
+      )}
+      {preset.accessory === 'jinwoo_cloak' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill="#0b0e17" />
+          <line x1="49" y1="57" x2="49" y2="101" stroke="#6366f1" strokeWidth="2" />
+          <line x1="71" y1="57" x2="71" y2="101" stroke="#22d3ee" strokeWidth="2" />
+          <polygon points="28,60 32,84 24,84" fill="#22d3ee" />
+          <polygon points="92,60 96,84 88,84" fill="#818cf8" />
         </>
       )}
       {preset.accessory === 'jethalal_shirt' && (

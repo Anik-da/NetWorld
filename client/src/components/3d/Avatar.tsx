@@ -400,6 +400,67 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  // Hajime Nagumo face print: sharp crimson left eye + iconic black eyepatch strap over right eye!
+  if (preset.accessory === 'hajime_coat') {
+    // Eyepatch strap diagonally across forehead/cheek
+    ctx.strokeStyle = '#111216';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(cx - 120, eyeY - 38); ctx.lineTo(cx + 120, eyeY + 14); ctx.stroke();
+    // Fierce crimson left eye (viewer's right)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(cx + eyeGap, eyeY, 15, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.arc(cx + eyeGap, eyeY, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#450a0a';
+    ctx.beginPath(); ctx.arc(cx + eyeGap, eyeY, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath(); ctx.arc(cx + eyeGap + 2.5, eyeY - 3, 2, 0, Math.PI * 2); ctx.fill();
+    // Sharp white eyebrow
+    ctx.strokeStyle = '#e5e7eb';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap - 18, eyeY - 22); ctx.lineTo(cx + eyeGap + 18, eyeY - 26); ctx.stroke();
+    // Solid black medical/tactical eyepatch over right eye (viewer's left)
+    ctx.fillStyle = '#0e0f14';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(cx - eyeGap - 22, eyeY - 18, 44, 34, 9); ctx.fill(); ctx.stroke();
+    // Stoic confident smirk
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 34); ctx.quadraticCurveTo(cx + 4, eyeY + 40, cx + 22, eyeY + 29); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Sung Jinwoo face print: intense glowing violet-blue Shadow Monarch eyes & sharp gaze!
+  if (preset.accessory === 'jinwoo_cloak') {
+    ctx.fillStyle = '#11131b';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 20, eyeY - 20); ctx.lineTo(cx - eyeGap + 18, eyeY - 28); ctx.lineTo(cx - eyeGap + 16, eyeY - 22); ctx.lineTo(cx - eyeGap - 20, eyeY - 14); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 20, eyeY - 20); ctx.lineTo(cx + eyeGap - 18, eyeY - 28); ctx.lineTo(cx + eyeGap - 16, eyeY - 22); ctx.lineTo(cx + eyeGap + 20, eyeY - 14); ctx.closePath(); ctx.fill();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      // Soft glowing Shadow Monarch aura behind eyes
+      const glow = ctx.createRadialGradient(ex, eyeY, 2, ex, eyeY, 22);
+      glow.addColorStop(0, 'rgba(99, 102, 241, 0.85)');
+      glow.addColorStop(0.55, 'rgba(34, 211, 238, 0.35)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(ex, eyeY, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath(); ctx.ellipse(ex, eyeY, 13, 6.5, s * -0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(ex, eyeY, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    // Calm stoic sharp expression
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 34); ctx.quadraticCurveTo(cx, eyeY + 38, cx + 18, eyeY + 32); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -1041,6 +1102,51 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.strokeStyle = '#272b36';
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(64, 182); ctx.lineTo(192, 182); ctx.lineTo(208, 244); ctx.lineTo(48, 244); ctx.closePath(); ctx.stroke();
+  } else if (preset.accessory === 'hajime_coat') {
+    // Charcoal-black tactical duster vest with crimson inner lapel lining & silver buckle straps!
+    ctx.fillStyle = '#171820';
+    ctx.fillRect(0, 0, 256, 256);
+    // Deep crimson inner vest / V-neck peek
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath(); ctx.moveTo(90, 0); ctx.lineTo(166, 0); ctx.lineTo(128, 128); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0f1015';
+    ctx.beginPath(); ctx.moveTo(104, 0); ctx.lineTo(152, 0); ctx.lineTo(128, 96); ctx.closePath(); ctx.fill();
+    // Crisp crimson edge piping along coat lapels
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(118, 244); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(170, 0); ctx.lineTo(138, 244); ctx.stroke();
+    // Diagonal tactical holster strap + silver buckles
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(212, 224); ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(108, 108, 28, 20);
+    ctx.fillRect(36, 188, 184, 18);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(114, 184, 28, 26);
+  } else if (preset.accessory === 'jinwoo_cloak') {
+    // Midnight-black Shadow Monarch trench coat with glowing violet/cyan mana seams!
+    ctx.fillStyle = '#0b0e17';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#151929';
+    ctx.fillRect(88, 0, 80, 256);
+    // Subtle glowing Shadow Monarch mana piping along lapels
+    const pGrad = ctx.createLinearGradient(0, 0, 0, 256);
+    pGrad.addColorStop(0, '#6366f1');
+    pGrad.addColorStop(0.5, '#22d3ee');
+    pGrad.addColorStop(1, '#7c3aed');
+    ctx.strokeStyle = pGrad;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(86, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(170, 0); ctx.lineTo(170, 256); ctx.stroke();
+    // Tactical fitted collar + sleek belt
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 198, 256, 22);
+    ctx.fillStyle = '#6366f1';
+    ctx.fillRect(112, 194, 32, 30);
+    ctx.fillStyle = '#0b0e17';
+    ctx.fillRect(120, 200, 16, 18);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -1300,6 +1406,58 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       wing.rotation.z = s * 0.38;
       wing.rotation.y = s * -0.22;
       headGroup.add(wing);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'hajime_hair') {
+    // Sharp spiky silver-white swept hair (Arifureta signature!)
+    const hSilver = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.56, metalness: 0.05 });
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      hSilver
+    );
+    base.position.set(0, 0.285, -0.01);
+    base.scale.set(1.06, 0.90, 1.08);
+    base.castShadow = true;
+    headGroup.add(base);
+    const spikes: Array<[number, number, number, number, number]> = [
+      [0, 0.44, 0.14, 0.45, 0], [-0.14, 0.42, 0.11, 0.40, 0.35], [0.14, 0.42, 0.11, 0.40, -0.35],
+      [-0.22, 0.32, 0.02, 0.12, 0.65], [0.22, 0.32, 0.02, 0.12, -0.65],
+      [0, 0.42, -0.16, -0.55, 0], [-0.14, 0.38, -0.14, -0.45, 0.42], [0.14, 0.38, -0.14, -0.45, -0.42],
+    ];
+    spikes.forEach(([x, y, z, rx, rz]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.26, 7), hSilver);
+      sp.position.set(x, y, z);
+      sp.rotation.set(rx, 0, rz);
+      sp.castShadow = true;
+      headGroup.add(sp);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'jinwoo_hair') {
+    // Sleek layered jet-black Shadow Monarch swept bangs & jagged back tips
+    const jBlack = new THREE.MeshStandardMaterial({ color: 0x0f121a, roughness: 0.62, metalness: 0.08 });
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      jBlack
+    );
+    crown.position.set(0, 0.285, -0.01);
+    crown.scale.set(1.06, 0.92, 1.09);
+    crown.castShadow = true;
+    headGroup.add(crown);
+    const bangs: Array<[number, number, number, number, number]> = [
+      [-0.12, 0.33, 0.19, 0.42, 0.22], [0.0, 0.31, 0.20, 0.38, -0.05], [0.13, 0.34, 0.18, 0.42, -0.24],
+      [-0.22, 0.25, 0.04, 0.08, 0.32], [0.22, 0.25, 0.04, 0.08, -0.32],
+      [0, 0.35, -0.19, -0.52, 0], [-0.14, 0.30, -0.17, -0.45, 0.3], [0.14, 0.30, -0.17, -0.45, -0.3],
+    ];
+    bangs.forEach(([x, y, z, rx, rz]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.24, 7), jBlack);
+      sp.position.set(x, y, z);
+      sp.rotation.set(rx, 0, rz);
+      sp.castShadow = true;
+      headGroup.add(sp);
     });
     return;
   }
@@ -2034,6 +2192,51 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     body.add(mikeyCoatPivot);
   }
 
+  // Flowing crimson-lined black duster coat tail for Hajime Nagumo!
+  if (preset.accessory === 'hajime_coat') {
+    const coatBlack = new THREE.MeshStandardMaterial({ color: 0x15171e, roughness: 0.72 });
+    const redTrim = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.58 });
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 1.32, -0.08);
+    const duster = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.08, 0.06), coatBlack);
+    duster.position.set(0, -0.54, -0.13);
+    duster.rotation.x = 0.14;
+    duster.castShadow = true;
+    mikeyCoatPivot.add(duster);
+    const hem = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.055, 0.068), redTrim);
+    hem.position.set(0, -1.06, -0.20);
+    mikeyCoatPivot.add(hem);
+    body.add(mikeyCoatPivot);
+  }
+
+  // Iconic floating Shadow Monarch trench cloak + subtle violet/cyan mana halo for Sung Jinwoo!
+  if (preset.accessory === 'jinwoo_cloak') {
+    const sBlack = new THREE.MeshStandardMaterial({ color: 0x090b13, roughness: 0.65 });
+    const manaGlow = new THREE.MeshBasicMaterial({ color: 0x6366f1 });
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 1.34, -0.08);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.07), sBlack);
+    collar.position.set(0, 0.10, -0.12);
+    collar.rotation.x = -0.22;
+    mikeyCoatPivot.add(collar);
+    const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.80, 1.18, 0.055), sBlack);
+    cloak.position.set(0, -0.56, -0.14);
+    cloak.rotation.x = 0.16;
+    cloak.castShadow = true;
+    mikeyCoatPivot.add(cloak);
+    const edgeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.062), manaGlow);
+    edgeGlow.position.set(0, -1.14, -0.23);
+    mikeyCoatPivot.add(edgeGlow);
+    // Subtle glowing Shadow Monarch aura halo hovering behind shoulders
+    const aura = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.018, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+    );
+    aura.position.set(0, 0.18, -0.22);
+    mikeyCoatPivot.add(aura);
+    body.add(mikeyCoatPivot);
+  }
+
   // --- Arms + Iconic C-Clamp Minifigure Hands ---
   function makeArm(side: -1 | 1) {
     const pivot = new THREE.Group();
@@ -2197,6 +2400,69 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     );
     cash.add(band);
     rArmPivot.add(cash);
+  }
+
+  // Hajime Nagumo: gleaming silver prosthetic LEFT arm + sleek black revolver (Donner) in right hand!
+  if (preset.accessory === 'hajime_coat') {
+    const prosMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.94, roughness: 0.24 });
+    const prosth = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.092, 0.38, 14), prosMat);
+    prosth.position.set(-0.04, -0.22, 0.03);
+    prosth.rotation.z = -0.14;
+    prosth.rotation.x = -0.12;
+    lArmPivot.add(prosth);
+    const seam = new THREE.Mesh(
+      new THREE.TorusGeometry(0.096, 0.012, 6, 16),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    seam.rotation.x = Math.PI / 2;
+    seam.position.set(-0.05, -0.34, 0.04);
+    lArmPivot.add(seam);
+
+    const gun = new THREE.Group();
+    gun.position.set(0.06, -0.47, 0.14);
+    const barrel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.075, 0.34),
+      new THREE.MeshStandardMaterial({ color: 0x1e2028, metalness: 0.85, roughness: 0.3 })
+    );
+    barrel.position.z = 0.12;
+    gun.add(barrel);
+    const grip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.052, 0.16, 0.075),
+      new THREE.MeshStandardMaterial({ color: 0x2c1b18, roughness: 0.7 })
+    );
+    grip.position.set(0, -0.09, -0.02);
+    grip.rotation.x = -0.25;
+    gun.add(grip);
+    rArmPivot.add(gun);
+  }
+
+  // Sung Jinwoo: Twin glowing Shadow Monarch Daggers (obsidian blades + neon cyan-violet edges!)
+  if (preset.accessory === 'jinwoo_cloak') {
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0x11131d, metalness: 0.88, roughness: 0.22 });
+    const glowL = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const glowR = new THREE.MeshBasicMaterial({ color: 0x818cf8 });
+    [
+      [lArmPivot, -0.06, glowL],
+      [rArmPivot,  0.06, glowR],
+    ].forEach(([ap, ox, edgeMat]) => {
+      const dag = new THREE.Group();
+      dag.position.set(ox as number, -0.48, 0.14);
+      dag.rotation.x = Math.PI / 2 - 0.18;
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.20, 8), obsidian);
+      dag.add(hilt);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.04), edgeMat as THREE.Material);
+      guard.position.y = 0.11;
+      dag.add(guard);
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.56, 4), obsidian);
+      blade.position.y = 0.40;
+      blade.scale.set(0.55, 1.0, 1.35);
+      blade.castShadow = true;
+      dag.add(blade);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.50, 0.088), edgeMat as THREE.Material);
+      edge.position.set(0, 0.36, 0.01);
+      dag.add(edge);
+      (ap as THREE.Group).add(dag);
+    });
   }
 
   body.add(lArmPivot);

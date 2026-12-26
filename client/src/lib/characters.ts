@@ -72,6 +72,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: 'kaushalpriyanshu.10@gmail.com',
     characterIds: ['jethalal', 'mrbeast'],
   },
+  {
+    id: 'cofounder-siddhant',
+    label: 'Co-Founder Exclusives · Siddhant',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'siddhantconnect7721@gmail.com',
+    characterIds: ['hajime', 'jinwoo'],
+  },
 ];
 
 export type HeadgearType =
@@ -94,7 +101,9 @@ export type HeadgearType =
   | 'modi_hair'
   | 'messi_hair'
   | 'jethalal_hair'
-  | 'mrbeast_hair';
+  | 'mrbeast_hair'
+  | 'hajime_hair'
+  | 'jinwoo_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -115,7 +124,9 @@ export type AccessoryType =
   | 'modi_jacket'
   | 'messi_kit'
   | 'jethalal_shirt'
-  | 'mrbeast_hoodie';
+  | 'mrbeast_hoodie'
+  | 'hajime_coat'
+  | 'jinwoo_cloak';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -470,6 +481,40 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'grin',
     colors: ['#06b6d4', '#ec4899'],
     badge: '💸',
+    founderOnly: true,
+  },
+  {
+    id: 'hajime',
+    name: 'Hajime Nagumo',
+    role: 'Co-Founder Exclusive · Siddhant',
+    skin: '#f2d3bc',
+    torso: '#171820',
+    torsoAccent: '#dc2626',
+    legs: '#111318',
+    hair: '#e5e7eb',
+    shoes: '#090a0d',
+    headgear: 'hajime_hair',
+    accessory: 'hajime_coat',
+    expression: 'cool',
+    colors: ['#dc2626', '#e5e7eb'],
+    badge: '🔫',
+    founderOnly: true,
+  },
+  {
+    id: 'jinwoo',
+    name: 'Sung Jinwoo',
+    role: 'Co-Founder Exclusive · Siddhant',
+    skin: '#f3d9c5',
+    torso: '#0c0f18',
+    torsoAccent: '#6366f1',
+    legs: '#090b12',
+    hair: '#11131b',
+    shoes: '#07080d',
+    headgear: 'jinwoo_hair',
+    accessory: 'jinwoo_cloak',
+    expression: 'cool',
+    colors: ['#6366f1', '#22d3ee'],
+    badge: '🗡️',
     founderOnly: true,
   },
 ];
