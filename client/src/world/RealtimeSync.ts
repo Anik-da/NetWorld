@@ -464,6 +464,15 @@ export class RealtimeSyncSocket implements RTSocketLike {
     }
   }
 
+  removeAllListeners(event?: string) {
+    if (event) {
+      this.listeners.delete(event);
+    } else {
+      this.listeners.clear();
+    }
+    return this;
+  }
+
   disconnect() {
     this.connected = false;
     if (this.myCircleId) {

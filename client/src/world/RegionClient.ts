@@ -202,8 +202,8 @@ export class RegionClient {
   disconnectClient() {
     this.leaveRegion();
     if (this.socket) {
-      this.socket.removeAllListeners();
-      this.socket.disconnect();
+      this.socket.removeAllListeners?.();
+      this.socket.disconnect?.();
       this.socket = null;
     }
     this.authenticated = false;
