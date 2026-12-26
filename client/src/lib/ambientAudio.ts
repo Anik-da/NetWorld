@@ -35,11 +35,11 @@ export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
   lounge: 'MYPVQccHhAQ',       // Cozy Coffee Shop Smooth Piano Jazz (Sky Conservatory)
   hub: 'lTRiuFIWV54',          // Lofi Girl - 1 A.M Study Session (Innovation Hub)
   outdoor: 'I3OJUwILelU',      // Relaxing Piano & Flowing Water (Outdoor Gardens)
-  observatory: '1ZYbU82GVz4',  // Celestial ambient piano (Sky Observatory)
-  arcade: 'lTRiuFIWV54',       // Chill synthwave/lofi beats (Neon Cyber Arcade)
+  observatory: '1ZYbU82GVz4',  // Celestial ambient piano (Marina Observatory)
+  arcade: 'lTRiuFIWV54',       // Serene lo-fi zen beats (Zen Tea Pavilion)
   lagoon: 'I3OJUwILelU',       // Flowing water sanctuary (Infinity Lagoon)
-  crystal: 'MYPVQccHhAQ',      // Warm twilight jazz (Crystal Sunset Deck)
-  aurora: '1ZYbU82GVz4',       // Ethereal aurora sky piano (Aurora Sky Garden)
+  crystal: 'MYPVQccHhAQ',      // Warm twilight jazz (Sunset Art Gallery)
+  aurora: '1ZYbU82GVz4',       // Serene forest piano (Redwood Overlook)
 };
 
 /**

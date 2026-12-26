@@ -38,14 +38,14 @@ export const CAMPUS_ISLANDS: IslandDef[] = [
   { id: 'region-lounge-1', name: 'Networking Lounge', type: 'lounge', cx: ISLAND_SPACING, cz: 0, openings: { w: true, n: true, s: true, e: true } },
   { id: 'region-hub-1', name: 'Innovation Hub', type: 'hub', cx: -ISLAND_SPACING, cz: 0, openings: { e: true, n: true, s: true, w: true } },
   { id: 'region-outdoor-1', name: 'Outdoor Gardens', type: 'outdoor', cx: 0, cz: ISLAND_SPACING, openings: { n: true, e: true, w: true } },
-  // 4 corner islands
-  { id: 'region-observatory-1', name: 'Sky Observatory', type: 'observatory', cx: ISLAND_SPACING, cz: -ISLAND_SPACING, openings: { s: true, w: true } },
-  { id: 'region-arcade-1', name: 'Neon Cyber Arcade', type: 'arcade', cx: -ISLAND_SPACING, cz: -ISLAND_SPACING, openings: { s: true, e: true } },
+  // 4 corner islands — each with a completely DISTINCT realistic architectural theme!
+  { id: 'region-observatory-1', name: 'Marina Observatory', type: 'observatory', cx: ISLAND_SPACING, cz: -ISLAND_SPACING, openings: { s: true, w: true } },
+  { id: 'region-arcade-1', name: 'Zen Tea Pavilion', type: 'arcade', cx: -ISLAND_SPACING, cz: -ISLAND_SPACING, openings: { s: true, e: true } },
   { id: 'region-lagoon-1', name: 'Infinity Lagoon', type: 'lagoon', cx: ISLAND_SPACING, cz: ISLAND_SPACING, openings: { n: true, w: true } },
-  { id: 'region-crystal-1', name: 'Crystal Sunset Deck', type: 'crystal', cx: -ISLAND_SPACING, cz: ISLAND_SPACING, openings: { n: true, e: true } },
-  // 2 NEW extended outer wing islands! (11 total islands, 14 ocean bridges!)
+  { id: 'region-crystal-1', name: 'Sunset Art Gallery', type: 'crystal', cx: -ISLAND_SPACING, cz: ISLAND_SPACING, openings: { n: true, e: true } },
+  // 2 extended outer wing islands: ONE crazy Party Festival + ONE serene Forest Retreat!
   { id: 'region-party-1', name: 'Solaris Party Arena', type: 'party', cx: ISLAND_SPACING * 2, cz: 0, openings: { w: true } },
-  { id: 'region-aurora-1', name: 'Aurora Sky Garden', type: 'aurora', cx: -ISLAND_SPACING * 2, cz: 0, openings: { e: true } },
+  { id: 'region-aurora-1', name: 'Redwood Overlook', type: 'aurora', cx: -ISLAND_SPACING * 2, cz: 0, openings: { e: true } },
 ];
 
 export interface SeatSpot {
@@ -598,9 +598,8 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     // Upgrade island floor seamlessly to real CC0 photoscanned 1K PBR texture maps
     if (type === 'outdoor' || type === 'lagoon' || type === 'aurora') applyPhotoscannedPBR(groundMat, 'meadow', 10);
     else if (type === 'lounge' || type === 'crystal') applyPhotoscannedPBR(groundMat, 'cedar', 8);
-    else if (type === 'hub' || type === 'arcade' || type === 'party') applyPhotoscannedPBR(groundMat, 'concrete', 7);
+    else if (type === 'hub' || type === 'party') applyPhotoscannedPBR(groundMat, 'concrete', 7);
     else applyPhotoscannedPBR(groundMat, 'travertine', 8);
-    if (type === 'arcade') groundMat.color.setHex(0x6c7a8e);
     if (type === 'party') groundMat.color.setHex(0x3a4256);
 
     const floorGeo = ensureAOChannel(new THREE.PlaneGeometry(span, span));
@@ -786,213 +785,193 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       addWayfindingMonolith(group, 'BOTANICAL WALK', 'Boardwalk Gardens · Quiet Talks', [cx - 8.5, 0, cz - 20], 0.3);
     } else if (type === 'observatory') {
-      // === NE ISLAND: SKY OBSERVATORY (Colossal Spinning Celestial Orrery + Mirror Star Pool!) ===
-      const brassMat = makeMat(0xcfa15c, { roughness: 0.24, metalness: 0.92 });
-      const darkObsMat = makeMat(0x161d2b, { roughness: 0.55, metalness: 0.35 });
-      const starGlowMat = makeMat(0xfff1c9, { emissive: 0xffd27a, emissiveIntensity: 2.6, toneMapped: false });
+      // === NE ISLAND: MARINA OBSERVATORY (Classical Mediterranean Stone & Antique Brass Astronomy Terrace) ===
+      const brassMat = makeMat(0xb8925a, { roughness: 0.28, metalness: 0.88 });
+      const marbleMat = makeMat(0xe5ddd0, { roughness: 0.58, metalness: 0.04 });
+      const stoneTrim = makeMat(0x524c44, { roughness: 0.72 });
 
-      // Elevated circular stone observation terrace
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 13.8, 0.36, 48), darkObsMat);
+      // Elevated circular warm travertine & marble astronomy terrace
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 13.8, 0.36, 48), marbleMat);
       plinth.position.set(cx, 0.18, cz);
       plinth.receiveShadow = true;
       plinth.castShadow = true;
       group.add(plinth);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(13.1, 0.12, 10, 64), brassMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(13.1, 0.14, 10, 64), brassMat);
       rim.rotation.x = Math.PI / 2;
       rim.position.set(cx, 0.38, cz);
       group.add(rim);
 
-      // Planar Reflection + animated Water Caustics Mirror Star Pool beneath the Orrery!
-      const starPool = createPlanarReflectivePool(new THREE.CircleGeometry(8.2, 56), [cx, 0.39, cz], uTime, 0x1e4d6b);
-      group.add(starPool);
-      group.add(createVolumetricSunShafts([cx + 1.5, 6.2, cz - 1.2], 12.5, 4.0, 7.6));
+      // Calm sunlit Planar Reflection Mirror Pool beneath the classical brass Armillary Sphere
+      const mirrorPool = createPlanarReflectivePool(new THREE.CircleGeometry(8.0, 56), [cx, 0.39, cz], uTime, 0x4b879e);
+      group.add(mirrorPool);
+      group.add(createVolumetricSunShafts([cx + 1.2, 6.2, cz - 1.0], 11.5, 3.8, 7.2));
       colliders.push({ minX: cx - 7.8, maxX: cx + 7.8, minZ: cz - 7.8, maxZ: cz + 7.8 });
 
-      // Giant 3-axis spinning Brass Celestial Astrolabe / Orrery suspended above the mirror pool
+      // Classical Brushed-Brass & Walnut Armillary Sphere / Sundial (warm golden — NO neon!)
       const orreryRoot = new THREE.Group();
-      orreryRoot.position.set(cx, 6.2, cz);
-      const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1.15, 28, 20), starGlowMat);
-      orreryRoot.add(sunCore);
-      animatedProps.push({ obj: sunCore, kind: 'pulse', speed: 1.8, amp: 0.08 });
-
-      const ringRadii = [3.1, 4.3, 5.6];
-      ringRadii.forEach((r, idx) => {
+      orreryRoot.position.set(cx, 5.4, cz);
+      const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 18), brassMat);
+      orreryRoot.add(coreSphere);
+      [2.8, 3.8, 4.9].forEach((r, idx) => {
         const ringG = new THREE.Group();
-        const torus = new THREE.Mesh(new THREE.TorusGeometry(r, 0.11, 12, 64), idx === 1 ? makeMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.8, toneMapped: false }) : brassMat);
+        const torus = new THREE.Mesh(new THREE.TorusGeometry(r, 0.11, 12, 64), idx === 1 ? marbleMat : brassMat);
         ringG.add(torus);
-        // Orbiting glowing planet spheres on each gyro ring
-        const pCol = [0x38bdf8, 0xfbbf24, 0xf472b6][idx];
-        const planet = new THREE.Mesh(new THREE.SphereGeometry(0.28 + idx * 0.06, 16, 12), makeMat(pCol, { emissive: pCol, emissiveIntensity: 1.6, toneMapped: false }));
-        planet.position.set(r, 0, 0);
-        ringG.add(planet);
-        ringG.rotation.x = 0.55 + idx * 0.65;
-        ringG.rotation.z = idx * 0.9;
+        ringG.rotation.x = 0.55 + idx * 0.6;
+        ringG.rotation.z = idx * 0.85;
         orreryRoot.add(ringG);
-        animatedProps.push({ obj: ringG, kind: 'spin', speed: (idx % 2 === 0 ? 1 : -1) * (0.35 + idx * 0.16), axis: idx === 1 ? 'x' : 'y' });
+        animatedProps.push({ obj: ringG, kind: 'spin', speed: (idx % 2 === 0 ? 1 : -1) * (0.14 + idx * 0.06), axis: idx === 1 ? 'x' : 'y' });
       });
       group.add(orreryRoot);
-      animatedProps.push({ obj: orreryRoot, kind: 'bob', speed: 0.7, baseY: 6.2, amp: 0.35 });
 
-      // 4 Bronze Star Telescopes + 4 inward-facing observation benches
+      // 8 Classical white marble perimeter columns framing the observatory circle
+      for (let c = 0; c < 8; c++) {
+        const ca = (c / 8) * Math.PI * 2;
+        const colX = cx + Math.cos(ca) * 12.1;
+        const colZ = cz + Math.sin(ca) * 12.1;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 4.6, 16), marbleMat);
+        col.position.set(colX, 2.66, colZ);
+        col.castShadow = true;
+        col.receiveShadow = true;
+        group.add(col);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, 0.76), brassMat);
+        cap.position.set(colX, 4.98, colZ);
+        group.add(cap);
+      }
+
+      // 4 Maritime brass telescopes + inward-facing stone benches + real photoscanned potted plants
       for (let i = 0; i < 4; i++) {
         const ang = i * (Math.PI / 2) + Math.PI / 4;
-        const tx = cx + Math.cos(ang) * 10.6;
-        const tz = cz + Math.sin(ang) * 10.6;
-        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.35, 14), darkObsMat);
-        ped.position.set(tx, 1.03, tz);
+        const tx = cx + Math.cos(ang) * 10.2;
+        const tz = cz + Math.sin(ang) * 10.2;
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 1.32, 14), stoneTrim);
+        ped.position.set(tx, 1.02, tz);
         ped.castShadow = true;
         group.add(ped);
-        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 1.6, 12), brassMat);
-        tube.position.set(tx, 1.85, tz);
-        tube.rotation.set(-0.65, -ang + Math.PI / 2, 0);
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.17, 1.55, 12), brassMat);
+        tube.position.set(tx, 1.82, tz);
+        tube.rotation.set(-0.62, -ang + Math.PI / 2, 0);
         tube.castShadow = true;
         group.add(tube);
 
         const bx = cx + Math.cos(ang) * 16.5;
         const bz = cz + Math.sin(ang) * 16.5;
-        placeGLB(group, colliders, swayingTrees, 'bench', bx, bz, -ang + Math.PI / 2, 1.0, [1.0, 0.6]);
-        seats.push({ id: `obs-bench-${i}`, label: 'Star Bench', x: bx, y: 0.34, z: bz, rotY: -ang - Math.PI / 2 });
-        placeScanProp(group, 'potted_plant_02', cx + Math.cos(ang) * 19.6, cz + Math.sin(ang) * 19.6, ang, 1.8);
+        placeGLB(group, colliders, swayingTrees, 'bench', bx, bz, Math.PI / 2 - ang, 1.0, [1.0, 0.6]);
+        seats.push({ id: `obs-bench-${i}`, label: 'Observatory Bench', x: bx, y: 0.34, z: bz, rotY: -ang - Math.PI / 2 });
+        placeScanProp(group, 'potted_plant_02', cx + Math.cos(ang) * 19.6, cz + Math.sin(ang) * 19.6, ang, 1.85);
       }
-      addWayfindingMonolith(group, 'SKY OBSERVATORY', 'Spinning Orrery · Star Mirror Pool', [cx - 12, 0, cz + 18.5], 0.45);
+      addWayfindingMonolith(group, 'OBSERVATORY', 'Brass Armillary · Coastal Telescopes', [cx - 12, 0, cz + 18.5], 0.45);
     } else if (type === 'arcade') {
-      // === NW ISLAND: NEON CYBER ARCADE (Holographic Dome + Spinning Dodecahedron + Floating Crystals!) ===
-      const darkSteel = makeMat(0x141923, { roughness: 0.4, metalness: 0.85 });
-      const cyanGlow = makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 2.5, toneMapped: false });
-      const pinkGlow = makeMat(0xf472b6, { emissive: 0xec4899, emissiveIntensity: 2.3, toneMapped: false });
-      const goldGlow = makeMat(0xfde047, { emissive: 0xeab308, emissiveIntensity: 2.0, toneMapped: false });
+      // === NW ISLAND: ZEN BAMBOO TEA PAVILION (Serene Japanese Raked Sand, Bamboo Grove & Cedar Tea House!) ===
+      const cedarMat = makeMat(0x6e4f34, { roughness: 0.72 });
+      const darkSlate = makeMat(0x2b3038, { roughness: 0.78 });
+      const sandMat = makeMat(0xdcd4c6, { roughness: 0.92 });
+      const paperGlow = makeMat(0xffe9c2, { emissive: 0xffc97a, emissiveIntensity: 0.9 });
+      const bambooMat = makeMat(0x527a44, { roughness: 0.56 });
+      injectSSSAndFresnelRim(bambooMat, { sssColor: 0x99d96f, sssStrength: 0.32, rimColor: 0xffe4b3, rimStrength: 0.22, rimPower: 3.0, cacheKey: 'bamboo-sss' });
 
-      // Glowing neon grid circuit strips across the dark concrete plaza
-      [-10, -5, 5, 10].forEach((offset, idx) => {
-        const m = idx % 2 === 0 ? cyanGlow : pinkGlow;
-        addBox(group, 36, 0.04, 0.14, cx, 0.02, cz + offset, m, false, false);
-        addBox(group, 0.14, 0.04, 36, cx + offset, 0.02, cz, m, false, false);
+      // Raked Zen white gravel courtyard framing the center pavilion
+      addBox(group, 28, 0.08, 28, cx, 0.04, cz, sandMat, true, false);
+      const stoneBorder = makeMat(0x6a6760, { roughness: 0.85 });
+      addBox(group, 28.6, 0.16, 0.4, cx, 0.08, cz - 14.1, stoneBorder, true, true);
+      addBox(group, 28.6, 0.16, 0.4, cx, 0.08, cz + 14.1, stoneBorder, true, true);
+      addBox(group, 0.4, 0.16, 28.6, cx - 14.1, 0.08, cz, stoneBorder, true, true);
+      addBox(group, 0.4, 0.16, 28.6, cx + 14.1, 0.08, cz, stoneBorder, true, true);
+
+      // Stepped cedar tea deck + tiered dark-slate pagoda canopy
+      addBox(group, 11.4, 0.36, 11.4, cx, 0.18, cz, cedarMat, true, true);
+      [[-4.8, -4.8], [4.8, -4.8], [-4.8, 4.8], [4.8, 4.8]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 4.0, 12), cedarMat);
+        post.position.set(cx + px, 2.36, cz + pz);
+        post.castShadow = true;
+        group.add(post);
+      });
+      // Two-tiered sculptural hip roof (authentic Japanese tea house silhouette!)
+      const roofLow = new THREE.Mesh(new THREE.ConeGeometry(9.2, 2.2, 4), darkSlate);
+      roofLow.rotation.y = Math.PI / 4;
+      roofLow.position.set(cx, 5.2, cz);
+      roofLow.castShadow = true;
+      group.add(roofLow);
+      const roofTop = new THREE.Mesh(new THREE.ConeGeometry(4.8, 1.5, 4), darkSlate);
+      roofTop.rotation.y = Math.PI / 4;
+      roofTop.position.set(cx, 6.9, cz);
+      roofTop.castShadow = true;
+      group.add(roofTop);
+
+      // Soft warm hanging paper lanterns under the eaves
+      [[-4.2, 0], [4.2, 0], [0, -4.2], [0, 4.2]].forEach(([lx, lz]) => {
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10), paperGlow);
+        lan.scale.set(0.85, 1.2, 0.85);
+        lan.position.set(cx + lx, 3.65, cz + lz);
+        group.add(lan);
       });
 
-      // Open twin futuristic steel arch ribs framing the holographic centerpiece
-      [0, Math.PI / 2].forEach((ry) => {
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(10.5, 0.34, 12, 48, Math.PI), darkSteel);
-        arch.position.set(cx, 0.1, cz);
-        arch.rotation.y = ry;
-        arch.castShadow = true;
-        group.add(arch);
-        const strip = new THREE.Mesh(new THREE.TorusGeometry(10.22, 0.07, 8, 48, Math.PI), ry === 0 ? cyanGlow : pinkGlow);
-        strip.position.set(cx, 0.1, cz);
-        strip.rotation.y = ry;
-        group.add(strip);
+      // Center low wooden tea table + 2 facing garden benches
+      placeGLB(group, colliders, swayingTrees, 'coffee_table', cx, cz, 0, 1.0, [0.95, 0.95], 0.36);
+      placeGLB(group, colliders, swayingTrees, 'bench', cx, cz - 2.4, Math.PI, 1.0, [1.2, 0.5], 0.36);
+      placeGLB(group, colliders, swayingTrees, 'bench', cx, cz + 2.4, 0, 1.0, [1.2, 0.5], 0.36);
+      seats.push({ id: 'zen-bench-n', label: 'Tea Bench', x: cx, y: 0.70, z: cz - 2.35, rotY: 0 });
+      seats.push({ id: 'zen-bench-s', label: 'Tea Bench', x: cx, y: 0.70, z: cz + 2.35, rotY: Math.PI });
+
+      // Swaying Zen Bamboo Groves framing the 4 courtyard corners
+      const bambooClusters = [[-16, -15], [16, -15], [-16, 15], [16, 15], [-18, -2], [-18, 4], [18, -10]];
+      bambooClusters.forEach(([gx, gz], cIdx) => {
+        const grove = new THREE.Group();
+        grove.position.set(cx + gx, 0, cz + gz);
+        for (let s = 0; s < 7; s++) {
+          const h = 4.6 + ((s * 3 + cIdx) % 4) * 1.1;
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, h, 8), bambooMat);
+          stalk.position.set(Math.cos(s * 1.1) * 0.95, h / 2, Math.sin(s * 1.7) * 0.95);
+          stalk.rotation.z = (Math.sin(s * 2.1) * 0.04);
+          stalk.castShadow = true;
+          grove.add(stalk);
+        }
+        grove.userData = { baseRotZ: 0, phase: cIdx * 0.9 };
+        group.add(grove);
+        swayingTrees.push(grove);
       });
 
-      // Giant spinning Holographic Dodecahedron Energy Core hovering center stage!
-      const holoCore = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(2.4, 0),
-        makeMat(0x22d3ee, { emissive: 0x0ea5e9, emissiveIntensity: 1.9, wireframe: true, toneMapped: false })
-      );
-      holoCore.position.set(cx, 4.6, cz);
-      group.add(holoCore);
-      animatedProps.push({ obj: holoCore, kind: 'spin', speed: 0.55, axis: 'y' });
-      animatedProps.push({ obj: holoCore, kind: 'bob', speed: 1.2, baseY: 4.6, amp: 0.45 });
-
-      const innerCrystal = new THREE.Mesh(
-        new THREE.OctahedronGeometry(1.15, 0),
-        makeMat(0xf472b6, { emissive: 0xec4899, emissiveIntensity: 2.6, toneMapped: false })
-      );
-      innerCrystal.position.set(cx, 4.6, cz);
-      group.add(innerCrystal);
-      animatedProps.push({ obj: innerCrystal, kind: 'spin', speed: -1.1, axis: 'x' });
-      animatedProps.push({ obj: innerCrystal, kind: 'bob', speed: 1.2, baseY: 4.6, amp: 0.45 });
-
-      // Animated DJ / Creator Holodeck Booth with pulsing equalizer bars
-      addBox(group, 6.4, 1.05, 1.8, cx, 0.525, cz - 14.5, darkSteel, true, true);
-      addBox(group, 6.4, 0.08, 0.08, cx, 1.08, cz - 13.6, cyanGlow, false, false);
-      colliders.push({ minX: cx - 3.4, maxX: cx + 3.4, minZ: cz - 15.6, maxZ: cz - 13.4 });
-      for (let b = -5; b <= 5; b++) {
-        const barH = 1.6 + (Math.abs(b) % 3) * 0.7;
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.32, barH, 0.14), b % 2 === 0 ? cyanGlow : b % 3 === 0 ? goldGlow : pinkGlow);
-        bar.position.set(cx + b * 0.58, 1.2 + barH / 2, cz - 16.5);
-        group.add(bar);
-        animatedProps.push({ obj: bar, kind: 'pulse', speed: 2.6 + Math.abs(b) * 0.4, amp: 0.35, phase: b * 0.6 });
-      }
-
-      // 8 GPU-instanced glowing bobbing energy crystal shards floating around the arena ring!
-      const shardGeo = new THREE.OctahedronGeometry(0.55, 0);
-      const shardMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 1.3, roughness: 0.12, metalness: 0.3 });
-      injectSSSAndFresnelRim(shardMat, { sssColor: 0x67e8f9, sssStrength: 0.55, rimColor: 0xf472b6, rimStrength: 0.65, rimPower: 2.4, cacheKey: 'arcade-shard-sss' });
-      const shards = new THREE.InstancedMesh(shardGeo, shardMat, 12);
-      const dummyS = new THREE.Object3D();
-      const sCol = new THREE.Color();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        dummyS.position.set(Math.cos(a) * 14.5, 2.2 + (i % 3) * 0.9, Math.sin(a) * 14.5);
-        dummyS.rotation.set(i * 0.4, a, i * 0.3);
-        dummyS.scale.set(0.65, 1.9, 0.65);
-        dummyS.updateMatrix();
-        shards.setMatrixAt(i, dummyS.matrix);
-        sCol.setHex(i % 2 === 0 ? 0x22d3ee : 0xf472b6);
-        shards.setColorAt(i, sCol);
-      }
-      shards.position.set(cx, 0, cz);
-      shards.instanceMatrix.needsUpdate = true;
-      if (shards.instanceColor) shards.instanceColor.needsUpdate = true;
-      group.add(shards);
-      animatedProps.push({ obj: shards, kind: 'spin', speed: 0.18, axis: 'y' });
-
-      // 4 perimeter hangout benches (facing INWARD toward the holodeck center!)
-      [[-14, 10], [14, 10], [-14, -6], [14, -6]].forEach(([dx, dz], i) => {
-        const glbRot = dx < 0 ? -Math.PI / 2 : Math.PI / 2;
-        const avatarRot = dx < 0 ? Math.PI / 2 : -Math.PI / 2;
-        placeGLB(group, colliders, swayingTrees, 'bench', cx + dx, cz + dz, glbRot, 1.0, [0.6, 1.2]);
-        seats.push({ id: `arcade-bench-${i}`, label: 'Cyber Bench', x: cx + dx, y: 0.34, z: cz + dz, rotY: avatarRot });
+      // Photoscanned Zen rock garden boulders & coastal ferns
+      [[-8.2, -9.5, 0.4, 1.25], [8.5, 9.2, 2.2, 1.15], [-8.8, 9.4, 1.5, 0.95], [8.2, -9.2, 3.8, 1.0]].forEach(([dx, dz, r, sc]) => {
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
       });
-      addWayfindingMonolith(group, 'NEON ARCADE', 'Holodeck Core · DJ Stage · Shards', [cx + 12, 0, cz + 18.5], -0.4);
+      [[-11.5, -10.5, 0.8, 1.75], [11.5, 10.5, 2.6, 1.75], [-11.5, 10.5, 1.9, 1.65], [11.5, -10.5, 3.9, 1.65]].forEach(([dx, dz, r, sc]) => {
+        placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
+      });
+      addWayfindingMonolith(group, 'ZEN PAVILION', 'Bamboo Grove · Cedar Tea House', [cx + 12, 0, cz + 18.5], -0.4);
     } else if (type === 'lagoon') {
-      // === SE ISLAND: INFINITY LAGOON & WATERFALL SANCTUARY ===
+      // === SE ISLAND: MEDITERRANEAN INFINITY LAGOON (Resort Pools, White Linen Cabanas & Stone Arch!) ===
       const teakMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.68 });
       applyPhotoscannedPBR(teakMat, 'cedar', 3, 8);
-      const stoneRim = makeMat(0xc8bfb2, { roughness: 0.72 });
-      const pearlGlow = makeMat(0xfff0cc, { emissive: 0xffd584, emissiveIntensity: 2.0, toneMapped: false });
+      const stoneRim = makeMat(0xd5ccc0, { roughness: 0.72 });
+      const linenMat = makeMat(0xf4efe6, { roughness: 0.88 });
 
-      // Central boardwalk running straight between TWO massive Planar Reflection Infinity Pools!
+      // Central teak boardwalk running between TWO serene turquoise resort infinity pools!
       addBox(group, 6.2, 0.28, 44, cx, 0.14, cz, teakMat, true, false);
       addBox(group, 44, 0.28, 5.2, cx, 0.14, cz, teakMat, true, false);
 
       [-12.2, 12.2].forEach((sideX) => {
         addBox(group, 17.6, 0.32, 15.6, cx + sideX, 0.16, cz - 10.5, stoneRim, true, true);
-        const poolA = createPlanarReflectivePool(new THREE.PlaneGeometry(16.6, 14.6), [cx + sideX, 0.34, cz - 10.5], uTime, 0x2a9bb5);
+        const poolA = createPlanarReflectivePool(new THREE.PlaneGeometry(16.6, 14.6), [cx + sideX, 0.34, cz - 10.5], uTime, 0x3b8ea5);
         group.add(poolA);
         colliders.push({ minX: cx + sideX - 8.4, maxX: cx + sideX + 8.4, minZ: cz - 18.0, maxZ: cz - 3.0 });
-
-        // Floating glowing pearl spheres on the infinity water
-        for (let k = -1; k <= 1; k++) {
-          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), pearlGlow);
-          orb.position.set(cx + sideX + k * 4.5, 0.45, cz - 10.5 + (k % 2) * 2.2);
-          group.add(orb);
-          animatedProps.push({ obj: orb, kind: 'bob', speed: 1.5, baseY: 0.45, amp: 0.12, phase: k + sideX });
-        }
       });
 
-      // Dramatic glowing Waterfall Curtain Arch across the southern boardwalk!
+      // Warm limestone & linen coastal resort walkway arch framing the lagoon entrance
       const archStone = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.65, 14, 48, Math.PI), stoneRim);
       archStone.position.set(cx, 0.1, cz + 12);
       archStone.castShadow = true;
       group.add(archStone);
-      const curtainMat = new THREE.MeshPhysicalMaterial({
-        color: 0x7dd3fc,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 0.45,
-        transparent: true,
-        opacity: 0.42,
-        roughness: 0.08,
-        side: THREE.DoubleSide,
-      });
+      const drapeMat = makeMat(0xf4efe6, { roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
       [-5.2, 5.2].forEach((sx) => {
-        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 6.2), curtainMat);
-        sheet.position.set(cx + sx, 3.1, cz + 12);
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 5.4), drapeMat);
+        sheet.position.set(cx + sx, 2.7, cz + 12);
         group.add(sheet);
       });
 
-      // 2 Fireside cabana sofa lounges on south decks (properly facing INWARD toward coffee tables!)
+      // 2 Resort pergola sofa lounges with crisp white linen canopies (facing INWARD properly!)
       [-12.2, 12.2].forEach((dx, i) => {
         placeGLB(group, colliders, swayingTrees, 'pergola', cx + dx, cz + 11.5, 0, 1.0);
+        addBox(group, 6.2, 0.08, 6.2, cx + dx, 3.65, cz + 11.5, linenMat, true, true);
         placeGLB(group, colliders, swayingTrees, 'coffee_table', cx + dx, cz + 11.5, 0, 1.0, [0.95, 0.95]);
         placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + 9.15, Math.PI, 1.0, [1.3, 0.5]);
         placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + 13.85, 0, 1.0, [1.3, 0.5]);
@@ -1000,7 +979,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         seats.push({ id: `lagoon-sofa-s-${i}`, label: 'Cabana Sofa', x: cx + dx, y: 0.30, z: cz + 13.75, rotY: Math.PI });
       });
 
-      // Lush real photoscanned coastal ferns & natural boulders
+      // Lush real photoscanned coastal ferns & natural stone boulders
       [[-20.5, -2.5, 0.5, 2.0], [20.5, -2.5, 2.2, 2.0], [-20.5, 19.5, 1.4, 1.9], [20.5, 19.5, 3.8, 1.9],
        [-4.2, 18.8, 0.9, 1.7], [4.2, 18.8, 2.8, 1.7]].forEach(([dx, dz, r, sc]) => {
         placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
@@ -1008,73 +987,58 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       [[-19.5, -19.5, 0.4, 1.35], [19.5, -19.5, 2.1, 1.35], [-4.5, -19.2, 3.1, 0.9], [4.5, -19.2, 0.7, 0.9]].forEach(([dx, dz, r, sc]) => {
         placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
       });
-      addWayfindingMonolith(group, 'INFINITY LAGOON', 'Reflective Pools · Waterfall Arch', [cx - 10, 0, cz - 20.5], 0.35);
+      addWayfindingMonolith(group, 'INFINITY LAGOON', 'Resort Pools · Linen Cabanas', [cx - 10, 0, cz - 20.5], 0.35);
     } else if (type === 'crystal') {
-      // === SW ISLAND: CRYSTAL SUNSET DECK (Geodesic Crystal Spires + Climbable Panoramic Sky Lookout!) ===
-      const basaltMat = makeMat(0x23262e, { roughness: 0.78 });
-      const amberEmber = makeMat(0xff8c2b, { emissive: 0xff6b1a, emissiveIntensity: 3.0, toneMapped: false });
+      // === SW ISLAND: SUNSET ART GALLERY & SCULPTURE COURT (Modern Warm-Concrete Museum + Elevated Sunset Deck!) ===
+      const concreteMat = makeMat(0x5d626a, { roughness: 0.78 });
+      const travMat = makeMat(0xe2d8c8, { roughness: 0.58 });
+      const bronzeMat = makeMat(0xb88b52, { roughness: 0.28, metalness: 0.88 });
+      const hearthMat = makeMat(0x282b32, { roughness: 0.80 });
+      const amberEmber = makeMat(0xff9b40, { emissive: 0xff7b29, emissiveIntensity: 1.8 });
 
-      // Central campfire social plaza
-      const pitBase = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.4, 0.45, 24), basaltMat);
+      // Central warm stone courtyard fire hearth
+      const pitBase = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 0.44, 24), hearthMat);
       pitBase.position.set(cx, 0.22, cz - 2);
       pitBase.castShadow = true;
       group.add(pitBase);
-      const fireCore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), amberEmber);
-      fireCore.position.set(cx, 0.95, cz - 2);
-      group.add(fireCore);
-      animatedProps.push({ obj: fireCore, kind: 'pulse', speed: 3.4, amp: 0.14 });
-      colliders.push({ minX: cx - 2.3, maxX: cx + 2.3, minZ: cz - 4.3, maxZ: cz + 0.3 });
+      const embers = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.14, 20), amberEmber);
+      embers.position.set(cx, 0.44, cz - 2);
+      group.add(embers);
+      colliders.push({ minX: cx - 2.2, maxX: cx + 2.2, minZ: cz - 4.2, maxZ: cz + 0.2 });
 
-      // 6 Towering translucent Geodesic Crystal Spires with Subsurface Scattering & Fresnel Rim!
-      const crystalCols = [0xc084fc, 0xfbbf24, 0x38bdf8, 0xf472b6, 0x34d399, 0xfb923c];
+      // 6 Curated Modern Museum Sculptures (travertine plinths + brushed bronze/marble forms — ZERO neon!)
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2 + 0.25;
-        const rad = 11.5;
+        const rad = 11.2;
         const px = cx + Math.cos(ang) * rad;
         const pz = cz - 2 + Math.sin(ang) * rad;
-        const h = 5.5 + (i % 3) * 2.1;
-        const cHex = crystalCols[i];
-        const cMat = new THREE.MeshPhysicalMaterial({
-          color: cHex,
-          emissive: cHex,
-          emissiveIntensity: 0.55,
-          roughness: 0.12,
-          metalness: 0.08,
-          clearcoat: 1.0,
-          transparent: true,
-          opacity: 0.84,
-        });
-        injectSSSAndFresnelRim(cMat as unknown as THREE.MeshStandardMaterial, {
-          sssColor: cHex,
-          sssStrength: 0.55,
-          rimColor: 0xffe8c2,
-          rimStrength: 0.72,
-          rimPower: 2.2,
-          cacheKey: `crystal-spire-${i}`,
-        });
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.15, h, 6), cMat);
-        spire.position.set(px, h * 0.48, pz);
-        spire.rotation.set((Math.random() - 0.5) * 0.22, ang, (Math.random() - 0.5) * 0.22);
-        spire.castShadow = true;
-        group.add(spire);
-        animatedProps.push({ obj: spire, kind: 'pulse', speed: 1.1 + i * 0.15, amp: 0.03, phase: i });
-        colliders.push({ minX: px - 1.2, maxX: px + 1.2, minZ: pz - 1.2, maxZ: pz + 1.2 });
+        addBox(group, 1.8, 1.35, 1.8, px, 0.675, pz, travMat, true, true);
+        let art: THREE.Mesh;
+        if (i % 3 === 0) {
+          art = new THREE.Mesh(new THREE.TorusKnotGeometry(0.62, 0.18, 48, 12), bronzeMat);
+        } else if (i % 3 === 1) {
+          art = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), travMat);
+        } else {
+          art = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.20, 14, 32), bronzeMat);
+        }
+        art.position.set(px, 2.35, pz);
+        art.castShadow = true;
+        group.add(art);
+        animatedProps.push({ obj: art, kind: 'spin', speed: 0.22, axis: 'y' });
+        colliders.push({ minX: px - 1.1, maxX: px + 1.1, minZ: pz - 1.1, maxZ: pz + 1.1 });
       }
 
       // Climbable Elevated Panoramic Sunset Lookout Deck (y = 2.4m!) + Walkable Ramp!
       const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
       applyPhotoscannedPBR(deckMat, 'cedar', 4, 3);
       const railGlass = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.28 });
-      const bronze = makeMat(0xb8925a, { roughness: 0.3, metalness: 0.9 });
 
-      addBox(group, 19.0, 2.4, 10.0, cx, 1.2, cz + 16.0, basaltMat, true, true);
+      addBox(group, 19.0, 2.4, 10.0, cx, 1.2, cz + 16.0, concreteMat, true, true);
       addBox(group, 19.4, 0.14, 10.4, cx, 2.4, cz + 16.0, deckMat, true, false);
-      // Glass safety railings around top deck
       addBox(group, 19.2, 0.95, 0.08, cx, 2.95, cz + 21.0, railGlass, false, false);
-      addBox(group, 19.2, 0.08, 0.14, cx, 3.45, cz + 21.0, bronze, false, true);
+      addBox(group, 19.2, 0.08, 0.14, cx, 3.45, cz + 21.0, bronzeMat, false, true);
       addBox(group, 0.08, 0.95, 10.2, cx - 9.5, 2.95, cz + 16.0, railGlass, false, false);
-      addBox(group, 0.14, 0.08, 10.2, cx - 9.5, 3.45, cz + 16.0, bronze, false, true);
-      // Smooth walkable east ramp climbing from ground y=0 up to y=2.4m
+      addBox(group, 0.14, 0.08, 10.2, cx - 9.5, 3.45, cz + 16.0, bronzeMat, false, true);
       const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.24, 5.4), deckMat);
       rampMesh.position.set(cx + 13.5, 1.15, cz + 15.0);
       rampMesh.rotation.z = Math.atan2(2.4, 8.0);
@@ -1082,27 +1046,25 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       rampMesh.castShadow = true;
       group.add(rampMesh);
 
-      // Lookout benches on the high Sunset Deck!
       [-4.5, 4.5].forEach((dx, i) => {
         placeGLB(group, colliders, swayingTrees, 'bench', cx + dx, cz + 18.2, Math.PI, 1.0, [1.2, 0.5], 2.44);
         seats.push({ id: `sunset-bench-${i}`, label: 'Sunset Bench', x: cx + dx, y: 2.78, z: cz + 18.2, rotY: 0 });
       });
 
-      // Cozy firepit benches below (facing INWARD toward the firepit!)
       [[-5.5, -2], [5.5, -2]].forEach(([dx, dz], i) => {
         const glbRot = dx < 0 ? -Math.PI / 2 : Math.PI / 2;
         const avatarRot = dx < 0 ? Math.PI / 2 : -Math.PI / 2;
         placeGLB(group, colliders, swayingTrees, 'bench', cx + dx, cz + dz, glbRot, 1.0, [0.5, 1.2]);
-        seats.push({ id: `crystal-pit-${i}`, label: 'Firepit Bench', x: cx + dx, y: 0.34, z: cz + dz, rotY: avatarRot });
+        seats.push({ id: `crystal-pit-${i}`, label: 'Gallery Bench', x: cx + dx, y: 0.34, z: cz + dz, rotY: avatarRot });
       });
 
       [[-18.5, -14.5, 0.8, 1.3], [18.5, -14.5, 2.3, 1.3]].forEach(([dx, dz, r, sc]) => {
         placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
       });
       [[-19.5, 4.5, 1.2, 1.8], [19.5, 4.5, 3.1, 1.8]].forEach(([dx, dz, r, sc]) => {
-        placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, r, sc);
       });
-      addWayfindingMonolith(group, 'CRYSTAL DECK', 'Crystal Spires · Sunset Lookout Ramp', [cx + 12, 0, cz - 19], -0.4);
+      addWayfindingMonolith(group, 'ART GALLERY', 'Sculpture Court · Sunset Deck', [cx + 12, 0, cz - 19], -0.4);
     } else if (type === 'party') {
       // === EAST OUTER WING (+168, 0): SOLARIS PARTY ARENA — CRAZY FESTIVAL GRAPHICS + SYNCED YOUTUBE PLAYLIST! ===
       const clubSteel = makeMat(0x111520, { roughness: 0.36, metalness: 0.88 });
@@ -1230,46 +1192,55 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       addWayfindingMonolith(group, 'SOLARIS PARTY', 'Live Playlist · LED Dance Floor · VIP', [cx - 13, 0, cz + 17.5], 0.45);
     } else if (type === 'aurora') {
-      // === WEST OUTER WING (-168, 0): AURORA SKY GARDEN (Floating Glowing Aurora Ribbons + Mirror Lagoon!) ===
-      const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
+      // === WEST OUTER WING (-168, 0): REDWOOD OVERLOOK (Natural Forest Sanctuary & Timber Sky Deck!) ===
+      const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.68 });
       applyPhotoscannedPBR(deckMat, 'cedar', 4, 3);
-      const stoneMat = makeMat(0x283241, { roughness: 0.72 });
+      const stoneMat = makeMat(0x4b4a46, { roughness: 0.84 });
+      const barkMat = makeMat(0x523724, { roughness: 0.92 });
+      const pineA = makeMat(0x2d5034, { roughness: 0.82 });
+      const pineB = makeMat(0x3a643d, { roughness: 0.80 });
+      injectSSSAndFresnelRim(pineA, { sssColor: 0x76b86a, sssStrength: 0.25, rimColor: 0xffe0b0, rimStrength: 0.20, rimPower: 3.0, cacheKey: 'redwood-a' });
+      injectSSSAndFresnelRim(pineB, { sssColor: 0x8ad169, sssStrength: 0.28, rimColor: 0xffe0b0, rimStrength: 0.22, rimPower: 3.0, cacheKey: 'redwood-b' });
       const railGlass = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.26 });
       const bronze = makeMat(0xb8925a, { roughness: 0.3, metalness: 0.9 });
 
-      // 1) Circular Planar Reflection Mirror Lagoon + animated Water Caustics
-      const lagoonRim = new THREE.Mesh(new THREE.CylinderGeometry(10.0, 10.4, 0.28, 48), stoneMat);
+      // Natural forest spring mirror pool with stone rim
+      const lagoonRim = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 10.2, 0.28, 48), stoneMat);
       lagoonRim.position.set(cx + 4.0, 0.14, cz);
       lagoonRim.receiveShadow = true;
       group.add(lagoonRim);
-      const mirrorLagoon = createPlanarReflectivePool(new THREE.CircleGeometry(9.2, 48), [cx + 4.0, 0.30, cz], uTime, 0x389ea8);
-      group.add(mirrorLagoon);
-      colliders.push({ minX: cx - 5.2, maxX: cx + 13.2, minZ: cz - 9.2, maxZ: cz + 9.2 });
+      const springPool = createPlanarReflectivePool(new THREE.CircleGeometry(8.9, 48), [cx + 4.0, 0.30, cz], uTime, 0x3b766c);
+      group.add(springPool);
+      colliders.push({ minX: cx - 4.9, maxX: cx + 12.9, minZ: cz - 8.9, maxZ: cz + 8.9 });
 
-      // 2) 3 Sweeping Translucent Bioluminescent Aurora Ribbons arching high overhead!
-      const ribbonDefs: Array<[number, number, number, number, number]> = [
-        [0x2dd4bf, 11.2, 0.2, -3.5, 0.0],
-        [0x818cf8, 12.8, -0.35, 1.5, 1.4],
-        [0x34d399, 14.2, 0.15, 5.2, 2.8],
+      // Towering coastal Redwood / Cedar pines around the forest perimeter (zero neon!)
+      const redwoodSpots: Array<[number, number, number]> = [
+        [15.5, -13.5, 1.15], [16.5, 13.0, 1.25], [-1.0, -16.8, 1.05], [-1.5, 16.8, 1.10],
+        [18.5, -2.5, 0.98], [-12.5, -16.0, 1.20], [-12.5, 16.0, 1.18],
       ];
-      ribbonDefs.forEach(([hex, height, rotY, zOff, ph]) => {
-        const ribMat = new THREE.MeshBasicMaterial({
-          color: hex,
-          transparent: true,
-          opacity: 0.38,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
+      redwoodSpots.forEach(([rx, rz, sc], idx) => {
+        const tree = new THREE.Group();
+        tree.position.set(cx + rx, 0, cz + rz);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * sc, 0.52 * sc, 6.2 * sc, 10), barkMat);
+        trunk.position.y = 3.1 * sc;
+        trunk.castShadow = true;
+        tree.add(trunk);
+        [0, 1, 2].forEach((tier) => {
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry((2.8 - tier * 0.65) * sc, (3.8 - tier * 0.4) * sc, 9),
+            tier % 2 === 0 ? pineA : pineB
+          );
+          cone.position.y = (5.2 + tier * 2.1) * sc;
+          cone.castShadow = true;
+          tree.add(cone);
         });
-        const rib = new THREE.Mesh(new THREE.TorusGeometry(18.5, 1.35, 8, 64, Math.PI * 0.92), ribMat);
-        rib.position.set(cx, height - 12.0, cz + zOff);
-        rib.rotation.set(0.22, rotY, 0.04 * Math.PI);
-        rib.scale.set(1.0, 1.0, 0.18);
-        group.add(rib);
-        animatedProps.push({ obj: rib, kind: 'bob', speed: 0.65, baseY: height - 12.0, amp: 0.55, phase: ph });
+        tree.userData = { baseRotZ: 0, phase: idx * 0.8 };
+        group.add(tree);
+        swayingTrees.push(tree);
+        colliders.push({ minX: cx + rx - 0.8, maxX: cx + rx + 0.8, minZ: cz + rz - 0.8, maxZ: cz + rz + 0.8 });
       });
 
-      // 3) Elevated Aurora Sky Balcony (y = 2.0m!) with smooth walkable east ramp
+      // Elevated Rustic Timber Forest Overlook Balcony (y = 2.0m!) with walkable ramp & benches
       addBox(group, 10.0, 2.0, 15.0, cx - 15.0, 1.0, cz, stoneMat, true, true);
       addBox(group, 10.4, 0.12, 15.4, cx - 15.0, 2.0, cz, deckMat, true, false);
       addBox(group, 0.08, 0.95, 15.0, cx - 20.0, 2.55, cz, railGlass, false, false);
@@ -1280,32 +1251,22 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       ramp.receiveShadow = true;
       ramp.castShadow = true;
       group.add(ramp);
+      placeGLB(group, colliders, swayingTrees, 'pergola', cx - 15.0, cz, Math.PI / 2, 1.0, undefined, 2.04);
 
       [-4.0, 4.0].forEach((dz, i) => {
         placeGLB(group, colliders, swayingTrees, 'bench', cx - 16.5, cz + dz, Math.PI / 2, 1.0, [0.5, 1.2], 2.04);
-        seats.push({ id: `aurora-bench-${i}`, label: 'Aurora Bench', x: cx - 16.5, y: 2.38, z: cz + dz, rotY: -Math.PI / 2 });
+        seats.push({ id: `aurora-bench-${i}`, label: 'Overlook Bench', x: cx - 16.5, y: 2.38, z: cz + dz, rotY: -Math.PI / 2 });
       });
 
-      // Floating glowing aqua water orbs over the mirror lagoon
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.32, 12, 10),
-          makeMat(i % 2 === 0 ? 0x5eead4 : 0xc4b5fd, { emissive: i % 2 === 0 ? 0x2dd4bf : 0xa78bfa, emissiveIntensity: 2.4, toneMapped: false })
-        );
-        orb.position.set(cx + 4.0 + Math.cos(a) * 5.8, 0.65, cz + Math.sin(a) * 5.8);
-        group.add(orb);
-        animatedProps.push({ obj: orb, kind: 'bob', speed: 1.4, baseY: 0.65, amp: 0.16, phase: i });
-      }
-
-      // Lush photoscanned coastal ferns & natural boulders
-      [[15.5, -13.5, 0.4, 2.0], [15.5, 13.5, 2.3, 2.0], [-4.5, -16.5, 1.1, 1.8], [-4.5, 16.5, 3.6, 1.8]].forEach(([dx, dz, r, sc]) => {
+      // Natural forest floor: photoscanned coastal ferns & mossy rock outcrops
+      [[14.2, -10.5, 0.4, 2.0], [14.2, 10.5, 2.3, 2.0], [-4.5, -13.5, 1.1, 1.9], [-4.5, 13.5, 3.6, 1.9],
+       [4.0, -13.2, 0.8, 1.7], [4.0, 13.2, 2.9, 1.7]].forEach(([dx, dz, r, sc]) => {
         placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
       });
-      [[18.2, -16.8, 0.6, 1.35], [18.2, 16.8, 2.8, 1.35]].forEach(([dx, dz, r, sc]) => {
+      [[13.5, -16.8, 0.6, 1.35], [13.5, 16.8, 2.8, 1.35], [-8.5, -15.5, 1.5, 1.1], [-8.5, 15.5, 3.2, 1.1]].forEach(([dx, dz, r, sc]) => {
         placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
       });
-      addWayfindingMonolith(group, 'AURORA GARDEN', 'Aurora Ribbons · Mirror Lagoon', [cx + 15.5, 0, cz - 19], -0.4);
+      addWayfindingMonolith(group, 'REDWOOD DECK', 'Pine Sanctuary · Forest Spring', [cx + 15.5, 0, cz - 19], -0.4);
     }
   }
 
