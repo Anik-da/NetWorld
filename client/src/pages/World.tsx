@@ -1,0 +1,1040 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Mic,
+  MicOff,
+  Users,
+  MessageSquare,
+  Calendar,
+  MonitorUp,
+  Smile,
+  Settings,
+  LogOut,
+  PhoneIncoming,
+  PhoneOff,
+  ShieldAlert,
+  Volume2,
+  VolumeX,
+  Eye,
+  Presentation,
+  Video,
+  Shirt,
+  CircleDot,
+  Lock,
+  Plus,
+  Minus,
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useStore } from '@/lib/store';
+import { useToast } from '@/components/ui/Toast';
+import World3D, { type CameraMode } from '@/components/3d/World3D';
+import PeoplePanel from '@/components/ui/PeoplePanel';
+import ChatPanel from '@/components/ui/ChatPanel';
+import EventsPanel from '@/components/ui/EventsPanel';
+import VideoCall from '@/components/ui/VideoCall';
+import CharacterPicker from '@/components/ui/CharacterPicker';
+import type { CharacterPreset } from '@/lib/characters';
+import type { WorldManager } from '@/world/WorldManager';
+import type { ProximityVoiceManager } from '@/lib/proximityVoice';
+import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
+import { LiveKitCircleClient, LiveKitStageClient, isLiveKitConfigured } from '@/lib/livekitVoice';
+import { AmbientAudio, type IslandAudioType } from '@/lib/ambientAudio';
+import { firebaseUpdateProfile } from '@/lib/firebase';
+
+type PanelId = null | 'people' | 'chat' | 'events';
+
+interface HuddleMember {
+  socketId: string;
+  userId: string;
+  display_name: string;
+  speaking?: boolean;
+  muted?: boolean;
+}
+
+export default function World() {
+  const { user, token, logout, isLoading } = useAuth();
+  const navigate = useNavigate();
+  const { add: toast } = useToast();
+
+  const {
+    currentRegion,
+    onlineCount,
+    worldConnected,
+    muted,
+    speaking,
+    nearbyVoiceCount,
+    unreadChat,
+    incomingCall,
+    activeEvent,
+    circles,
+    activeCircleId,
+    setIncomingCall,
+    setMuted,
+  } = useStore();
+
+  const wmRef = useRef<WorldManager | null>(null);
+  const voiceRef = useRef<ProximityVoiceManager | null>(null);
+  const stageMgrRef = useRef<StageBroadcastManager | null>(null);
+  const lkCircleRef = useRef<LiveKitCircleClient | null>(null);
+  const lkStageRef = useRef<LiveKitStageClient | null>(null);
+  const lkActiveRef = useRef(false);
+  const ambientRef = useRef<AmbientAudio | null>(null);
+
+  const [activePanel, setActivePanel] = useState<PanelId>(null);
+  const [showEmotes, setShowEmotes] = useState(false);
+  const [showCircleMenu, setShowCircleMenu] = useState(false);
+  const [showCircleInvite, setShowCircleInvite] = useState(false);
+  const [circleInviteIn, setCircleInviteIn] = useState<{ circleId: string; circleName: string; fromName: string } | null>(null);
+  const [circleName, setCircleName] = useState('');
+  const [circleRadius, setCircleRadius] = useState(5.5);
+  const [showCharacterPicker, setShowCharacterPicker] = useState(
+    () => sessionStorage.getItem('nw_pick_character') === '1'
+  );
+  const [cameraMode, setCameraMode] = useState<CameraMode>('follow');
+  const [pointerLocked, setPointerLocked] = useState(false);
+  const [interactPrompt, setInteractPrompt] = useState<{ kind: 'seat' | 'pet' | 'holding' | 'seated'; label: string } | null>(null);
+  const [ambientOn, setAmbientOn] = useState(false);
+  const [huddle, setHuddle] = useState<HuddleMember[]>([]);
+  const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
+  const [callTarget, setCallTarget] = useState<{ socketId: string; userId: string; displayName: string; isInitiator: boolean } | null>(null);
+  const [stageStream, setStageStream] = useState<MediaStream | null>(null);
+  const [remoteStageStream, setRemoteStageStream] = useState<MediaStream | null>(null);
+  const [stagePresenter, setStagePresenter] = useState<StagePresenterInfo | null>(null);
+  const [voiceStats, setVoiceStats] = useState<{ connectedPeers: number; failedPeers: number; nearbyCount: number }>({
+    connectedPeers: 0,
+    failedPeers: 0,
+    nearbyCount: 0,
+  });
+
+  useEffect(() => {
+    ambientRef.current = new AmbientAudio();
+    const onLock = (e: Event) => setPointerLocked(Boolean((e as CustomEvent<boolean>).detail));
+    const onIsland = (e: Event) => {
+      const type = (e as CustomEvent<IslandAudioType>).detail;
+      if (type) ambientRef.current?.setIsland(type);
+    };
+    const onOcean = (e: Event) => {
+      const prox = (e as CustomEvent<number>).detail;
+      if (typeof prox === 'number') ambientRef.current?.setOceanProximity(prox);
+    };
+    const onPrompt = (e: Event) => {
+      setInteractPrompt((e as CustomEvent<any>).detail || null);
+    };
+    const onVoiceStats = (e: Event) => {
+      const st = (e as CustomEvent<any>).detail;
+      if (st) setVoiceStats(st);
+    };
+    const onFirstGesture = () => {
+      ambientRef.current?.unlockOceanAmbience();
+    };
+    window.addEventListener('nw-pointerlock', onLock);
+    window.addEventListener('nw-island', onIsland);
+    window.addEventListener('nw-ocean', onOcean);
+    window.addEventListener('nw-prompt', onPrompt);
+    window.addEventListener('nw-voice-stats', onVoiceStats);
+    window.addEventListener('pointerdown', onFirstGesture, { once: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true });
+    // Initialize LiveKit SFU clients (Google Meet-grade voice circles & HD stage screen share!)
+    if (isLiveKitConfigured()) {
+      lkCircleRef.current = new LiveKitCircleClient(({ connected, participantCount, speaking: lkSpeak }) => {
+        if (connected) {
+          lkActiveRef.current = true;
+          useStore.getState().setSpeaking(lkSpeak);
+          setVoiceStats({
+            connectedPeers: Math.max(0, participantCount - 1),
+            failedPeers: 0,
+            nearbyCount: Math.max(0, participantCount - 1),
+          });
+        }
+      });
+      lkStageRef.current = new LiveKitStageClient((stream, presenterName) => {
+        setRemoteStageStream(stream);
+        if (stream && presenterName) {
+          setStagePresenter({ socketId: 'livekit', userId: 'livekit', name: presenterName, active: true });
+          toast({ title: `${presenterName} is sharing their screen`, description: 'Click Stage view to watch in HD!', variant: 'success' });
+        } else if (!stream) {
+          setStagePresenter(null);
+        }
+      });
+    }
+
+    return () => {
+      ambientRef.current?.dispose();
+      stageMgrRef.current?.destroy();
+      lkCircleRef.current?.destroy();
+      void lkStageRef.current?.destroy();
+      window.removeEventListener('nw-pointerlock', onLock);
+      window.removeEventListener('nw-island', onIsland);
+      window.removeEventListener('nw-ocean', onOcean);
+      window.removeEventListener('nw-prompt', onPrompt);
+      window.removeEventListener('nw-voice-stats', onVoiceStats);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Smoothly duck background music whenever anyone is speaking, in a Voice Circle, or in a call!
+    const talking =
+      speaking ||
+      !muted ||
+      Boolean(activeCircleId) ||
+      Boolean(callTarget) ||
+      huddle.some((m) => m.speaking && !m.muted);
+    ambientRef.current?.setVoiceActive(talking);
+  }, [speaking, muted, activeCircleId, callTarget, huddle]);
+
+  const handleManagerReady = useCallback((wm: WorldManager, voice: ProximityVoiceManager | null) => {
+    wmRef.current = wm;
+    voiceRef.current = voice;
+    const sock = wm.getSocket();
+    if (sock) {
+      sock.off('circle_invite');
+      sock.on('circle_invite', (data: { circleId: string; circleName: string; fromName: string }) => {
+        setCircleInviteIn(data);
+        toast({ title: `${data.fromName} invited you`, description: `Join "${data.circleName}" circle!`, variant: 'default' });
+      });
+      stageMgrRef.current?.destroy();
+      stageMgrRef.current = new StageBroadcastManager(sock, {
+        onRemoteStream: (stream, presenter) => {
+          setRemoteStageStream(stream);
+          if (stream && presenter) {
+            toast({
+              title: `${presenter.name} is sharing their screen`,
+              description: 'Click Stage view to watch in HD!',
+              variant: 'success',
+            });
+          }
+        },
+        onPresenterChange: (presenter) => setStagePresenter(presenter),
+      });
+    }
+  }, []);
+
+  // Automatically join/leave the matching soundproof LiveKit SFU room when entering/leaving any Circle!
+  useEffect(() => {
+    const lk = lkCircleRef.current;
+    if (!lk || !user) return;
+    if (!activeCircleId) {
+      lkActiveRef.current = false;
+      void lk.leave();
+      return;
+    }
+    void lk.joinCircle(activeCircleId, user.id || 'guest', user.display_name || 'Guest', !muted);
+  }, [activeCircleId, user?.id, user?.display_name]);
+
+  // Connect Stage LiveKit viewer room cleanly on mount when configured
+  useEffect(() => {
+    const stg = lkStageRef.current;
+    if (!stg || !user) return;
+    void stg.connect(user.id || 'guest', user.display_name || 'Guest');
+  }, [user?.id, user?.display_name]);
+
+  async function toggleMic() {
+    if (lkActiveRef.current && lkCircleRef.current) {
+      const nextUnmuted = muted;
+      await lkCircleRef.current.setMicEnabled(nextUnmuted);
+      setMuted(!nextUnmuted);
+      return;
+    }
+    if (!voiceRef.current) {
+      toast({ title: 'Audio still connecting…', variant: 'default' });
+      return;
+    }
+    const enabled = await voiceRef.current.toggleMute();
+    if (muted && !enabled) {
+      toast({ title: 'Microphone access denied', description: 'Allow mic permission to speak in huddles.', variant: 'destructive' });
+    }
+  }
+
+  function toggleAmbient() {
+    if (!ambientRef.current) return;
+    const nowOn = ambientRef.current.toggle();
+    setAmbientOn(nowOn);
+  }
+
+  async function toggleStageShare() {
+    if (stageStream) {
+      stageStream.getTracks().forEach((t) => t.stop());
+      setStageStream(null);
+      if (lkStageRef.current) void lkStageRef.current.setScreenShareEnabled(false);
+      stageMgrRef.current?.stopPresenting();
+      return;
+    }
+    // Prefer LiveKit SFU 1080p HD broadcast when configured (scales to hundreds of viewers!)
+    if (isLiveKitConfigured() && lkStageRef.current && user) {
+      const ok = await lkStageRef.current.connect(user.id || 'guest', user.display_name || 'Guest');
+      if (ok) {
+        const ms = await lkStageRef.current.setScreenShareEnabled(true);
+        if (ms) {
+          setStageStream(ms);
+          toast({ title: 'Broadcasting HD Screen via LiveKit!', description: 'Everyone can click Watch Stage.', variant: 'success' });
+          return;
+        }
+      }
+    }
+    try {
+      const ds = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          width: { ideal: 1920, max: 3840 },
+          height: { ideal: 1080, max: 2160 },
+          frameRate: { ideal: 30, max: 60 },
+        },
+        audio: false,
+      });
+      const track = ds.getVideoTracks()[0];
+      if ('contentHint' in track) track.contentHint = 'detail';
+      track.onended = () => {
+        setStageStream(null);
+        stageMgrRef.current?.stopPresenting();
+      };
+      setStageStream(ds);
+      const viewers = (useStore.getState().remoteUsers || []).map((u) => u.socketId);
+      void stageMgrRef.current?.startPresenting(ds, viewers);
+      toast({ title: 'Broadcasting HD Screen to ALL users!', description: 'Everyone can click View Stage to watch.', variant: 'success' });
+    } catch {
+      // cancelled
+    }
+  }
+
+  function triggerEmote(anim: string) {
+    wmRef.current?.triggerGesture(anim);
+    setShowEmotes(false);
+    // Keep 'sit' held until the player walks or chooses another action!
+    if (anim !== 'sit') {
+      setTimeout(() => {
+        if (wmRef.current?.getState().animation === anim) {
+          wmRef.current?.triggerGesture('idle');
+        }
+      }, 3600);
+    }
+  }
+
+  async function handleSelectCharacter(preset: CharacterPreset) {
+    const colorsJson = JSON.stringify(preset.colors);
+    try {
+      if (token?.startsWith('fb:') && user?.id) {
+        firebaseUpdateProfile(user.id, { avatar_style: preset.id, avatar_colors: colorsJson });
+        useStore.getState().setAuth({ ...user, avatar_style: preset.id, avatar_colors: colorsJson }, token);
+      } else {
+        const res = await fetch('/api/users/me', {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            avatar_style: preset.id,
+            avatar_colors: colorsJson,
+          }),
+        });
+        if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+          const data = await res.json();
+          useStore.getState().setAuth(data.user, token ?? '');
+        } else {
+          useStore.getState().setAuth({ ...user, avatar_style: preset.id, avatar_colors: colorsJson }, token ?? '');
+        }
+      }
+      wmRef.current?.updateLocalAvatar(preset.id, colorsJson);
+      sessionStorage.removeItem('nw_pick_character');
+      setShowCharacterPicker(false);
+      toast({ title: `Playing as ${preset.name}`, description: preset.role, variant: 'success' });
+    } catch {
+      toast({ title: 'Could not save character', variant: 'destructive' });
+    }
+  }
+
+  function createVoiceCircle() {
+    const wm = wmRef.current;
+    if (!wm) return;
+    const name = circleName.trim() || `${user?.display_name?.split(' ')[0] || 'Open'}'s Circle`;
+    const pos = wm.getState().position || { x: 0, z: 14 };
+    wm.getRegionClient().createCircle(name, pos.x, pos.z, circleRadius, (res) => {
+      if (res?.ok) {
+        setCircleName('');
+        setShowCircleMenu(false);
+        toast({ title: `Open circle "${name}" active`, description: 'No limit — anyone can walk in, talk, or be invited!', variant: 'success' });
+      }
+    });
+  }
+
+  function copyCircleLink(circleId: string) {
+    const url = `${window.location.origin}/world?circle=${encodeURIComponent(circleId)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    toast({ title: 'Invite link copied!', description: 'Share it in WhatsApp or your friends group.', variant: 'success' });
+  }
+
+  function inviteMemberToCircle(toSocketId: string, circleId: string, memberName: string) {
+    wmRef.current?.getSocket()?.emit('circle_invite', { toSocketId, circleId });
+    toast({ title: `Invited ${memberName}`, description: 'They received a 1-click Join button!', variant: 'success' });
+  }
+
+  function travel(regionId: string) {
+    wmRef.current?.travelToRegion(regionId);
+    setCameraMode('follow');
+    setActivePanel(null);
+  }
+
+  function emergencyStop() {
+    voiceRef.current?.mute();
+    setMuted(true);
+    ambientRef.current?.stop();
+    setAmbientOn(false);
+    if (stageStream) {
+      stageStream.getTracks().forEach((t) => t.stop());
+      setStageStream(null);
+    }
+    if (callTarget) {
+      wmRef.current?.getSocket()?.emit('call_end', { to: callTarget.socketId });
+      setCallTarget(null);
+    }
+    toast({ title: 'Privacy stop active', description: 'Mic muted, ambience, screen share & calls stopped.', variant: 'default' });
+  }
+
+  async function handleSignOut() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {
+      // ignore
+    }
+    logout();
+    navigate('/login');
+  }
+
+  function togglePanel(id: Exclude<PanelId, null>) {
+    setActivePanel((cur) => (cur === id ? null : id));
+  }
+
+  if (isLoading) return null;
+
+  const firstOtherInHuddle = huddle.find((m) => m.userId !== user?.id);
+
+  return (
+    <div className="fixed inset-0 bg-[#1a3a5e] overflow-hidden">
+      <World3D
+        token={token ?? ''}
+        user={user}
+        cameraMode={cameraMode}
+        onManagerReady={handleManagerReady}
+        onHuddleChange={setHuddle}
+        stageStream={stageStream || remoteStageStream}
+      />
+
+      {/* Top-Left Refined Champagne-Gold Solarium Pill + Camera Mode Switcher */}
+      <div className="fixed top-4 left-5 z-20 flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-3 px-4 py-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/70 backdrop-blur-xl shadow-xl">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#d4a373] to-[#9b6b3e] flex items-center justify-center text-slate-950 font-bold text-xs shadow">
+            S
+          </div>
+          <div className="leading-tight">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#f8f5ef]">
+              <span>{currentRegion?.name || 'The Solarium'}</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${worldConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
+            </div>
+            <div className="text-[10px] text-slate-300/80">
+              {onlineCount} here · cap {currentRegion?.capacity || 50}
+              {currentRegion?.isBusy ? ' · Busy' : ''}
+            </div>
+          </div>
+        </div>
+
+        {/* Camera Perspective Switcher (Explore / Aerial / Stage) + Smooth Zoom Controls */}
+        <div className="hidden sm:flex items-center p-1 rounded-2xl border border-white/15 bg-slate-950/70 backdrop-blur-xl shadow-xl">
+          {(
+            [
+              { id: 'follow', label: 'Explore' },
+              { id: 'aerial', label: 'Aerial' },
+              { id: 'stage', label: 'Stage' },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setCameraMode(m.id)}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-medium flex items-center gap-1 transition ${
+                cameraMode === m.id ? 'bg-[#d4a373] text-slate-950' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {m.id === 'aerial' ? <Eye className="w-3 h-3" /> : m.id === 'stage' ? <Presentation className="w-3 h-3" /> : null}
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="hidden sm:flex items-center p-1 gap-0.5 rounded-2xl border border-white/15 bg-slate-950/70 backdrop-blur-xl shadow-xl">
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent('nw-zoom', { detail: -1.6 }))}
+            title="Zoom in"
+            aria-label="Zoom in"
+            className="w-7 h-7 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent('nw-zoom', { detail: 1.6 }))}
+            title="Zoom out"
+            aria-label="Zoom out"
+            className="w-7 h-7 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Subtle center crosshair when free-look cursor lock is active */}
+      {pointerLocked && (
+        <div className="fixed inset-0 flex items-center justify-center pointer-events-none z-10">
+          <div className="relative w-4 h-4 opacity-70">
+            <div className="absolute left-1/2 top-0 bottom-0 w-px -translate-x-1/2 bg-white shadow" />
+            <div className="absolute top-1/2 left-0 right-0 h-px -translate-y-1/2 bg-white shadow" />
+          </div>
+        </div>
+      )}
+
+      {/* Top-Right Minimal User + Ambient Soundscape Pill */}
+      <div className="fixed top-4 right-5 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/70 backdrop-blur-xl shadow-xl pointer-events-auto">
+        <button
+          onClick={toggleAmbient}
+          title={ambientOn ? 'Mute ocean ambience' : 'Play coastal ambience'}
+          className={`p-1.5 rounded-xl transition ${ambientOn ? 'text-[#e6be82] bg-[#d4a373]/15' : 'text-slate-300 hover:text-white hover:bg-white/10'}`}
+        >
+          {ambientOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+        </button>
+        <Link
+          to={`/profile/${user?.id}`}
+          className="px-2.5 py-1 rounded-xl hover:bg-white/10 text-xs font-medium text-[#f8f5ef] transition"
+        >
+          {user?.display_name}
+        </Link>
+        <Link
+          to="/settings"
+          title="Settings"
+          className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition"
+        >
+          <Settings className="w-4 h-4" />
+        </Link>
+        <button
+          onClick={handleSignOut}
+          title="Sign out"
+          className="p-1.5 rounded-xl text-slate-300 hover:text-red-300 hover:bg-red-500/15 transition"
+        >
+          <LogOut className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Live Event Takeover Chip */}
+      {activeEvent?.is_live && cameraMode !== 'stage' ? (
+        <button
+          onClick={() => {
+            if (currentRegion?.type !== 'conference') travel('region-conference-1');
+            setTimeout(() => setCameraMode('stage'), 250);
+          }}
+          className="fixed top-20 left-5 z-20 px-3.5 py-2 rounded-2xl border border-emerald-400/40 bg-slate-950/85 backdrop-blur-xl shadow-xl flex items-center gap-2 text-xs text-emerald-200 hover:bg-emerald-500/15 transition pointer-events-auto"
+        >
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="font-medium">Live on Stage:</span> {activeEvent.title}
+        </button>
+      ) : null}
+
+      {/* Dynamic Proximity Huddle Floating Pill (Bottom-Left) */}
+      {huddle.length >= 2 && (
+        <div className="fixed bottom-20 left-5 z-20 p-3 rounded-2xl border border-[#d4a373]/40 bg-slate-950/85 backdrop-blur-xl shadow-2xl min-w-[230px] pointer-events-auto">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#f3dfb8]">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Active Huddle · {huddle.length}
+            </div>
+            {firstOtherInHuddle && (
+              <button
+                onClick={() =>
+                  setCallTarget({
+                    socketId: firstOtherInHuddle.socketId,
+                    userId: firstOtherInHuddle.userId,
+                    displayName: firstOtherInHuddle.display_name,
+                    isInitiator: true,
+                  })
+                }
+                className="px-2 py-0.5 rounded-lg bg-[#d4a373]/25 hover:bg-[#d4a373]/40 text-[#f8e7c8] text-[10px] font-medium flex items-center gap-1"
+              >
+                <Video className="w-3 h-3" /> Video
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {huddle.map((m) => (
+              <span
+                key={m.socketId}
+                className={`px-2 py-0.5 rounded-full text-[10px] border ${
+                  m.speaking ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100' : 'border-white/15 bg-white/10 text-slate-200'
+                }`}
+              >
+                {m.display_name.split(' ')[0]}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Floating Interactive Prompt: Sit on Sofa/Chair/Bench · Pet/Hold Bunny/Puppy/Duck */}
+      {interactPrompt && (
+        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-auto">
+          {interactPrompt.kind === 'pet' ? (
+            <>
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'primary' }))}
+                className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-emerald-600 border border-emerald-400/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+              >
+                <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">E</span>
+                Pet {interactPrompt.label} ❤️
+              </button>
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'hold' }))}
+                className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+              >
+                <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
+                Hold {interactPrompt.label}
+              </button>
+            </>
+          ) : interactPrompt.kind === 'holding' ? (
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'hold' }))}
+              className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/60 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+            >
+              <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
+              {interactPrompt.label}
+            </button>
+          ) : (
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'primary' }))}
+              className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+            >
+              <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">E</span>
+              {interactPrompt.kind === 'seated' ? interactPrompt.label : `Sit on ${interactPrompt.label}`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Subtle Navigation Hint */}
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
+        <span className="px-3 py-1 rounded-full bg-slate-950/45 backdrop-blur text-[10px] text-[#f4ede2]/85 border border-white/10">
+          WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom
+        </span>
+      </div>
+
+      {/* Live Remote Screen Share Banner (Click to watch anyone's live screen on Stage!) */}
+      {stagePresenter?.active && !stageStream && cameraMode !== 'stage' && (
+        <button
+          onClick={() => setCameraMode('stage')}
+          className="fixed top-20 left-5 z-20 px-3.5 py-2 rounded-2xl border border-[#d4a373]/50 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-2 text-xs text-[#f8e7c8] hover:bg-[#d4a373]/20 transition pointer-events-auto"
+        >
+          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+          <span className="font-semibold">{stagePresenter.name}</span> is sharing their screen · <span className="underline">Watch Stage</span>
+        </button>
+      )}
+
+      {/* Incoming Circle Invite Banner */}
+      {circleInviteIn && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-2xl border border-emerald-400/50 bg-slate-950/95 backdrop-blur-xl shadow-2xl flex items-center gap-4 pointer-events-auto">
+          <CircleDot className="w-5 h-5 text-emerald-400 animate-pulse shrink-0" />
+          <div className="text-xs leading-tight">
+            <div className="font-semibold text-white">{circleInviteIn.fromName} invited you</div>
+            <div className="text-emerald-300">Open circle: {circleInviteIn.circleName}</div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                const tgt = useStore.getState().circles.find((c) => c.id === circleInviteIn.circleId);
+                if (tgt) {
+                  // Teleport cleanly INSIDE the circle ring so auto-leave doesn't bounce them back out!
+                  window.dispatchEvent(new CustomEvent('nw-teleport', {
+                    detail: { x: tgt.x + (Math.random() - 0.5) * 1.4, z: tgt.z + (Math.random() - 0.5) * 1.4 },
+                  }));
+                }
+                wmRef.current?.getRegionClient().joinCircle(circleInviteIn.circleId);
+                setCircleInviteIn(null);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
+            >
+              Join
+            </button>
+            <button
+              onClick={() => setCircleInviteIn(null)}
+              className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Open-Access Soundproof Voice Circle Status Pill (Unlimited Members + Invite Anyone!) */}
+      {(() => {
+        const myCircle = activeCircleId ? circles.find((c) => c.id === activeCircleId) : null;
+        if (!myCircle) return null;
+        const isOwner = myCircle.ownerId === user?.id;
+        const othersList = useStore.getState().remoteUsers || [];
+        return (
+          <div className="fixed top-20 right-5 z-20 flex flex-col items-end gap-2 pointer-events-auto">
+            <div className="px-3.5 py-2.5 rounded-2xl border border-emerald-400/50 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-3">
+              <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="text-xs leading-tight">
+                <div className="font-semibold text-white">{myCircle.name}</div>
+                <div className="text-[10px] text-emerald-300">
+                  {myCircle.members.length} inside ·{' '}
+                  {voiceStats.nearbyCount === 0
+                    ? 'Waiting for friends'
+                    : voiceStats.connectedPeers > 0
+                    ? `🔊 Audio live (${voiceStats.connectedPeers})`
+                    : voiceStats.failedPeers > 0
+                    ? '⚠️ Network retrying…'
+                    : '⏳ Connecting audio…'}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 ml-1">
+                <button
+                  onClick={() => setShowCircleInvite((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold"
+                >
+                  Invite
+                </button>
+                <button
+                  onClick={() => {
+                    wmRef.current?.getRegionClient().leaveCircle();
+                    setShowCircleInvite(false);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium"
+                >
+                  Leave
+                </button>
+                {isOwner && (
+                  <button
+                    onClick={() => {
+                      wmRef.current?.getRegionClient().closeCircle(myCircle.id);
+                      setShowCircleInvite(false);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-red-500/25 hover:bg-red-500/40 text-red-200 text-[11px] font-medium"
+                  >
+                    Close
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showCircleInvite && (
+              <div className="w-72 p-3 rounded-2xl border border-emerald-400/40 bg-slate-950/95 backdrop-blur-xl shadow-2xl space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-emerald-200">
+                  <span>Invite anyone (No limit)</span>
+                  <button
+                    onClick={() => copyCircleLink(myCircle.id)}
+                    className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px]"
+                  >
+                    Copy Link
+                  </button>
+                </div>
+                <div className="max-h-44 overflow-y-auto space-y-1">
+                  {othersList.length === 0 ? (
+                    <div className="text-[11px] text-slate-400 py-2 text-center">
+                      No other players nearby yet — share the invite link!
+                    </div>
+                  ) : (
+                    othersList.map((m) => (
+                      <div key={m.socketId} className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10">
+                        <span className="text-xs text-white truncate">{m.display_name}</span>
+                        <button
+                          onClick={() => inviteMemberToCircle(m.socketId, myCircle.id, m.display_name)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-bold shrink-0"
+                        >
+                          Invite
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Create Open Voice Circle Popover */}
+      {showCircleMenu && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-72 p-4 rounded-2xl border border-emerald-400/35 bg-slate-950/90 backdrop-blur-xl shadow-2xl space-y-3 pointer-events-auto">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200">
+            <CircleDot className="w-3.5 h-3.5" /> Open Voice Circle · No Limit
+          </div>
+          <p className="text-[11px] text-slate-400 leading-snug">
+            Unlimited size! Anyone can walk in, leave anytime, or be invited by any member. Voices stay isolated inside the ring.
+          </p>
+          <input
+            id="circle-name"
+            name="circleName"
+            aria-label="Circle name"
+            value={circleName}
+            onChange={(e) => setCircleName(e.target.value)}
+            placeholder="Circle name (e.g. Design Sync)"
+            className="w-full h-9 px-3 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+          />
+          <div className="space-y-1">
+            <div className="flex justify-between text-[10px] text-slate-400">
+              <span>Circle size</span>
+              <span>{circleRadius.toFixed(1)}m</span>
+            </div>
+            <input
+              id="circle-radius"
+              name="circleRadius"
+              aria-label="Circle radius"
+              type="range"
+              min="3.5"
+              max="10"
+              step="0.5"
+              value={circleRadius}
+              onChange={(e) => setCircleRadius(Number(e.target.value))}
+              className="w-full accent-emerald-400"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowCircleMenu(false)}
+              className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={createVoiceCircle}
+              className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
+            >
+              Start Circle
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Active Floating Side Drawer */}
+      {activePanel === 'people' && (
+        <PeoplePanel
+          onClose={() => setActivePanel(null)}
+          onVideoCall={(target) => {
+            setCallTarget({ ...target, isInitiator: true });
+            setActivePanel(null);
+          }}
+          onMessageUser={(u) => {
+            setDmTarget(u);
+            setActivePanel('chat');
+          }}
+          onTravelToRegion={travel}
+        />
+      )}
+      {activePanel === 'chat' && (
+        <ChatPanel
+          wm={wmRef.current}
+          dmTarget={dmTarget}
+          onClearDm={() => setDmTarget(null)}
+          onClose={() => setActivePanel(null)}
+        />
+      )}
+      {activePanel === 'events' && (
+        <EventsPanel
+          onTravelToConference={() => {
+            travel('region-conference-1');
+            setTimeout(() => setCameraMode('stage'), 250);
+          }}
+          onClose={() => setActivePanel(null)}
+        />
+      )}
+
+      {/* Character Selection Modal (shown after every login & from dock) */}
+      {showCharacterPicker && (
+        <CharacterPicker
+          currentStyle={user?.avatar_style}
+          onSelect={handleSelectCharacter}
+          onClose={() => {
+            sessionStorage.removeItem('nw_pick_character');
+            setShowCharacterPicker(false);
+          }}
+        />
+      )}
+
+      {/* Video Call Floating Window */}
+      {callTarget && (
+        <VideoCall
+          target={callTarget}
+          socket={wmRef.current?.getSocket() || null}
+          isInitiator={callTarget.isInitiator}
+          onEnd={() => setCallTarget(null)}
+        />
+      )}
+
+      {/* Incoming Call Toast Banner */}
+      {incomingCall && !callTarget && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-2xl border border-emerald-400/40 bg-slate-950/92 backdrop-blur-xl shadow-2xl flex items-center gap-4 pointer-events-auto">
+          <PhoneIncoming className="w-5 h-5 text-emerald-400 animate-bounce" />
+          <div className="text-xs">
+            <div className="font-semibold text-white">{incomingCall.fromName}</div>
+            <div className="text-slate-400">Incoming video call</div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                setCallTarget({
+                  socketId: incomingCall.from,
+                  userId: incomingCall.fromUserId,
+                  displayName: incomingCall.fromName,
+                  isInitiator: false,
+                });
+                setIncomingCall(null);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-medium"
+            >
+              Accept
+            </button>
+            <button
+              onClick={() => {
+                wmRef.current?.getSocket()?.emit('call_decline', { to: incomingCall.from });
+                setIncomingCall(null);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-200 text-xs font-medium flex items-center gap-1"
+            >
+              <PhoneOff className="w-3.5 h-3.5" /> Decline
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Character Actions & Emotes Popover */}
+      {showEmotes && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 grid grid-cols-4 gap-1.5 p-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/90 backdrop-blur-xl shadow-2xl pointer-events-auto">
+          {[
+            { id: 'wave', label: '👋 Wave' },
+            { id: 'clap', label: '👏 Clap' },
+            { id: 'cheer', label: '🙌 Cheer' },
+            { id: 'dance', label: '💃 Dance' },
+            { id: 'sit', label: '🪑 Sit' },
+            { id: 'bow', label: '🙇 Bow' },
+            { id: 'spin', label: '🌀 Spin' },
+            { id: 'nod', label: '😊 Nod' },
+          ].map((e) => (
+            <button
+              key={e.id}
+              onClick={() => triggerEmote(e.id)}
+              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 text-xs text-white whitespace-nowrap transition"
+            >
+              {e.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Bottom Floating Glass Action Dock */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 p-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/85 backdrop-blur-xl shadow-2xl pointer-events-auto">
+        <button
+          onClick={toggleMic}
+          title={muted ? 'Enable spatial mic' : 'Mute mic'}
+          className={`relative px-3.5 h-10 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
+            muted
+              ? 'bg-white/10 text-slate-200 hover:bg-white/20'
+              : speaking
+              ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+              : 'bg-emerald-500/25 border border-emerald-400/40 text-emerald-100'
+          }`}
+        >
+          {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          <span className="hidden sm:inline">{muted ? 'Mic Off' : 'Live'}</span>
+          {nearbyVoiceCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[10px]">{nearbyVoiceCount}</span>
+          )}
+        </button>
+
+        <button
+          onClick={toggleStageShare}
+          title="Broadcast screen to Amphitheater Stage"
+          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+            stageStream ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+          }`}
+        >
+          <MonitorUp className="w-4 h-4" />
+          <span className="hidden md:inline">{stageStream ? 'Sharing' : 'Share'}</span>
+        </button>
+
+        <button
+          onClick={() => setShowEmotes((v) => !v)}
+          title="Character Actions & Emotes"
+          className={`h-10 w-10 rounded-xl flex items-center justify-center transition ${
+            showEmotes ? 'bg-[#d4a373] text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+          }`}
+        >
+          <Smile className="w-4 h-4" />
+        </button>
+
+        <button
+          onClick={() => setShowCharacterPicker(true)}
+          title="Change Character"
+          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+            showCharacterPicker ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+          }`}
+        >
+          <Shirt className="w-4 h-4" />
+          <span className="hidden md:inline">Character</span>
+        </button>
+
+        <div className="w-px h-6 bg-white/15 mx-0.5" />
+
+        <button
+          onClick={() => togglePanel('people')}
+          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+            activePanel === 'people' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span className="hidden sm:inline">People</span>
+        </button>
+
+        <button
+          onClick={() => togglePanel('chat')}
+          className={`relative h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+            activePanel === 'chat' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span className="hidden sm:inline">Chat</span>
+          {unreadChat > 0 && activePanel !== 'chat' && (
+            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center font-bold">
+              {Math.min(unreadChat, 9)}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setShowCircleMenu((v) => !v)}
+          title="Create a soundproof private voice circle"
+          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
+            activeCircleId
+              ? 'bg-emerald-500 text-slate-950 font-semibold'
+              : showCircleMenu
+              ? 'bg-emerald-500/30 border border-emerald-400/50 text-emerald-100'
+              : 'bg-white/8 text-slate-200 hover:bg-white/15'
+          }`}
+        >
+          <CircleDot className="w-4 h-4" />
+          <span className="hidden sm:inline">{activeCircleId ? 'In Circle' : 'Circle'}</span>
+        </button>
+
+        <button
+          onClick={() => togglePanel('events')}
+          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+            activePanel === 'events' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          <span className="hidden sm:inline">Events</span>
+        </button>
+
+        <div className="w-px h-6 bg-white/15 mx-0.5" />
+
+        <button
+          onClick={emergencyStop}
+          title="Privacy stop: mute mic, stop ambience, screen share & end calls"
+          className="h-10 w-10 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-500/30 text-red-300 flex items-center justify-center transition"
+        >
+          <ShieldAlert className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,229 @@
+import { useState } from 'react';
+import { Check, Sparkles, X } from 'lucide-react';
+import { CHARACTER_PRESETS, type CharacterPreset } from '@/lib/characters';
+
+interface CharacterPickerProps {
+  currentStyle?: string;
+  onSelect: (preset: CharacterPreset) => Promise<void> | void;
+  onClose?: () => void;
+  title?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  required?: boolean;
+}
+
+/** Crisp SVG portrait preview of each glossy brick-minifigure character type! */
+function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
+  return (
+    <svg viewBox="0 0 120 150" className="w-20 h-24 mx-auto drop-shadow-lg">
+      {/* Hair / Headgear */}
+      {preset.headgear === 'helmet' && (
+        <circle cx="60" cy="40" r="24" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="2" />
+      )}
+      {preset.headgear === 'curly' && (
+        <>
+          <circle cx="44" cy="24" r="11" fill={preset.hair} />
+          <circle cx="60" cy="18" r="13" fill={preset.hair} />
+          <circle cx="76" cy="24" r="11" fill={preset.hair} />
+          <circle cx="38" cy="34" r="9" fill={preset.hair} />
+          <circle cx="82" cy="34" r="9" fill={preset.hair} />
+        </>
+      )}
+      {/* Top brick stud */}
+      {preset.headgear !== 'helmet' && (
+        <rect x="52" y="14" width="16" height="8" rx="2" fill={preset.skin} />
+      )}
+      {/* Head cylinder */}
+      <rect x="41" y="21" width="38" height="34" rx="10" fill={preset.skin} />
+      {/* Glossy highlight stripe */}
+      <rect x="45" y="25" width="6" height="22" rx="3" fill="#ffffff" opacity="0.28" />
+
+      {/* Top Molded Hair / Cap / Beret */}
+      {preset.headgear === 'cap' && (
+        <>
+          <path d="M39 30 Q60 12 81 30 Z" fill={preset.torso} />
+          <rect x="42" y="27" width="36" height="6" rx="2" fill={preset.torsoAccent} />
+        </>
+      )}
+      {preset.headgear === 'beret' && (
+        <ellipse cx="57" cy="22" rx="22" ry="8" transform="rotate(-10 57 22)" fill="#9f3a38" />
+      )}
+      {preset.headgear === 'spiky' && (
+        <path d="M40 31 L48 14 L56 26 L62 12 L68 26 L75 15 L81 31 Z" fill={preset.hair} />
+      )}
+      {(preset.headgear === 'swept' || preset.headgear === 'wavy' || preset.headgear === 'slick') && (
+        <path d="M39 32 Q42 14 62 15 Q82 16 81 32 Q70 24 58 26 Q46 27 39 32 Z" fill={preset.hair} />
+      )}
+      {preset.headgear === 'helmet' && (
+        <rect x="42" y="26" width="36" height="22" rx="10" fill="#d97706" opacity="0.72" />
+      )}
+
+      {/* Face features */}
+      {preset.headgear !== 'helmet' && (
+        <>
+          <circle cx="52" cy="37" r="3" fill="#18181b" />
+          {preset.expression === 'wink' ? (
+            <path d="M64 37 Q68 33 72 37" stroke="#18181b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          ) : (
+            <circle cx="68" cy="37" r="3" fill="#18181b" />
+          )}
+          <path d="M51 46 Q60 53 69 46" stroke="#18181b" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          {preset.accessory === 'glasses' && (
+            <>
+              <circle cx="52" cy="37" r="6" fill="none" stroke="#3b2416" strokeWidth="2" />
+              <circle cx="68" cy="37" r="6" fill="none" stroke="#3b2416" strokeWidth="2" />
+              <line x1="58" y1="37" x2="62" y2="37" stroke="#3b2416" strokeWidth="2" />
+            </>
+          )}
+          {preset.accessory === 'sunglasses' && (
+            <>
+              <rect x="44" y="32" width="14" height="9" rx="3" fill="#111827" />
+              <rect x="62" y="32" width="14" height="9" rx="3" fill="#111827" />
+              <line x1="58" y1="35" x2="62" y2="35" stroke="#111827" strokeWidth="2" />
+            </>
+          )}
+        </>
+      )}
+
+      {/* Arms + Iconic C-Clamp Hands */}
+      <rect x="20" y="61" width="13" height="36" rx="6" fill={preset.torso} />
+      <rect x="87" y="61" width="13" height="36" rx="6" fill={preset.torso} />
+      <path d="M21 97 A7 7 0 1 0 32 97" stroke={preset.skin} strokeWidth="4.5" fill="none" strokeLinecap="round" />
+      <path d="M88 97 A7 7 0 1 0 99 97" stroke={preset.skin} strokeWidth="4.5" fill="none" strokeLinecap="round" />
+
+      {/* Torso */}
+      <rect x="35" y="57" width="50" height="44" rx="5" fill={preset.torso} />
+      {/* Accent detail */}
+      {preset.accessory === 'tie' && (
+        <>
+          <polygon points="48,57 72,57 60,78" fill="#f8fafc" />
+          <polygon points="57,59 63,59 62,84 60,90 58,84" fill={preset.torsoAccent} />
+        </>
+      )}
+      {preset.accessory === 'glasses' && (
+        <>
+          <polygon points="49,57 71,57 60,82" fill="#1e293b" />
+          <rect x="66" y="72" width="11" height="12" rx="1.5" fill={preset.torsoAccent} />
+        </>
+      )}
+      {preset.accessory === 'sunglasses' && <rect x="52" y="57" width="16" height="44" fill={preset.torsoAccent} />}
+      {preset.accessory === 'headphones' && (
+        <text x="60" y="81" textAnchor="middle" fill={preset.torsoAccent} fontSize="14" fontWeight="bold" fontFamily="monospace">{'</>'}</text>
+      )}
+      {preset.accessory === 'scarf' && (
+        <>
+          <rect x="44" y="57" width="32" height="10" rx="3" fill={preset.torsoAccent} />
+          <rect x="54" y="65" width="12" height="22" rx="3" fill={preset.torsoAccent} />
+        </>
+      )}
+      {preset.accessory === 'strap' && (
+        <line x1="40" y1="57" x2="80" y2="101" stroke="#4a321f" strokeWidth="6" />
+      )}
+      {preset.accessory === 'emblem' && (
+        <rect x="49" y="68" width="22" height="16" rx="3" fill="#334155" />
+      )}
+      {preset.accessory === 'badge' && (
+        <>
+          <rect x="51" y="57" width="18" height="44" fill={preset.torsoAccent} />
+          <circle cx="75" cy="70" r="4.5" fill="#f8fafc" />
+        </>
+      )}
+
+      {/* Glossy torso highlight */}
+      <rect x="39" y="61" width="5" height="32" rx="2.5" fill="#ffffff" opacity="0.18" />
+
+      {/* Hips & Blocky Hinged Legs */}
+      <rect x="36" y="102" width="48" height="10" rx="2" fill={preset.legs} />
+      <rect x="36" y="113" width="22" height="26" rx="3" fill={preset.legs} />
+      <rect x="62" y="113" width="22" height="26" rx="3" fill={preset.legs} />
+      <rect x="35" y="136" width="24" height="8" rx="2" fill={preset.shoes} />
+      <rect x="61" y="136" width="24" height="8" rx="2" fill={preset.shoes} />
+    </svg>
+  );
+}
+
+export default function CharacterPicker({
+  currentStyle,
+  onSelect,
+  onClose,
+  title = 'Choose Your Character',
+  subtitle = 'Pick your brick-minifigure persona for The Solarium. You can switch anytime from the bottom dock.',
+  ctaLabel = 'Enter The Solarium',
+  required = false,
+}: CharacterPickerProps) {
+  const initial = CHARACTER_PRESETS.some((p) => p.id === currentStyle) ? currentStyle! : CHARACTER_PRESETS[0].id;
+  const [selectedId, setSelectedId] = useState(initial);
+  const [saving, setSaving] = useState(false);
+
+  const selected = CHARACTER_PRESETS.find((p) => p.id === selectedId) || CHARACTER_PRESETS[0];
+
+  async function confirm() {
+    setSaving(true);
+    try {
+      await onSelect(selected);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
+      <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl border border-[#d4a373]/35 bg-slate-950/92 backdrop-blur-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-white/10">
+          <div>
+            <div className="flex items-center gap-2 text-[#f3dfb8]">
+              <Sparkles className="w-4 h-4 text-[#d4a373]" />
+              <span className="text-[11px] font-semibold uppercase tracking-widest">Character Wardrobe</span>
+            </div>
+            <h2 className="text-xl font-bold text-white mt-1">{title}</h2>
+            <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>
+          </div>
+          {!required && onClose && (
+            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {CHARACTER_PRESETS.map((p) => {
+            const active = p.id === selectedId;
+            return (
+              <button
+                key={p.id}
+                onClick={() => setSelectedId(p.id)}
+                className={`relative p-3 rounded-2xl border text-center transition-all duration-150 ${
+                  active
+                    ? 'border-[#d4a373] bg-[#d4a373]/15 ring-2 ring-[#d4a373]/40 scale-[1.02]'
+                    : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/25'
+                }`}
+              >
+                {active && (
+                  <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#d4a373] text-slate-950 flex items-center justify-center shadow">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </span>
+                )}
+                <MinifigPortrait preset={p} />
+                <div className="text-xs font-semibold text-white mt-1.5">{p.name}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">{p.role}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between gap-4 px-6 py-4 border-t border-white/10 bg-white/[0.02]">
+          <div className="text-xs text-slate-300">
+            Selected: <span className="font-semibold text-[#f3dfb8]">{selected.name}</span> · {selected.role}
+          </div>
+          <button
+            onClick={confirm}
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#d4a373] to-[#c48d55] hover:brightness-110 text-slate-950 text-xs font-bold shadow-lg transition disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : ctaLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

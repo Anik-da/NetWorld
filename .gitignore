@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+api/node_modules/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Build & deploy caches
+dist/
+client/dist/
+.vercel/
+.firebase/
+firebase-debug.log*
+*.log
+
+# Local database
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
+# OS / editor
+.DS_Store
+Thumbs.db

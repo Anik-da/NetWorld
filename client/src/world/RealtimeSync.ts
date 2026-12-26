@@ -1,0 +1,481 @@
+import {
+  ref,
+  set,
+  update,
+  push,
+  remove,
+  onValue,
+  onChildAdded,
+  onDisconnect,
+  off,
+  type DatabaseReference,
+} from 'firebase/database';
+import { rtdb } from '@/lib/firebase';
+
+export interface RTSocketLike {
+  id: string;
+  connected: boolean;
+  on: (event: string, fn: (...args: any[]) => void) => void;
+  off: (event: string, fn?: (...args: any[]) => void) => void;
+  emit: (event: string, data?: any, cb?: (res?: any) => void) => void;
+  disconnect: () => void;
+}
+
+/**
+ * Zero-server real-time multiplayer transport backed by Firebase Realtime Database!
+ * Provides a Socket.IO-compatible interface so avatars, animations, Voice Circles,
+ * circle invites, WebRTC spatial audio/video signaling & WhatsApp chat ALL work
+ * seamlessly across devices on https://networld-virtual.web.app with zero extra server!
+ */
+export class RealtimeSyncSocket implements RTSocketLike {
+  public id: string;
+  public connected = true;
+
+  private user: any;
+  private listeners = new Map<string, Set<(...args: any[]) => void>>();
+  private refs: DatabaseReference[] = [];
+  private myCircleId: string | null = null;
+  private lastMoveSent = 0;
+  private circleMemberCache = new Map<string, Set<string>>(); // circleId -> Set<socketId>
+  private socketCircleCache = new Map<string, string>(); // socketId -> circleId
+  private stateSnapshot = {
+    position: { x: 0, y: 0, z: 14 },
+    rotation: { x: 0, y: Math.PI, z: 0 },
+    animation: 'idle',
+    muted: true,
+    speaking: false,
+  };
+
+  constructor(user: any) {
+    this.user = user;
+    this.id = `rt-${user?.id?.slice(0, 8) || 'guest'}-${Math.random().toString(36).slice(2, 7)}`;
+    this.start();
+  }
+
+  on(event: string, fn: (...args: any[]) => void) {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event)!.add(fn);
+  }
+
+  off(event: string, fn?: (...args: any[]) => void) {
+    if (!fn) this.listeners.delete(event);
+    else this.listeners.get(event)?.delete(fn);
+  }
+
+  private fire(event: string, ...args: any[]) {
+    this.listeners.get(event)?.forEach((fn) => {
+      try {
+        fn(...args);
+      } catch (e) {
+        console.error(`[RealtimeSync:${event}]`, e);
+      }
+    });
+  }
+
+  private start() {
+    const myRef = ref(rtdb, `presence/${this.id}`);
+    const payload = {
+      socketId: this.id,
+      userId: this.user?.id || this.id,
+      display_name: this.user?.display_name || 'Guest',
+      profession: this.user?.profession || 'Explorer',
+      avatar_style: this.user?.avatar_style || 'architect',
+      avatar_colors: this.user?.avatar_colors || JSON.stringify(['#283645', '#d4a373']),
+      position: this.stateSnapshot.position,
+      rotation: this.stateSnapshot.rotation,
+      animation: this.stateSnapshot.animation,
+      muted: true,
+      speaking: false,
+      circleId: null,
+      updatedAt: Date.now(),
+    };
+
+    // Automatic cleanup when friend closes tab or disconnects!
+    onDisconnect(myRef).remove().catch(() => {});
+    set(myRef, payload).catch((e) => console.warn('[RTDB presence]', e));
+
+    // Fire virtual region_joined immediately so World3D & HUD hydrate cleanly
+    setTimeout(() => {
+      if (!this.connected) return;
+      this.fire('connect');
+      this.fire('auth_ok', this.user);
+    }, 0);
+
+    // 1) Watch ALL online players across the world in real time!
+    const presenceRef = ref(rtdb, 'presence');
+    this.refs.push(presenceRef);
+    let known = new Set<string>();
+    onValue(presenceRef, (snap) => {
+      const val = snap.val() || {};
+      const nextIds = new Set<string>();
+      const others: any[] = [];
+      for (const sid of Object.keys(val)) {
+        const u = val[sid];
+        if (!u || !u.socketId) continue;
+        // Filter stale ghosts (> 2 hours old if network dropped abruptly)
+        if (u.updatedAt && Date.now() - u.updatedAt > 7200000) continue;
+        nextIds.add(sid);
+        if (sid === this.id) continue;
+        others.push(u);
+        if (!known.has(sid)) {
+          this.fire('user_joined', u);
+        } else {
+          this.fire('user_moved', {
+            socketId: sid,
+            userId: u.userId,
+            position: u.position,
+            rotation: u.rotation,
+            animation: u.animation,
+          });
+          this.fire('user_avatar_updated', {
+            socketId: sid,
+            userId: u.userId,
+            avatar_style: u.avatar_style,
+            avatar_colors: u.avatar_colors,
+          });
+          this.fire('user_voice_state', {
+            socketId: sid,
+            userId: u.userId,
+            muted: Boolean(u.muted),
+            speaking: Boolean(u.speaking),
+          });
+        }
+      }
+      // Notify departures
+      for (const oldId of known) {
+        if (oldId !== this.id && !nextIds.has(oldId)) {
+          this.fire('user_left', { socketId: oldId });
+        }
+      }
+      known = nextIds;
+    });
+
+    // 2) Watch ALL Open Unlimited Voice Circles live!
+    const circlesRef = ref(rtdb, 'circles');
+    this.refs.push(circlesRef);
+    onValue(circlesRef, (snap) => {
+      const val = snap.val() || {};
+      const list: any[] = [];
+      this.circleMemberCache.clear();
+      this.socketCircleCache.clear();
+      for (const cid of Object.keys(val)) {
+        const c = val[cid];
+        if (!c || !c.id) continue;
+        const membersObj = c.members || {};
+        const membersArr = Object.keys(membersObj).filter((k) => Boolean(membersObj[k]));
+        // Auto-delete empty circles (after 3s creation grace) so empty rings never pile up!
+        if (membersArr.length === 0) {
+          const ageMs = Date.now() - (Number(c.createdAt) || 0);
+          if (ageMs > 3000) {
+            remove(ref(rtdb, `circles/${cid}`)).catch(() => {});
+            continue;
+          }
+        }
+        const mSet = new Set(membersArr);
+        this.circleMemberCache.set(cid, mSet);
+        membersArr.forEach((sid) => this.socketCircleCache.set(sid, cid));
+        list.push({
+          id: c.id,
+          name: c.name,
+          ownerId: c.ownerId,
+          ownerName: c.ownerName,
+          x: Number(c.x) || 0,
+          z: Number(c.z) || 0,
+          radius: Number(c.radius) || 5.5,
+          members: membersArr,
+        });
+      }
+      this.fire('circles_updated', list);
+    });
+
+    // 3) Watch incoming circle invites for ME
+    const myInvitesRef = ref(rtdb, `invites/${this.id}`);
+    this.refs.push(myInvitesRef);
+    onDisconnect(myInvitesRef).remove().catch(() => {});
+    onChildAdded(myInvitesRef, (snap) => {
+      const inv = snap.val();
+      if (inv?.circleId) {
+        this.fire('circle_invite', inv);
+      }
+      remove(snap.ref).catch(() => {});
+    });
+
+    // 4) Watch incoming WebRTC signaling (voice circles + video calls!)
+    const mySignalsRef = ref(rtdb, `signals/${this.id}`);
+    this.refs.push(mySignalsRef);
+    onDisconnect(mySignalsRef).remove().catch(() => {});
+    onChildAdded(mySignalsRef, (snap) => {
+      const sig = snap.val();
+      if (sig?.event) {
+        const { event, ...rest } = sig;
+        // Strict soundproof isolation (never drop offers before circle cache hydrates!)
+        if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
+          const senderCircle = this.socketCircleCache.get(rest.from);
+          if (!this.myCircleId || (senderCircle && senderCircle !== this.myCircleId)) {
+            remove(snap.ref).catch(() => {});
+            return;
+          }
+        }
+        this.fire(event, rest);
+      }
+      remove(snap.ref).catch(() => {});
+    });
+
+    // 5) Watch live Stage Screen-Share presenter across ALL users!
+    const stageRef = ref(rtdb, 'stage/presenter');
+    this.refs.push(stageRef);
+    onValue(stageRef, (snap) => {
+      const info = snap.val();
+      this.fire('stage_presenter', info && info.active ? info : null);
+    });
+  }
+
+  emit(event: string, data: any = {}, cb?: (res?: any) => void) {
+    if (!this.connected) return;
+
+    if (event === 'join_region') {
+      const region = {
+        id: 'region-plaza-1',
+        name: 'Welcome Plaza',
+        type: 'plaza',
+        capacity: 500,
+        population: 1,
+        occupancy: 0.01,
+        worldX: 0,
+        worldZ: 0,
+        hasCapacity: true,
+      };
+      this.fire('region_joined', {
+        regionId: region.id,
+        region,
+        me: {
+          socketId: this.id,
+          userId: this.user?.id || this.id,
+          display_name: this.user?.display_name || 'Guest',
+          profession: this.user?.profession || 'Explorer',
+          avatar_style: this.user?.avatar_style || 'architect',
+          avatar_colors: this.user?.avatar_colors || JSON.stringify(['#283645', '#d4a373']),
+          position: this.stateSnapshot.position,
+          rotation: this.stateSnapshot.rotation,
+          animation: this.stateSnapshot.animation,
+          muted: this.stateSnapshot.muted,
+          speaking: this.stateSnapshot.speaking,
+        },
+        others: [],
+        circles: [],
+      });
+      return;
+    }
+
+    if (event === 'move') {
+      const now = Date.now();
+      this.stateSnapshot.position = data.position || this.stateSnapshot.position;
+      this.stateSnapshot.rotation = data.rotation || this.stateSnapshot.rotation;
+      this.stateSnapshot.animation = data.animation || 'idle';
+      if (now - this.lastMoveSent < 85) return; // Smooth ~12 Hz RTDB throttle
+      this.lastMoveSent = now;
+      update(ref(rtdb, `presence/${this.id}`), {
+        position: this.stateSnapshot.position,
+        rotation: this.stateSnapshot.rotation,
+        animation: this.stateSnapshot.animation,
+        updatedAt: now,
+      }).catch(() => {});
+      return;
+    }
+
+    if (event === 'gesture') {
+      this.stateSnapshot.animation = data.animation || 'idle';
+      update(ref(rtdb, `presence/${this.id}`), {
+        animation: this.stateSnapshot.animation,
+        updatedAt: Date.now(),
+      }).catch(() => {});
+      return;
+    }
+
+    if (event === 'update_avatar') {
+      this.user = { ...this.user, avatar_style: data.avatar_style, avatar_colors: data.avatar_colors };
+      update(ref(rtdb, `presence/${this.id}`), {
+        avatar_style: data.avatar_style,
+        avatar_colors: data.avatar_colors,
+        updatedAt: Date.now(),
+      }).catch(() => {});
+      return;
+    }
+
+    if (event === 'voice_state') {
+      this.stateSnapshot.muted = Boolean(data.muted);
+      this.stateSnapshot.speaking = Boolean(data.speaking);
+      update(ref(rtdb, `presence/${this.id}`), {
+        muted: this.stateSnapshot.muted,
+        speaking: this.stateSnapshot.speaking,
+        updatedAt: Date.now(),
+      }).catch(() => {});
+      return;
+    }
+
+    if (event === 'circle_create') {
+      const id = `circle-${Math.random().toString(36).slice(2, 9)}`;
+      const name = String(data.name || `${this.user?.display_name || 'Open'}'s Circle`).slice(0, 40);
+      const radius = Math.max(3.5, Math.min(10, Number(data.radius) || 5.5));
+      const x = Number.isFinite(data.x) ? data.x : this.stateSnapshot.position.x;
+      const z = Number.isFinite(data.z) ? data.z : this.stateSnapshot.position.z;
+
+      if (this.myCircleId) {
+        remove(ref(rtdb, `circles/${this.myCircleId}/members/${this.id}`)).catch(() => {});
+      }
+      this.myCircleId = id;
+      const circleRef = ref(rtdb, `circles/${id}`);
+      set(circleRef, {
+        id,
+        name,
+        ownerId: this.user?.id || this.id,
+        ownerName: this.user?.display_name || 'Guest',
+        x,
+        z,
+        radius,
+        members: { [this.id]: true },
+        createdAt: Date.now(),
+      }).catch(() => {});
+      onDisconnect(ref(rtdb, `circles/${id}/members/${this.id}`)).remove().catch(() => {});
+      update(ref(rtdb, `presence/${this.id}`), { circleId: id }).catch(() => {});
+      cb?.({ ok: true, circleId: id });
+      return;
+    }
+
+    if (event === 'circle_join') {
+      const cid = data.circleId;
+      if (!cid) return cb?.({ ok: false });
+      if (this.myCircleId && this.myCircleId !== cid) {
+        remove(ref(rtdb, `circles/${this.myCircleId}/members/${this.id}`)).catch(() => {});
+      }
+      this.myCircleId = cid;
+      set(ref(rtdb, `circles/${cid}/members/${this.id}`), true).catch(() => {});
+      onDisconnect(ref(rtdb, `circles/${cid}/members/${this.id}`)).remove().catch(() => {});
+      update(ref(rtdb, `presence/${this.id}`), { circleId: cid }).catch(() => {});
+      cb?.({ ok: true, circleId: cid });
+      return;
+    }
+
+    if (event === 'circle_leave') {
+      if (this.myCircleId) {
+        const cid = this.myCircleId;
+        const mSet = this.circleMemberCache.get(cid);
+        this.myCircleId = null;
+        remove(ref(rtdb, `circles/${cid}/members/${this.id}`))
+          .then(() => {
+            if (!mSet || (mSet.size <= 1 && mSet.has(this.id))) {
+              remove(ref(rtdb, `circles/${cid}`)).catch(() => {});
+            }
+          })
+          .catch(() => {});
+        update(ref(rtdb, `presence/${this.id}`), { circleId: null }).catch(() => {});
+      }
+      return;
+    }
+
+    if (event === 'circle_close') {
+      const cid = data.circleId;
+      if (!cid) return;
+      remove(ref(rtdb, `circles/${cid}`)).catch(() => {});
+      if (this.myCircleId === cid) this.myCircleId = null;
+      return;
+    }
+
+    if (event === 'circle_invite') {
+      const { toSocketId, circleId } = data;
+      if (!toSocketId || !circleId) return;
+      push(ref(rtdb, `invites/${toSocketId}`), {
+        circleId,
+        circleName: data.circleName || 'Open Circle',
+        fromName: this.user?.display_name || 'A friend',
+        createdAt: Date.now(),
+      }).catch(() => {});
+      return;
+    }
+
+    // Live Stage Screen-Share presenter state (auto-cleared on tab close!)
+    if (event === 'screen_share_state') {
+      const stageRef = ref(rtdb, 'stage/presenter');
+      if (data.sharing) {
+        set(stageRef, {
+          socketId: this.id,
+          userId: this.user?.id || this.id,
+          name: this.user?.display_name || 'Presenter',
+          active: true,
+          ts: Date.now(),
+        }).catch(() => {});
+        onDisconnect(stageRef).remove().catch(() => {});
+      } else {
+        remove(stageRef).catch(() => {});
+      }
+      return;
+    }
+
+    // Forward WebRTC signals cleanly (voice circles + video calls + stage screen share!)
+    if (
+      event === 'prox_offer' ||
+      event === 'prox_answer' ||
+      event === 'prox_ice' ||
+      event === 'call_invite' ||
+      event === 'call_accept' ||
+      event === 'call_decline' ||
+      event === 'call_offer' ||
+      event === 'call_answer' ||
+      event === 'call_ice' ||
+      event === 'call_end' ||
+      event === 'stage_request' ||
+      event === 'stage_offer' ||
+      event === 'stage_answer' ||
+      event === 'stage_ice'
+    ) {
+      if (!data.to) return;
+      if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
+        const peerCircle = this.socketCircleCache.get(data.to);
+        if (!this.myCircleId || (peerCircle && peerCircle !== this.myCircleId)) return;
+      }
+      push(ref(rtdb, `signals/${data.to}`), {
+        ...data,
+        event,
+        from: this.id,
+        fromUserId: this.user?.id || this.id,
+        fromName: this.user?.display_name || 'Guest',
+        ts: Date.now(),
+      }).catch(() => {});
+      return;
+    }
+
+    // Real-time WhatsApp chat messages over RTDB!
+    if (event === 'chat_message') {
+      const convId = data.conversationId || 'region-plaza-1';
+      const msgRef = push(ref(rtdb, `chat/${convId}`));
+      const msg = {
+        id: msgRef.key || `m-${Date.now()}`,
+        conversation_id: convId,
+        sender_id: this.user?.id || this.id,
+        sender_name: this.user?.display_name || 'Guest',
+        body: String(data.body || '').slice(0, 1200),
+        created_at: new Date().toISOString(),
+        type: data.type || 'group',
+      };
+      set(msgRef, msg).catch(() => {});
+    }
+  }
+
+  disconnect() {
+    this.connected = false;
+    if (this.myCircleId) {
+      const cid = this.myCircleId;
+      const mSet = this.circleMemberCache.get(cid);
+      remove(ref(rtdb, `circles/${cid}/members/${this.id}`)).catch(() => {});
+      if (!mSet || (mSet.size <= 1 && mSet.has(this.id))) {
+        remove(ref(rtdb, `circles/${cid}`)).catch(() => {});
+      }
+    }
+    remove(ref(rtdb, `presence/${this.id}`)).catch(() => {});
+    remove(ref(rtdb, `invites/${this.id}`)).catch(() => {});
+    remove(ref(rtdb, `signals/${this.id}`)).catch(() => {});
+    this.refs.forEach((r) => off(r));
+    this.refs = [];
+    this.fire('disconnect');
+  }
+}

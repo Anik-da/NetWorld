@@ -1,0 +1,1235 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { useEffect, useRef } from 'react';
+import { WorldManager, type WorldPosition } from '@/world/WorldManager';
+import { preloadAllModels, disposeGroup } from '@/world/assetLoader';
+import {
+  buildConnectedCampus,
+  createSlideCanvasTexture,
+  detectCurrentIsland,
+  getGroundHeight,
+  CAMPUS_ISLANDS,
+  ISLAND_SPACING,
+  type ColliderBox,
+  type SeatSpot,
+} from './chunks/RegionChunk';
+import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
+import { updateGardenLife, type AnimatedCritter } from './GardenLife';
+import { createAvatar, updateAvatar } from './Avatar';
+import { ProximityVoiceManager } from '@/lib/proximityVoice';
+import { useStore } from '@/lib/store';
+import { useToast } from '@/components/ui/Toast';
+
+export type CameraMode = 'follow' | 'aerial' | 'stage';
+
+const MOVE_SPEED = 6.2;
+const RUN_SPEED = 11.5;
+const TURN_SPEED = 2.45;
+const AVATAR_RADIUS = 0.42;
+const HUDDLE_RADIUS = 8.5;
+
+function createGoldenSkyDome(): THREE.Mesh {
+  const geo = new THREE.SphereGeometry(320, 36, 22);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      topColor: { value: new THREE.Color('#1a3a5e') },
+      midColor: { value: new THREE.Color('#4f7fa3') },
+      horizonColor: { value: new THREE.Color('#f0c89c') },
+      sunDir: { value: new THREE.Vector3(-0.48, 0.22, -0.84).normalize() },
+      sunColor: { value: new THREE.Color('#ffe8c2') },
+    },
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 midColor;
+      uniform vec3 horizonColor;
+      uniform vec3 sunDir;
+      uniform vec3 sunColor;
+      varying vec3 vWorldDir;
+      void main() {
+        float h = vWorldDir.y;
+        vec3 col = mix(horizonColor, midColor, smoothstep(-0.02, 0.22, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+        // Soft golden setting sun halo + crisp disc
+        float sDot = max(dot(normalize(vWorldDir), sunDir), 0.0);
+        col += sunColor * pow(sDot, 16.0) * 0.48;
+        col += vec3(1.0, 0.96, 0.88) * smoothstep(0.9965, 0.9990, sDot) * 1.4;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
+/**
+ * Distant misty coastal mountain silhouettes & neighbor Solarium island hints on the horizon.
+ */
+function createDistantHorizon(): THREE.Group {
+  const g = new THREE.Group();
+  const ridgeMat = new THREE.MeshStandardMaterial({
+    color: 0x5c7185,
+    roughness: 0.95,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.55,
+  });
+  const peaks: Array<[number, number, number, number, number]> = [
+    [-210, -220, 74, 42, 52],
+    [-110, -255, 88, 52, 60],
+    [155, -240, 82, 38, 55],
+    [245, -110, 68, 34, 62],
+    [-250, 95, 76, 36, 56],
+    [185, 225, 84, 40, 50],
+  ];
+  peaks.forEach(([x, z, r, h, s]) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), ridgeMat);
+    m.position.set(x, h * 0.32 - 3.5, z);
+    m.scale.set(1.3, 0.75, s / r);
+    g.add(m);
+  });
+
+  return g;
+}
+
+function collides(x: number, z: number, boxes: ColliderBox[]) {
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (x + AVATAR_RADIUS > b.minX && x - AVATAR_RADIUS < b.maxX && z + AVATAR_RADIUS > b.minZ && z - AVATAR_RADIUS < b.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function safeParseColors(raw?: string): string[] {
+  if (!raw) return ['#283645', '#d4a373'];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length ? parsed : ['#283645', '#d4a373'];
+  } catch {
+    return ['#283645', '#d4a373'];
+  }
+}
+
+interface HuddleMember {
+  socketId: string;
+  userId: string;
+  display_name: string;
+  speaking?: boolean;
+  muted?: boolean;
+}
+
+interface World3DProps {
+  token: string;
+  user: any;
+  cameraMode?: CameraMode;
+  onManagerReady?: (wm: WorldManager, voice: ProximityVoiceManager | null) => void;
+  onHuddleChange?: (members: HuddleMember[]) => void;
+  stageStream?: MediaStream | null;
+}
+
+export default function World3D({
+  token,
+  user,
+  cameraMode = 'follow',
+  onManagerReady,
+  onHuddleChange,
+  stageStream,
+}: World3DProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number>(0);
+  const chunkGroupsRef = useRef<Map<string, THREE.Group>>(new Map());
+  const chunkCollidersRef = useRef<Map<string, ColliderBox[]>>(new Map());
+  const allCollidersRef = useRef<ColliderBox[]>([]);
+  const avatarMeshesRef = useRef<Map<string, THREE.Group>>(new Map());
+  const remoteTargetsRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number; animation: string }>>(new Map());
+  const animatedWaterRef = useRef<THREE.Mesh[]>([]);
+  const swayingTreesRef = useRef<THREE.Object3D[]>([]);
+  const crittersRef = useRef<AnimatedCritter[]>([]);
+  const seatsRef = useRef<SeatSpot[]>([]);
+  const activeSeatRef = useRef<SeatSpot | null>(null);
+  const heldCritterRef = useRef<AnimatedCritter | null>(null);
+  const promptSigRef = useRef('');
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const circleMeshesRef = useRef<Map<string, THREE.Group>>(new Map());
+  const stageScreenRef = useRef<THREE.Mesh | null>(null);
+  const defaultStageMatRef = useRef<THREE.Material | null>(null);
+  const currentIslandIdRef = useRef('region-plaza-1');
+  const lastOceanProxRef = useRef(-1);
+  const voiceRef = useRef<ProximityVoiceManager | null>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
+  const cameraModeRef = useRef<CameraMode>(cameraMode);
+  cameraModeRef.current = cameraMode;
+  const huddleSigRef = useRef('');
+
+  const { add: toast } = useToast();
+  const activeEvent = useStore((s) => s.activeEvent);
+
+  const inputRef = useRef({
+    keys: {} as Record<string, boolean>,
+    yaw: 0,
+    targetYaw: 0,
+    pitch: 0.28,
+    targetPitch: 0.28,
+    distance: 6.4,
+    targetDistance: 6.4,
+    dragging: false,
+    downX: 0,
+    downY: 0,
+    downTime: 0,
+    lastX: 0,
+    lastY: 0,
+    lastOrbitMs: 0,
+    pointerLocked: false,
+    walkTarget: null as { x: number; z: number } | null,
+  });
+
+  // Update 3D conference stage screen — SHARP un-mipmapped un-bloomed VideoTexture for crisp text!
+  useEffect(() => {
+    const screen = stageScreenRef.current;
+    if (!screen) return;
+    if (!defaultStageMatRef.current) {
+      defaultStageMatRef.current = screen.material as THREE.Material;
+    }
+
+    if (stageStream) {
+      const video = document.createElement('video');
+      video.srcObject = stageStream;
+      video.muted = true;
+      video.playsInline = true;
+      video.play().catch(() => {});
+
+      const vtex = new THREE.VideoTexture(video);
+      vtex.generateMipmaps = false;
+      vtex.minFilter = THREE.LinearFilter;
+      vtex.magFilter = THREE.LinearFilter;
+      vtex.colorSpace = THREE.SRGBColorSpace;
+      vtex.anisotropy = rendererRef.current ? rendererRef.current.capabilities.getMaxAnisotropy() : 8;
+      vtex.needsUpdate = true;
+
+      // MeshBasicMaterial with toneMapped:false keeps shared screen text razor-sharp & zero bloom haze!
+      const sharpMat = new THREE.MeshBasicMaterial({
+        map: vtex,
+        toneMapped: false,
+      });
+      screen.material = sharpMat;
+
+      return () => {
+        sharpMat.dispose();
+        vtex.dispose();
+        video.srcObject = null;
+        if (defaultStageMatRef.current) screen.material = defaultStageMatRef.current;
+      };
+    }
+
+    const tex = createSlideCanvasTexture(
+      activeEvent?.slide_title || activeEvent?.title || 'Welcome to The Solarium',
+      activeEvent?.slide_body || activeEvent?.description || 'Live Keynotes · Screen Broadcast · Audience Q&A · Walk freely across all 5 islands.',
+      Boolean(activeEvent?.is_live)
+    );
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    screen.material = mat;
+    return () => {
+      mat.dispose();
+      tex.dispose();
+    };
+  }, [activeEvent, stageStream]);
+
+  useEffect(() => {
+    if (!token || !containerRef.current) return;
+    const container = containerRef.current;
+
+    preloadAllModels().catch(() => {});
+
+    const uTime = { value: 0 };
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2('#c4b49f', 0.0020);
+    scene.add(createGoldenSkyDome());
+    const oceanMesh = createCoastalOcean(uTime);
+    scene.add(oceanMesh);
+    const mistLayer = createVolumetricMistLayer(uTime);
+    scene.add(mistLayer);
+    scene.add(createDistantHorizon());
+    const gpuParticles = createGPUParticles(uTime, 1800);
+    scene.add(gpuParticles);
+
+    // Grounding ring directly beneath the local player's feet (smooth, clear spatial anchor)
+    const selfRingGeo = new THREE.RingGeometry(0.56, 0.70, 48);
+    selfRingGeo.rotateX(-Math.PI / 2);
+    const selfRing = new THREE.Mesh(
+      selfRingGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf4e7d0, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    selfRing.position.y = 0.05;
+    scene.add(selfRing);
+
+    // Click-to-walk destination indicator ring on floor
+    const destRingGeo = new THREE.RingGeometry(0.32, 0.46, 36);
+    destRingGeo.rotateX(-Math.PI / 2);
+    const destRingMat = new THREE.MeshBasicMaterial({
+      color: 0xe6be82,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    const destRing = new THREE.Mesh(destRingGeo, destRingMat);
+    destRing.position.y = 0.06;
+    scene.add(destRing);
+
+    // Dynamic warm champagne-gold Proximity Huddle Ring on the terrace floor
+    const huddleRingGeo = new THREE.RingGeometry(0.95, 1.0, 56);
+    huddleRingGeo.rotateX(-Math.PI / 2);
+    const huddleRingMat = new THREE.MeshBasicMaterial({
+      color: 0xe6be82,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    const huddleRing = new THREE.Mesh(huddleRingGeo, huddleRingMat);
+    huddleRing.position.y = 0.06;
+    scene.add(huddleRing);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.62;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    rendererRef.current = renderer;
+    container.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.45;
+    pmrem.dispose();
+
+    // Rich Golden-Hour Coastal Lighting Rig (calibrated for crisp contrast & zero glare)
+    const hemi = new THREE.HemisphereLight(0x9ec4e6, 0x5c5042, 0.42);
+    scene.add(hemi);
+
+    // Soft Directional Shadows (PCF + blur radius + normal bias)
+    const sun = new THREE.DirectionalLight(0xffdcb0, 1.35);
+    sun.position.set(-42, 34, -52);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
+    sun.shadow.radius = 3.5;
+    sun.shadow.camera.near = 5;
+    sun.shadow.camera.far = 160;
+    sun.shadow.camera.left = -45;
+    sun.shadow.camera.right = 45;
+    sun.shadow.camera.top = 45;
+    sun.shadow.camera.bottom = -45;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.025;
+    scene.add(sun);
+
+    const coolFill = new THREE.DirectionalLight(0x7caad6, 0.38);
+    coolFill.position.set(36, 26, 40);
+    scene.add(coolFill);
+
+    const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.1, 600);
+
+    // Post-processing Pipeline: RenderPass -> Emissive Bloom -> ACES Filmic OutputPass
+    const composer = new EffectComposer(renderer);
+    composer.setSize(container.clientWidth, container.clientHeight);
+    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(container.clientWidth, container.clientHeight),
+      0.06, // delicate HDR-only glow (zero milky glare over stone, roofs, or suits)
+      0.30, // tight natural scatter radius
+      1.85  // high threshold so only bright HDR emissives & sun glint bloom
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // Build ALL 5 physically connected islands + 4 ocean promenade bridges in one unified world!
+    const campus = buildConnectedCampus(uTime);
+    scene.add(campus.group);
+    chunkGroupsRef.current.set('campus', campus.group);
+    allCollidersRef.current = campus.colliders;
+    stageScreenRef.current = campus.stageScreenMesh || null;
+    animatedWaterRef.current = campus.animatedWater;
+    swayingTreesRef.current = campus.swayingTrees;
+    crittersRef.current = campus.critters;
+    seatsRef.current = campus.seats;
+
+    const store = useStore.getState();
+    const manager = new WorldManager({
+      onConnectionChange: (connected) => store.setWorldConnected(connected),
+      onRegionJoined: (_regionId, region, redirectedFrom) => {
+        store.setCurrentRegion(region);
+        store.setRoom(region?.id || null);
+        if (redirectedFrom) {
+          toast({ title: `Directed to ${region.name}`, description: 'Previous area was at capacity.', variant: 'default' });
+        } else {
+          toast({ title: 'Welcome to The Solarium', description: 'All 5 islands are connected by ocean bridges — walk anywhere!', variant: 'success' });
+        }
+      },
+      onStateChange: (s) => {
+        store.setRemoteUsers(s.others as any);
+        store.setOnlineCount(s.onlineCount);
+        if (s.region) store.setCurrentRegion(s.region);
+      },
+      onRegionsUpdated: (stats) => {
+        if (stats?.regions) store.setRegions(stats.regions);
+      },
+      onRegionExpanded: ({ region }) => {
+        toast({ title: 'New coastal island opened', description: `${region.name} is ready.`, variant: 'success' });
+      },
+      onChatMessage: (msg) => store.addChatMessage(msg),
+      onNotification: (notif) => {
+        store.addNotification(notif);
+        toast({ title: notif.title, description: notif.body, variant: 'default' });
+      },
+      onEventUpdated: (ev) => {
+        if (ev?.is_live || store.activeEvent?.id === ev?.id) {
+          useStore.getState().setActiveEvent(ev);
+        }
+      },
+      onCallInvite: (data) => useStore.getState().setIncomingCall(data),
+      onCirclesUpdated: (circles) => {
+        const s = useStore.getState();
+        s.setCircles(circles);
+        const mySock = manager.getSocket()?.id;
+        const mine = mySock ? circles.find((c) => c.members?.includes(mySock)) : null;
+        s.setActiveCircleId(mine ? mine.id : null);
+      },
+      onError: (msg) => console.error('[WorldManager]', msg),
+    });
+
+    const isFirebaseOnly = token.startsWith('fb:');
+    manager.setToken(token, userRef.current);
+    // Connect ALWAYS: Realtime Database multiplayer on Firebase Hosting, Socket.IO on localhost!
+    manager.connect();
+
+    const sock = manager.getSocket();
+    if (sock) {
+      const voice = new ProximityVoiceManager(sock, ({ muted, speaking, nearbyCount, connectedPeers, failedPeers }) => {
+        const s = useStore.getState();
+        if (s.muted !== muted) s.setMuted(muted);
+        if (s.speaking !== speaking) s.setSpeaking(speaking);
+        if (s.nearbyVoiceCount !== nearbyCount) s.setNearbyVoiceCount(nearbyCount);
+        window.dispatchEvent(new CustomEvent('nw-voice-stats', { detail: { connectedPeers, failedPeers, nearbyCount } }));
+        manager.setVoiceState(muted, speaking);
+      });
+      voiceRef.current = voice;
+      onManagerReady?.(manager, voice);
+    } else {
+      onManagerReady?.(manager, null);
+    }
+
+    if (!isFirebaseOnly) {
+      fetch('/api/world/regions', { credentials: 'include' })
+        .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : null))
+        .then((d) => d?.regions && useStore.getState().setRegions(d.regions))
+        .catch(() => {});
+
+      fetch('/api/events', { credentials: 'include' })
+        .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : null))
+        .then((d) => {
+          const live = (d?.events || []).find((e: any) => e.is_live);
+          if (live) useStore.getState().setActiveEvent(live);
+        })
+        .catch(() => {});
+    }
+
+    const onResize = () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      composer.setSize(container.clientWidth, container.clientHeight);
+    };
+    const isTyping = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    };
+    const standUpFromSeat = (seat: SeatSpot) => {
+      const fwdX = Math.sin(seat.rotY);
+      const fwdZ = Math.cos(seat.rotY);
+      const rightX = Math.cos(seat.rotY);
+      const rightZ = -Math.sin(seat.rotY);
+      const candidates: Array<[number, number]> = [
+        [seat.x + fwdX * 0.92, seat.z + fwdZ * 0.92],
+        [seat.x + rightX * 1.78, seat.z + rightZ * 1.78],
+        [seat.x - rightX * 1.78, seat.z - rightZ * 1.78],
+        [seat.x - fwdX * 1.25, seat.z - fwdZ * 1.25],
+        [seat.x + fwdX * 2.2, seat.z + fwdZ * 2.2],
+      ];
+      let ex = seat.x + rightX * 1.85;
+      let ez = seat.z + rightZ * 1.85;
+      for (const [cx, cz] of candidates) {
+        if (!collides(cx, cz, allCollidersRef.current)) {
+          ex = cx;
+          ez = cz;
+          break;
+        }
+      }
+      const gy = getGroundHeight(ex, ez);
+      activeSeatRef.current = null;
+      manager.updatePosition({ x: ex, y: gy, z: ez }, { x: 0, y: seat.rotY, z: 0 }, 'idle');
+      return { x: ex, y: gy, z: ez };
+    };
+
+    const doInteract = (kind: 'primary' | 'hold') => {
+      const curPos = manager.getState().position || { x: 0, y: 0, z: 14 };
+      if (kind === 'hold') {
+        if (heldCritterRef.current) {
+          // Gently set down carried pet right in front of player!
+          const pet = heldCritterRef.current;
+          pet.held = false;
+          pet.x = curPos.x;
+          pet.z = curPos.z;
+          pet.centerX = curPos.x;
+          pet.centerZ = curPos.z;
+          pet.targetX = curPos.x;
+          pet.targetZ = curPos.z;
+          pet.homeMinX = curPos.x - 16;
+          pet.homeMaxX = curPos.x + 16;
+          pet.homeMinZ = curPos.z - 16;
+          pet.homeMaxZ = curPos.z + 16;
+          pet.baseY = getGroundHeight(curPos.x, curPos.z);
+          pet.fleeUntil = 0;
+          pet.pauseUntil = 0;
+          pet.happyUntil = performance.now() * 0.001 + 2.4;
+          heldCritterRef.current = null;
+          toast({ title: `Set down ${pet.label}`, description: 'It loves exploring with you!', variant: 'success' });
+          return;
+        }
+        // Pick up nearest land critter within 3.6m!
+        let best: AnimatedCritter | null = null;
+        let bestD = 3.6;
+        for (const c of crittersRef.current) {
+          if (c.kind !== 'bunny' && c.kind !== 'pup' && c.kind !== 'duck') continue;
+          const d = Math.hypot(c.group.position.x - curPos.x, c.group.position.z - curPos.z);
+          if (d < bestD) { bestD = d; best = c; }
+        }
+        if (best) {
+          best.held = true;
+          best.fleeUntil = 0;
+          best.pauseUntil = 0;
+          heldCritterRef.current = best;
+          toast({ title: `Holding ${best.label}!`, description: 'Walk anywhere with your friend · Press F to set down.', variant: 'success' });
+        }
+        return;
+      }
+
+      // Primary action [E]: Stand up cleanly OUTSIDE the seat's collider if seated!
+      if (activeSeatRef.current) {
+        standUpFromSeat(activeSeatRef.current);
+        return;
+      }
+      let bestPet: AnimatedCritter | null = null;
+      let bestPetD = 3.6;
+      for (const c of crittersRef.current) {
+        if (c.kind !== 'bunny' && c.kind !== 'pup' && c.kind !== 'duck') continue;
+        const d = Math.hypot(c.group.position.x - curPos.x, c.group.position.z - curPos.z);
+        if (d < bestPetD) { bestPetD = d; bestPet = c; }
+      }
+      if (bestPet) {
+        bestPet.happyUntil = performance.now() * 0.001 + 3.8;
+        bestPet.fleeUntil = 0;
+        bestPet.pauseUntil = 0;
+        manager.triggerGesture('wave');
+        setTimeout(() => {
+          if (manager.getState().animation === 'wave') manager.triggerGesture('idle');
+        }, 1800);
+        toast({ title: `You petted the ${bestPet.label}! ❤️`, variant: 'success' });
+        return;
+      }
+
+      let bestSeat: SeatSpot | null = null;
+      let bestSeatD = 2.8;
+      for (const s of seatsRef.current) {
+        const d = Math.hypot(s.x - curPos.x, s.z - curPos.z);
+        if (d < bestSeatD) { bestSeatD = d; bestSeat = s; }
+      }
+      if (bestSeat) {
+        activeSeatRef.current = bestSeat;
+        inputRef.current.walkTarget = null;
+        manager.updatePosition({ x: bestSeat.x, y: bestSeat.y, z: bestSeat.z }, { x: 0, y: bestSeat.rotY, z: 0 }, 'sit');
+        toast({ title: `Sitting on ${bestSeat.label}`, description: 'Press E or move with WASD to stand up.', variant: 'default' });
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
+      inputRef.current.keys[e.code] = true;
+      if (e.code === 'KeyL') {
+        if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+        else renderer.domElement.requestPointerLock();
+      } else if (e.code === 'KeyE') {
+        doInteract('primary');
+      } else if (e.code === 'KeyF') {
+        doInteract('hold');
+      }
+    };
+    const onInteractEvent = (e: Event) => {
+      const kind = (e as CustomEvent<'primary' | 'hold'>).detail;
+      if (kind) doInteract(kind);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      inputRef.current.keys[e.code] = false;
+    };
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPt = new THREE.Vector3();
+
+    const isWalkablePoint = (x: number, z: number) => {
+      // Inside any of the 5 islands (26m half-size)
+      for (const isl of CAMPUS_ISLANDS) {
+        if (Math.abs(x - isl.cx) <= 25.0 && Math.abs(z - isl.cz) <= 25.0) return true;
+      }
+      // On any of the 4 ocean promenade bridges (width 7.6m)
+      if (Math.abs(x) <= 3.4 && Math.abs(z) <= ISLAND_SPACING - 24) return true;
+      if (Math.abs(z) <= 3.4 && Math.abs(x) <= ISLAND_SPACING - 24) return true;
+      return false;
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      inputRef.current.dragging = true;
+      inputRef.current.downX = e.clientX;
+      inputRef.current.downY = e.clientY;
+      inputRef.current.downTime = performance.now();
+      inputRef.current.lastX = e.clientX;
+      inputRef.current.lastY = e.clientY;
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      const inp = inputRef.current;
+      const moved = Math.hypot(e.clientX - inp.downX, e.clientY - inp.downY);
+      const held = performance.now() - inp.downTime;
+      inp.dragging = false;
+
+      // Short left-click on floor = smooth click-to-walk destination!
+      if (!inp.pointerLocked && cameraModeRef.current === 'follow' && e.button === 0 && moved < 5 && held < 300) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+        const curY = manager.getState().position?.y || 0;
+        groundPlane.constant = -curY;
+        if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
+          if (isWalkablePoint(hitPt.x, hitPt.z) && !collides(hitPt.x, hitPt.z, allCollidersRef.current)) {
+            inp.walkTarget = { x: hitPt.x, z: hitPt.z };
+            destRing.position.set(hitPt.x, getGroundHeight(hitPt.x, hitPt.z) + 0.06, hitPt.z);
+            destRingMat.opacity = 0.85;
+          }
+        }
+      }
+    };
+    const onDblClick = () => {
+      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+      else renderer.domElement.requestPointerLock();
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      const inp = inputRef.current;
+      if (inp.pointerLocked) {
+        inp.targetYaw -= e.movementX * 0.0028;
+        inp.targetPitch = Math.max(-0.04, Math.min(1.08, inp.targetPitch + e.movementY * 0.0022));
+        inp.lastOrbitMs = performance.now();
+      } else if (inp.dragging) {
+        const dx = e.clientX - inp.lastX;
+        const dy = e.clientY - inp.lastY;
+        inp.lastX = e.clientX;
+        inp.lastY = e.clientY;
+        if (Math.hypot(dx, dy) > 0.5) {
+          inp.targetYaw -= dx * 0.0055;
+          inp.targetPitch = Math.max(-0.04, Math.min(1.08, inp.targetPitch + dy * 0.004));
+          inp.lastOrbitMs = performance.now();
+        }
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + e.deltaY * 0.008));
+    };
+    const onZoomEvent = (e: Event) => {
+      const delta = (e as CustomEvent<number>).detail || 0;
+      inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + delta));
+    };
+    const onLockChange = () => {
+      inputRef.current.pointerLocked = document.pointerLockElement === renderer.domElement;
+      window.dispatchEvent(new CustomEvent('nw-pointerlock', { detail: inputRef.current.pointerLocked }));
+    };
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('nw-zoom', onZoomEvent);
+    const onTeleportEvent = (e: Event) => {
+      const tgt = (e as CustomEvent<{ x: number; z: number }>).detail;
+      if (!tgt) return;
+      activeSeatRef.current = null;
+      inputRef.current.walkTarget = null;
+      const gy = getGroundHeight(tgt.x, tgt.z);
+      manager.updatePosition({ x: tgt.x, y: gy, z: tgt.z }, { x: 0, y: Math.PI, z: 0 }, 'idle');
+    };
+    window.addEventListener('nw-interact', onInteractEvent);
+    window.addEventListener('nw-teleport', onTeleportEvent);
+    renderer.domElement.addEventListener('mousedown', onMouseDown);
+    renderer.domElement.addEventListener('dblclick', onDblClick);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('mousemove', onMouseMove);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+    document.addEventListener('pointerlockchange', onLockChange);
+
+    let last = performance.now();
+    let voiceTick = 0;
+
+    function loop(now: number) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const elapsed = now * 0.001;
+
+      // Animate calm Gerstner waves, caustics, GPU particles, breeze, interactive animals & pond koi fish
+      uTime.value = elapsed;
+      const curForPets = manager.getState();
+      const petPos = curForPets.position || { x: 0, y: 0, z: 14 };
+      const petRunning = Boolean(inputRef.current.keys['ShiftLeft'] || inputRef.current.keys['ShiftRight']);
+      updateGardenLife(crittersRef.current, elapsed, dt, petPos, curForPets.rotation?.y ?? Math.PI, petRunning);
+      // Pure GPU shader particles animate automatically via uTime — zero CPU loop!
+      for (const tree of swayingTreesRef.current) {
+        const ph = tree.userData?.phase || 0;
+        tree.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.018;
+      }
+      for (const w of animatedWaterRef.current) {
+        w.position.y = (w.geometry.type === 'CircleGeometry' ? 0.43 : 0.26) + Math.sin(elapsed * 1.4) * 0.008;
+      }
+
+      const inp = inputRef.current;
+      const { keys } = inp;
+      const running = keys['ShiftLeft'] || keys['ShiftRight'];
+      const curState = manager.getState();
+      const pos: WorldPosition = { ...(curState.position || { x: 0, y: 0, z: 14 }) };
+      let rotY = curState.rotation?.y ?? Math.PI;
+      let anim = curState.animation || 'idle';
+
+      // Keyboard steering: W/S walk forward/back, A/D turn smoothly (just like the reference feel!)
+      const forwardIn = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      const turnIn = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+      const manualInput = forwardIn !== 0 || turnIn !== 0;
+      if (manualInput) {
+        inp.walkTarget = null;
+        if (activeSeatRef.current) {
+          const out = standUpFromSeat(activeSeatRef.current);
+          pos.x = out.x;
+          pos.y = out.y;
+          pos.z = out.z;
+        }
+      }
+
+      let movingNow = false;
+      const speed = (running ? RUN_SPEED : MOVE_SPEED) * dt;
+      const limit = ISLAND_SPACING + 25;
+
+      if (manualInput) {
+        if (turnIn !== 0) {
+          rotY += turnIn * TURN_SPEED * dt;
+        }
+        if (forwardIn !== 0) {
+          const fx = Math.sin(rotY) * forwardIn;
+          const fz = Math.cos(rotY) * forwardIn;
+          const candX = Math.max(-limit, Math.min(limit, pos.x + fx * speed));
+          const candZ = Math.max(-limit, Math.min(limit, pos.z + fz * speed));
+          if (!collides(candX, pos.z, allCollidersRef.current)) pos.x = candX;
+          if (!collides(pos.x, candZ, allCollidersRef.current)) pos.z = candZ;
+          anim = running ? 'run' : 'walk';
+          movingNow = true;
+        } else if (anim === 'walk' || anim === 'run') {
+          anim = 'idle';
+        }
+      } else if (inp.walkTarget) {
+        const dx = inp.walkTarget.x - pos.x;
+        const dz = inp.walkTarget.z - pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= 0.35) {
+          inp.walkTarget = null;
+          anim = 'idle';
+        } else {
+          const autoRun = running || dist > 11.0;
+          const step = Math.min(dist, (autoRun ? RUN_SPEED : MOVE_SPEED) * dt);
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const candX = Math.max(-limit, Math.min(limit, pos.x + nx * step));
+          const candZ = Math.max(-limit, Math.min(limit, pos.z + nz * step));
+          const movedX = !collides(candX, pos.z, allCollidersRef.current);
+          const movedZ = !collides(pos.x, candZ, allCollidersRef.current);
+          if (movedX) pos.x = candX;
+          if (movedZ) pos.z = candZ;
+          if (!movedX && !movedZ) {
+            inp.walkTarget = null;
+            anim = 'idle';
+          } else {
+            const targetRot = Math.atan2(nx, nz);
+            let diff = targetRot - rotY;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            rotY += diff * (1 - Math.exp(-12 * dt));
+            anim = autoRun ? 'run' : 'walk';
+            movingNow = true;
+          }
+        }
+      } else if (anim === 'walk' || anim === 'run') {
+        anim = 'idle';
+      }
+
+      // Snap cleanly onto active chair/sofa/bench if seated!
+      if (activeSeatRef.current) {
+        pos.x = activeSeatRef.current.x;
+        pos.y = activeSeatRef.current.y;
+        pos.z = activeSeatRef.current.z;
+        rotY = activeSeatRef.current.rotY;
+        anim = 'sit';
+      } else {
+        // Unified elevation sampling across all 5 islands & elevated plinths
+        const groundY = getGroundHeight(pos.x, pos.z);
+        pos.y = THREE.MathUtils.lerp(pos.y, groundY, 1 - Math.exp(-14 * dt));
+      }
+
+      // Emit crisp floating interaction prompt for nearby Chair/Sofa/Bench or cute Animal (zero render spam!)
+      if (voiceTick % 8 === 0) {
+        let prompt: { kind: 'seat' | 'pet' | 'holding' | 'seated'; label: string } | null = null;
+        if (activeSeatRef.current) {
+          prompt = { kind: 'seated', label: `Stand up from ${activeSeatRef.current.label}` };
+        } else if (heldCritterRef.current) {
+          prompt = { kind: 'holding', label: `Set down ${heldCritterRef.current.label}` };
+        } else {
+          let nearPet: AnimatedCritter | null = null;
+          let nearPetD = 3.5;
+          for (const c of crittersRef.current) {
+            if (c.kind !== 'bunny' && c.kind !== 'pup' && c.kind !== 'duck') continue;
+            const d = Math.hypot(c.group.position.x - pos.x, c.group.position.z - pos.z);
+            if (d < nearPetD) { nearPetD = d; nearPet = c; }
+          }
+          if (nearPet) {
+            prompt = { kind: 'pet', label: nearPet.label };
+          } else {
+            let nearSeat: SeatSpot | null = null;
+            let nearSeatD = 2.7;
+            for (const s of seatsRef.current) {
+              const d = Math.hypot(s.x - pos.x, s.z - pos.z);
+              if (d < nearSeatD) { nearSeatD = d; nearSeat = s; }
+            }
+            if (nearSeat) prompt = { kind: 'seat', label: nearSeat.label };
+          }
+        }
+        const sig = prompt ? `${prompt.kind}:${prompt.label}` : '';
+        if (sig !== promptSigRef.current) {
+          promptSigRef.current = sig;
+          window.dispatchEvent(new CustomEvent('nw-prompt', { detail: prompt }));
+        }
+      }
+
+      // Keep crisp self ground ring beneath player & animate click-to-walk target ring
+      selfRing.position.set(pos.x, pos.y + 0.05, pos.z);
+      if (inp.walkTarget) {
+        const pulse = 1.0 + Math.sin(elapsed * 5.0) * 0.14;
+        destRing.scale.set(pulse, 1, pulse);
+        destRingMat.opacity = THREE.MathUtils.lerp(destRingMat.opacity, 0.8, 1 - Math.exp(-8 * dt));
+      } else {
+        destRingMat.opacity = THREE.MathUtils.lerp(destRingMat.opacity, 0.0, 1 - Math.exp(-10 * dt));
+      }
+
+      // Keep crisp sun shadows centered around the player as they cross bridges
+      sun.position.set(pos.x - 42, 36, pos.z - 52);
+      sun.target.position.set(pos.x, 0, pos.z);
+      sun.target.updateMatrixWorld();
+
+      // Auto-update top-left HUD pill & crossfade 5-island music smoothly when crossing bridges
+      const activeIsl = detectCurrentIsland(pos.x, pos.z);
+
+      // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
+      if (voiceTick % 10 === 0) {
+        const onBridge =
+          (Math.abs(pos.x) <= 4.6 && Math.abs(pos.z) >= 24 && Math.abs(pos.z) <= ISLAND_SPACING - 24) ||
+          (Math.abs(pos.z) <= 4.6 && Math.abs(pos.x) >= 24 && Math.abs(pos.x) <= ISLAND_SPACING - 24);
+        let prox = 0;
+        if (onBridge) {
+          prox = 1.0;
+        } else {
+          const edgeDist = Math.max(
+            0,
+            26.0 - Math.max(Math.abs(pos.x - activeIsl.cx), Math.abs(pos.z - activeIsl.cz))
+          );
+          // Smoothly audible within ~15m of any shoreline edge, fullest right at the glass balustrade
+          prox = Math.max(0, Math.min(1, 1.0 - edgeDist / 15.0));
+        }
+        if (Math.abs(prox - lastOceanProxRef.current) > 0.04) {
+          lastOceanProxRef.current = prox;
+          window.dispatchEvent(new CustomEvent('nw-ocean', { detail: prox }));
+        }
+      }
+
+      if (activeIsl.id !== currentIslandIdRef.current) {
+        currentIslandIdRef.current = activeIsl.id;
+        window.dispatchEvent(new CustomEvent('nw-island', { detail: activeIsl.type }));
+        const s = useStore.getState();
+        const matched = s.regions.find((r) => r.id === activeIsl.id);
+        s.setCurrentRegion(
+          matched || {
+            id: activeIsl.id,
+            name: activeIsl.name,
+            type: activeIsl.type,
+            capacity: 50,
+            population: s.onlineCount,
+            occupancy: s.onlineCount / 50,
+            worldX: activeIsl.cx,
+            worldZ: activeIsl.cz,
+            hasCapacity: true,
+          }
+        );
+      }
+
+      manager.updatePosition(pos, { x: 0, y: rotY, z: 0 }, anim);
+
+      // Smooth auto-follow chase camera: swing gently behind the character's back when walking/turning!
+      const idleFromOrbit = performance.now() - inp.lastOrbitMs > 750;
+      if (cameraModeRef.current === 'follow' && !inp.dragging && !inp.pointerLocked && idleFromOrbit && (movingNow || turnIn !== 0)) {
+        const behindYaw = rotY + Math.PI;
+        let yDiff = behindYaw - inp.targetYaw;
+        while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+        while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+        inp.targetYaw += yDiff * (1 - Math.exp(-4.6 * dt));
+      }
+
+      // Framerate-independent exponential damping on yaw, pitch & zoom distance
+      let dYawSmooth = inp.targetYaw - inp.yaw;
+      while (dYawSmooth > Math.PI) dYawSmooth -= Math.PI * 2;
+      while (dYawSmooth < -Math.PI) dYawSmooth += Math.PI * 2;
+      inp.yaw += dYawSmooth * (1 - Math.exp(-10 * dt));
+      inp.pitch = THREE.MathUtils.lerp(inp.pitch, inp.targetPitch, 1 - Math.exp(-10 * dt));
+      inp.distance = THREE.MathUtils.lerp(inp.distance, inp.targetDistance, 1 - Math.exp(-9 * dt));
+
+      const { yaw, pitch, distance } = inp;
+
+      // Camera modes: Explore (over-the-shoulder chase) / Aerial / Stage
+      const mode = cameraModeRef.current;
+      let tgtCamPos: THREE.Vector3;
+      let tgtLook: THREE.Vector3;
+      if (mode === 'aerial') {
+        tgtCamPos = new THREE.Vector3(
+          Math.sin(yaw * 0.5 + 0.65) * 112,
+          72,
+          Math.cos(yaw * 0.5 + 0.65) * 112
+        );
+        tgtLook = new THREE.Vector3(0, 0, 0);
+      } else if (mode === 'stage') {
+        const conf = CAMPUS_ISLANDS.find((i) => i.type === 'conference')!;
+        tgtCamPos = new THREE.Vector3(conf.cx, 4.3, conf.cz - 2.5);
+        tgtLook = new THREE.Vector3(conf.cx, 4.2, conf.cz - 15.6);
+      } else {
+        // Place look target slightly ahead of character so avatar sits cleanly in lower-third
+        const aheadX = Math.sin(rotY) * 1.4;
+        const aheadZ = Math.cos(rotY) * 1.4;
+        tgtCamPos = new THREE.Vector3(
+          pos.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+          Math.max(1.2, pos.y + 1.85 + Math.sin(pitch) * distance),
+          pos.z + Math.cos(yaw) * Math.cos(pitch) * distance
+        );
+        tgtLook = new THREE.Vector3(pos.x + aheadX * 0.35, pos.y + 1.65, pos.z + aheadZ * 0.35);
+      }
+      camera.position.lerp(tgtCamPos, 1 - Math.exp(-8 * dt));
+      camera.lookAt(tgtLook);
+
+      // Sync & smoothly interpolate avatars (with seamless local player fallback on Firebase-only hosting)
+      const localFallback =
+        !curState.me && userRef.current
+          ? {
+              socketId: 'local-me',
+              userId: userRef.current.id,
+              display_name: userRef.current.display_name || 'Explorer',
+              profession: userRef.current.profession,
+              position: pos,
+              rotation: { x: 0, y: rotY, z: 0 },
+              animation: anim,
+              avatar_colors: userRef.current.avatar_colors,
+              avatar_style: userRef.current.avatar_style || 'architect',
+              speaking: useStore.getState().speaking,
+              muted: useStore.getState().muted,
+            }
+          : null;
+      const allUsers = [...(curState.others || []), curState.me || localFallback].filter(Boolean) as any[];
+      const seenIds = new Set<string>();
+      for (const u of allUsers) {
+        seenIds.add(u.socketId);
+        let mesh = avatarMeshesRef.current.get(u.socketId);
+        if (!mesh) {
+          mesh = createAvatar({
+            socketId: u.socketId,
+            userId: u.userId,
+            displayName: u.display_name || 'Guest',
+            profession: u.profession,
+            position: u.position || { x: 0, y: 0, z: 14 },
+            rotation: u.rotation || { x: 0, y: 0, z: 0 },
+            animation: u.animation || 'idle',
+            colors: safeParseColors(u.avatar_colors),
+            style: u.avatar_style || 'default',
+            speaking: u.speaking,
+            muted: u.muted,
+          });
+          mesh.position.set(u.position?.x || 0, u.position?.y || 0, u.position?.z || 14);
+          scene.add(mesh);
+          avatarMeshesRef.current.set(u.socketId, mesh);
+        }
+
+        const isMe = (curState.me && u.socketId === curState.me.socketId) || u.socketId === 'local-me';
+        if (isMe) {
+          updateAvatar(mesh, {
+            position: pos,
+            rotation: { x: 0, y: rotY, z: 0 },
+            animation: anim,
+            style: u.avatar_style || userRef.current?.avatar_style || 'architect',
+            speaking: useStore.getState().speaking,
+            muted: useStore.getState().muted,
+          });
+        } else {
+          const tgt = remoteTargetsRef.current.get(u.socketId) || {
+            x: u.position?.x || 0,
+            y: u.position?.y || 0,
+            z: u.position?.z || 0,
+            yaw: u.rotation?.y || 0,
+            animation: u.animation || 'idle',
+          };
+          tgt.x = u.position?.x ?? tgt.x;
+          tgt.y = u.position?.y ?? tgt.y;
+          tgt.z = u.position?.z ?? tgt.z;
+          tgt.yaw = u.rotation?.y ?? tgt.yaw;
+          tgt.animation = u.animation || 'idle';
+          remoteTargetsRef.current.set(u.socketId, tgt);
+
+          const interpX = THREE.MathUtils.lerp(mesh.position.x, tgt.x, Math.min(1, dt * 10));
+          const interpZ = THREE.MathUtils.lerp(mesh.position.z, tgt.z, Math.min(1, dt * 10));
+          let dYaw = tgt.yaw - mesh.rotation.y;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          updateAvatar(mesh, {
+            position: { x: interpX, y: tgt.y, z: interpZ },
+            rotation: { x: 0, y: mesh.rotation.y + dYaw * Math.min(1, dt * 10), z: 0 },
+            animation: tgt.animation,
+            style: u.avatar_style || 'architect',
+            speaking: u.speaking,
+            muted: u.muted,
+          });
+        }
+      }
+
+      avatarMeshesRef.current.forEach((mesh, socketId) => {
+        if (!seenIds.has(socketId)) {
+          scene.remove(mesh);
+          avatarMeshesRef.current.delete(socketId);
+          remoteTargetsRef.current.delete(socketId);
+        }
+      });
+
+      // Dynamic Proximity Huddle Circle around local player + nearby group
+      const nearbyMembers = (curState.others || []).filter((o) => {
+        const dx = (o.position?.x || 0) - pos.x;
+        const dz = (o.position?.z || 0) - pos.z;
+        return Math.hypot(dx, dz) <= HUDDLE_RADIUS;
+      });
+      if (nearbyMembers.length > 0 && curState.me) {
+        let cx = pos.x;
+        let cz = pos.z;
+        nearbyMembers.forEach((o) => { cx += o.position.x; cz += o.position.z; });
+        cx /= nearbyMembers.length + 1;
+        cz /= nearbyMembers.length + 1;
+        let maxR = Math.hypot(pos.x - cx, pos.z - cz);
+        nearbyMembers.forEach((o) => {
+          maxR = Math.max(maxR, Math.hypot(o.position.x - cx, o.position.z - cz));
+        });
+        const ringR = Math.max(2.6, maxR + 1.5);
+        huddleRing.position.set(cx, 0.06, cz);
+        huddleRing.scale.lerp(new THREE.Vector3(ringR, 1, ringR), Math.min(1, dt * 8));
+        huddleRingMat.opacity = THREE.MathUtils.lerp(huddleRingMat.opacity, 0.55, Math.min(1, dt * 6));
+      } else {
+        huddleRingMat.opacity = THREE.MathUtils.lerp(huddleRingMat.opacity, 0.0, Math.min(1, dt * 6));
+      }
+
+      // Report huddle group changes without spamming React renders
+      const sig = nearbyMembers.map((m) => `${m.socketId}:${m.speaking ? 1 : 0}:${m.muted ? 1 : 0}`).sort().join(',');
+      if (sig !== huddleSigRef.current) {
+        huddleSigRef.current = sig;
+        onHuddleChange?.(
+          nearbyMembers.length > 0 && curState.me
+            ? [
+                { socketId: curState.me.socketId, userId: curState.me.userId, display_name: curState.me.display_name, speaking: useStore.getState().speaking, muted: useStore.getState().muted },
+                ...nearbyMembers.map((m) => ({ socketId: m.socketId, userId: m.userId, display_name: m.display_name, speaking: m.speaking, muted: m.muted })),
+              ]
+            : []
+        );
+      }
+
+      // Render physical glowing soundproof Voice Circle rings & labels
+      const activeCircles = useStore.getState().circles;
+      const seenCircleIds = new Set<string>();
+      for (const c of activeCircles) {
+        seenCircleIds.add(c.id);
+        if (!circleMeshesRef.current.has(c.id)) {
+          const cg = new THREE.Group();
+          const yGround = getGroundHeight(c.x, c.z);
+          cg.position.set(c.x, yGround + 0.08, c.z);
+
+          // Glowing floor perimeter ring
+          const ringGeo = new THREE.RingGeometry(c.radius - 0.16, c.radius, 56);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.72,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          cg.add(new THREE.Mesh(ringGeo, ringMat));
+
+          // Subtle translucent tinted soundproof floor disc
+          const discGeo = new THREE.CircleGeometry(c.radius - 0.16, 48);
+          discGeo.rotateX(-Math.PI / 2);
+          const discMat = new THREE.MeshBasicMaterial({
+            color: 0x10b981,
+            transparent: true,
+            opacity: 0.12,
+            depthWrite: false,
+          });
+          cg.add(new THREE.Mesh(discGeo, discMat));
+
+          // Translucent glass acoustic boundary wall rim
+          const wallGeo = new THREE.CylinderGeometry(c.radius, c.radius, 1.35, 48, 1, true);
+          const wallMat = new THREE.MeshBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.09,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          const wall = new THREE.Mesh(wallGeo, wallMat);
+          wall.position.y = 0.675;
+          cg.add(wall);
+
+          // Floating circle label
+          const lc = document.createElement('canvas');
+          lc.width = 384;
+          lc.height = 72;
+          const lctx = lc.getContext('2d')!;
+          lctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
+          lctx.beginPath();
+          lctx.roundRect(12, 10, 360, 52, 26);
+          lctx.fill();
+          lctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+          lctx.lineWidth = 2;
+          lctx.stroke();
+          lctx.fillStyle = '#ecfdf5';
+          lctx.font = '600 22px Inter, system-ui, sans-serif';
+          lctx.textAlign = 'center';
+          lctx.textBaseline = 'middle';
+          lctx.fillText(`🔒 ${c.name.slice(0, 18)}`, 192, 36);
+          const ltex = new THREE.CanvasTexture(lc);
+          ltex.colorSpace = THREE.SRGBColorSpace;
+          const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: false }));
+          spr.position.set(0, 2.75, 0);
+          spr.scale.set(2.8, 0.52, 1);
+          cg.add(spr);
+
+          scene.add(cg);
+          circleMeshesRef.current.set(c.id, cg);
+        }
+      }
+      circleMeshesRef.current.forEach((cg, cid) => {
+        if (!seenCircleIds.has(cid)) {
+          scene.remove(cg);
+          circleMeshesRef.current.delete(cid);
+        }
+      });
+
+      // Auto-join / auto-leave soundproof circle when walking inside/outside the ring
+      if (voiceTick % 12 === 0 && manager.getSocket()?.id) {
+        const myCurCircleId = useStore.getState().activeCircleId;
+        const standingIn = activeCircles.find((c) => Math.hypot(pos.x - c.x, pos.z - c.z) <= c.radius);
+        if (standingIn && standingIn.id !== myCurCircleId) {
+          manager.getRegionClient().joinCircle(standingIn.id);
+        } else if (!standingIn && myCurCircleId) {
+          const cur = activeCircles.find((c) => c.id === myCurCircleId);
+          // Grace margin (+0.5m) so players don't flicker right on the edge
+          if (!cur || Math.hypot(pos.x - cur.x, pos.z - cur.z) > cur.radius + 0.5) {
+            manager.getRegionClient().leaveCircle();
+          }
+        }
+      }
+
+      // Update Web Audio STRICTLY isolated to active private circle
+      voiceTick++;
+      if (voiceRef.current && voiceTick % 6 === 0) {
+        const st = useStore.getState();
+        const myCircle = st.activeCircleId ? st.circles.find((c) => c.id === st.activeCircleId) : null;
+        voiceRef.current.updateSpatialPositions(
+          pos,
+          yaw,
+          curState.others || [],
+          myCircle ? myCircle.id : null,
+          myCircle ? myCircle.members : []
+        );
+      }
+
+      composer.render();
+      rafRef.current = requestAnimationFrame(loop);
+    }
+
+    rafRef.current = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('nw-zoom', onZoomEvent);
+      window.removeEventListener('nw-interact', onInteractEvent);
+      window.removeEventListener('nw-teleport', onTeleportEvent);
+      renderer.domElement.removeEventListener('mousedown', onMouseDown);
+      renderer.domElement.removeEventListener('dblclick', onDblClick);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      document.removeEventListener('pointerlockchange', onLockChange);
+      voiceRef.current?.destroy();
+      voiceRef.current = null;
+      manager.disconnect();
+      composer.dispose();
+      envRT.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
+      chunkGroupsRef.current.forEach((g) => disposeGroup(g));
+      chunkGroupsRef.current.clear();
+      chunkCollidersRef.current.clear();
+      avatarMeshesRef.current.clear();
+    };
+  }, [token]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="fixed inset-0 bg-[#4f7fa3] overflow-hidden cursor-grab active:cursor-grabbing select-none"
+      title="Drag to orbit · Scroll to zoom · WASD / Arrows to walk · Shift to run"
+    />
+  );
+}

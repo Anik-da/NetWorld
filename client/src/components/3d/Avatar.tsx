@@ -1,0 +1,776 @@
+import * as THREE from 'three';
+import { getCharacterPreset, type CharacterPreset } from '@/lib/characters';
+import { injectSSSAndFresnelRim } from '@/world/shaders';
+
+export interface AvatarData {
+  socketId: string;
+  userId: string;
+  displayName: string;
+  profession?: string;
+  position: { x: number; y: number; z: number };
+  rotation: { x: number; y: number; z: number };
+  animation: string;
+  colors: string[];
+  style: string;
+  speaking?: boolean;
+  muted?: boolean;
+}
+
+/** Satin-gloss ABS toy-brick plastic material (balanced sheen, zero glare washout). */
+function absPlastic(color: string | number, rimStrength = 0.10): THREE.MeshPhysicalMaterial {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color),
+    roughness: 0.42,
+    metalness: 0.02,
+    clearcoat: 0.26,
+    clearcoatRoughness: 0.34,
+  });
+  injectSSSAndFresnelRim(mat as unknown as THREE.MeshStandardMaterial, {
+    sssColor: 0xffe8c2,
+    sssStrength: 0.02,
+    rimColor: 0xffe0b0,
+    rimStrength,
+    rimPower: 3.4,
+    cacheKey: `lego-abs-rim-${rimStrength}`,
+  });
+  return mat;
+}
+
+/** Draws crisp classic brick-minifigure facial print onto the front of the head cylinder. */
+function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = preset.skin;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Cylinder wrap centers front face around u = 0.5 (x = 256)
+  const cx = 256;
+  const eyeY = 112;
+  const eyeGap = 34;
+
+  // Expressive eyebrows
+  ctx.strokeStyle = '#1b1613';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  if (preset.expression === 'cool' || preset.expression === 'calm') {
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 16, eyeY - 26); ctx.lineTo(cx - eyeGap + 14, eyeY - 28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap - 14, eyeY - 28); ctx.lineTo(cx + eyeGap + 16, eyeY - 26); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 15, eyeY - 26); ctx.quadraticCurveTo(cx - eyeGap, eyeY - 38, cx - eyeGap + 15, eyeY - 28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap - 15, eyeY - 28); ctx.quadraticCurveTo(cx + eyeGap, eyeY - 38, cx + eyeGap + 15, eyeY - 26); ctx.stroke();
+  }
+
+  // Eyes
+  ctx.fillStyle = '#141414';
+  ctx.beginPath(); ctx.arc(cx - eyeGap, eyeY, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cx - eyeGap + 3, eyeY - 4, 3.8, 0, Math.PI * 2); ctx.fill();
+
+  if (preset.expression === 'wink') {
+    ctx.strokeStyle = '#141414';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(cx + eyeGap, eyeY + 2, 12, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#141414';
+    ctx.beginPath(); ctx.arc(cx + eyeGap, eyeY, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(cx + eyeGap + 3, eyeY - 4, 3.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Soft cheek blush dots
+  ctx.fillStyle = 'rgba(225, 95, 85, 0.25)';
+  ctx.beginPath(); ctx.ellipse(cx - 56, eyeY + 24, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + 56, eyeY + 24, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Mouth
+  ctx.strokeStyle = '#141414';
+  ctx.lineWidth = 7;
+  if (preset.expression === 'grin') {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, eyeY + 34, 28, 0.08 * Math.PI, 0.92 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (preset.expression === 'calm') {
+    ctx.beginPath();
+    ctx.arc(cx, eyeY + 28, 22, 0.22 * Math.PI, 0.78 * Math.PI);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(cx, eyeY + 26, 26, 0.16 * Math.PI, 0.84 * Math.PI);
+    ctx.stroke();
+  }
+
+  // Face-printed eyewear
+  if (preset.accessory === 'glasses') {
+    ctx.strokeStyle = '#3b2416';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(cx - eyeGap, eyeY, 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + eyeGap, eyeY, 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap + 22, eyeY); ctx.lineTo(cx + eyeGap - 22, eyeY); ctx.stroke();
+  } else if (preset.accessory === 'sunglasses') {
+    ctx.fillStyle = '#111827';
+    ctx.beginPath(); ctx.roundRect(cx - eyeGap - 25, eyeY - 17, 50, 34, 10); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx + eyeGap - 25, eyeY - 17, 50, 34, 10); ctx.fill();
+    ctx.fillRect(cx - eyeGap + 24, eyeY - 8, (eyeGap - 24) * 2, 7);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(cx - eyeGap - 14, eyeY - 11, 10, 6);
+    ctx.fillRect(cx + eyeGap - 14, eyeY - 11, 10, 6);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Draws crisp printed minifigure torso graphics unique to each character type. */
+function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = preset.torso;
+  ctx.fillRect(0, 0, 256, 256);
+
+  if (preset.accessory === 'tie') {
+    // Executive white V-shirt & gold tie + pocket square
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.moveTo(78, 0); ctx.lineTo(178, 0); ctx.lineTo(128, 128); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.beginPath(); ctx.moveTo(116, 12); ctx.lineTo(140, 12); ctx.lineTo(136, 118); ctx.lineTo(128, 138); ctx.lineTo(120, 118); ctx.closePath(); ctx.fill();
+    ctx.fillRect(172, 76, 36, 10);
+  } else if (preset.accessory === 'glasses') {
+    // Architect blazer lapels + blueprint pocket
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(170, 0); ctx.lineTo(128, 148); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(166, 70, 42, 46);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(174, 78, 26, 6);
+    ctx.fillRect(174, 90, 20, 6);
+  } else if (preset.accessory === 'sunglasses') {
+    // Founder open bomber over cream tee + rocket zip
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(92, 0, 72, 256);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(86, 0, 8, 256);
+    ctx.fillRect(162, 0, 8, 256);
+  } else if (preset.accessory === 'headphones') {
+    // Developer hoodie pocket + subtle code brackets
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.font = 'bold 54px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('</>', 128, 108);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath(); ctx.roundRect(54, 152, 148, 66, 16); ctx.fill();
+  } else if (preset.accessory === 'scarf') {
+    // Designer knit horizontal stripe + ochre scarf tail
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.fillRect(0, 128, 256, 22);
+    ctx.fillRect(0, 178, 256, 18);
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(102, 0, 52, 140);
+    ctx.fillRect(88, 0, 80, 38);
+  } else if (preset.accessory === 'strap') {
+    // Explorer crossbody leather strap + brass buckle + pockets
+    ctx.strokeStyle = '#4a321f';
+    ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.moveTo(28, 0); ctx.lineTo(226, 256); ctx.stroke();
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(98, 96, 40, 28);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(28, 148, 64, 58);
+    ctx.fillRect(164, 148, 64, 58);
+  } else if (preset.accessory === 'emblem') {
+    // Cosmonaut space mission suit stripes + chest control box
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(0, 26, 256, 20);
+    ctx.fillRect(0, 196, 256, 16);
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.roundRect(78, 72, 100, 74, 10); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(102, 102, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(128, 102, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(154, 102, 9, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // Artist cardigan + teal inner tee + pin badge
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(90, 0, 76, 256);
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(192, 74, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(192, 74, 9, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Subtle belt / hem detail
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(0, 232, 256, 24);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
+  const hairMat = absPlastic(preset.hair, 0.25);
+
+  if (preset.headgear === 'helmet') {
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.285, 24, 18),
+      absPlastic('#f1f5f9', 0.30)
+    );
+    shell.position.y = 0.20;
+    shell.castShadow = true;
+    headGroup.add(shell);
+    // Reflective tinted gold-amber space visor
+    const visor = new THREE.Mesh(
+      new THREE.SphereGeometry(0.268, 22, 16, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.28, Math.PI * 0.36),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd97706,
+        metalness: 0.9,
+        roughness: 0.08,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.76,
+      })
+    );
+    visor.rotation.y = Math.PI / 2;
+    visor.position.set(0, 0.20, 0.028);
+    headGroup.add(visor);
+    return;
+  }
+
+  if (preset.headgear === 'cap') {
+    const capMat = absPlastic(preset.torso, 0.24);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.238, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), capMat);
+    dome.position.y = 0.26;
+    dome.castShadow = true;
+    headGroup.add(dome);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.22), capMat);
+    brim.position.set(0, 0.295, 0.23);
+    brim.rotation.x = 0.08;
+    brim.castShadow = true;
+    headGroup.add(brim);
+    return;
+  }
+
+  if (preset.headgear === 'beret') {
+    const beretMat = absPlastic('#9f3a38', 0.24);
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.23, 0.11, 22), beretMat);
+    disk.position.set(-0.04, 0.39, -0.01);
+    disk.rotation.z = 0.22;
+    disk.castShadow = true;
+    headGroup.add(disk);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 8), beretMat);
+    stem.position.set(-0.06, 0.46, -0.01);
+    headGroup.add(stem);
+    return;
+  }
+
+  if (preset.headgear === 'curly') {
+    const puffPos: Array<[number, number, number, number]> = [
+      [0, 0.40, 0, 0.18],
+      [-0.14, 0.36, 0.05, 0.12],
+      [0.14, 0.36, 0.05, 0.12],
+      [-0.12, 0.35, -0.11, 0.12],
+      [0.12, 0.35, -0.11, 0.12],
+      [0, 0.34, -0.15, 0.13],
+      [-0.06, 0.42, 0.12, 0.10],
+      [0.06, 0.42, 0.12, 0.10],
+    ];
+    puffPos.forEach(([x, y, z, r]) => {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), hairMat);
+      p.position.set(x, y, z);
+      p.castShadow = true;
+      headGroup.add(p);
+    });
+    return;
+  }
+
+  // Swept / Wavy / Spiky / Slick classic molded brick-hairpieces (covers top stud & bevel cleanly!)
+  const crown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.254, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
+  );
+  crown.position.set(0, 0.285, -0.01);
+  crown.scale.set(1.02, preset.headgear === 'slick' ? 0.78 : 0.90, 1.05);
+  crown.castShadow = true;
+  headGroup.add(crown);
+
+  // Solid brim band capping the hairline cleanly so yellow head never clips through!
+  const hairline = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.230, 0.09, 24), hairMat);
+  hairline.position.set(0, 0.34, -0.006);
+  headGroup.add(hairline);
+
+  // Back hair shell strictly wrapping -Z (theta 0.55π..1.45π keeps +Z face 100% open!)
+  const back = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.236, 0.228, 0.22, 20, 1, false, Math.PI * 0.55, Math.PI * 0.90),
+    hairMat
+  );
+  back.position.set(0, 0.23, -0.015);
+  headGroup.add(back);
+
+  if (preset.headgear === 'swept' || preset.headgear === 'wavy') {
+    const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.24, 6, 10), hairMat);
+    wave.rotation.z = Math.PI / 2 - 0.16;
+    wave.position.set(0.02, 0.37, 0.165);
+    wave.castShadow = true;
+    headGroup.add(wave);
+  } else if (preset.headgear === 'spiky') {
+    [[-0.08, 0.43, 0.10, -0.25], [0, 0.46, 0.08, 0], [0.08, 0.43, 0.10, 0.25]].forEach(([x, y, z, rz]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.16, 8), hairMat);
+      sp.position.set(x, y, z);
+      sp.rotation.set(0.35, 0, rz);
+      sp.castShadow = true;
+      headGroup.add(sp);
+    });
+  } else if (preset.headgear === 'slick') {
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.06, 0.18), hairMat);
+    ridge.position.set(0, 0.39, 0.04);
+    ridge.rotation.x = -0.18;
+    headGroup.add(ridge);
+  }
+}
+
+function makeNameplate(displayName: string, profession?: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 72;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const r = 18;
+  const x = 36;
+  const y = 12;
+  const w = 248;
+  const h = 48;
+  ctx.fillStyle = 'rgba(12, 16, 23, 0.78)';
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(212, 175, 118, 0.48)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '600 22px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(displayName.slice(0, 18), 160, profession ? 29 : 36);
+
+  if (profession) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '400 13px Inter, system-ui, sans-serif';
+    ctx.fillText(profession.slice(0, 24), 160, 48);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.position.set(0, 2.02, 0);
+  sprite.scale.set(1.22, 0.28, 1);
+  return sprite;
+}
+
+/** Builds the complete glossy ABS brick-minifigure character rig. */
+function buildMinifigure(preset: CharacterPreset): THREE.Group {
+  const fig = new THREE.Group();
+  fig.name = `minifig-${preset.id}`;
+
+  const skinMat = absPlastic(preset.skin, 0.24);
+  const legMat = absPlastic(preset.legs, 0.22);
+  const shoeMat = absPlastic(preset.shoes, 0.22);
+  const armMat = absPlastic(preset.torso, 0.22);
+
+  // Subtle classic rounded trapezoid torso geometry (wider at waist, tapered shoulders)
+  const torsoFrontTex = makeTorsoTexture(preset);
+  const torsoSideMat = absPlastic(preset.torso, 0.22);
+  const torsoFrontMat = new THREE.MeshPhysicalMaterial({
+    map: torsoFrontTex,
+    roughness: 0.22,
+    metalness: 0.03,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.16,
+  });
+  const torsoMats = [torsoSideMat, torsoSideMat, torsoSideMat, torsoSideMat, torsoFrontMat, torsoSideMat];
+
+  // --- Body Root (hops lightly when walking/running!) ---
+  const body = new THREE.Group();
+  body.position.y = 0;
+  fig.add(body);
+
+  // --- Legs (hinged at hip y = 0.62) ---
+  const legGeo = new THREE.BoxGeometry(0.24, 0.50, 0.24);
+  const footGeo = new THREE.BoxGeometry(0.24, 0.14, 0.34);
+
+  const lLegPivot = new THREE.Group();
+  lLegPivot.position.set(-0.14, 0.62, 0);
+  const lLeg = new THREE.Mesh(legGeo, legMat);
+  lLeg.position.y = -0.25;
+  lLeg.castShadow = true;
+  lLeg.receiveShadow = true;
+  lLegPivot.add(lLeg);
+  const lFoot = new THREE.Mesh(footGeo, shoeMat);
+  lFoot.position.set(0, -0.55, 0.05);
+  lFoot.castShadow = true;
+  lLegPivot.add(lFoot);
+  body.add(lLegPivot);
+
+  const rLegPivot = new THREE.Group();
+  rLegPivot.position.set(0.14, 0.62, 0);
+  const rLeg = new THREE.Mesh(legGeo, legMat);
+  rLeg.position.y = -0.25;
+  rLeg.castShadow = true;
+  rLeg.receiveShadow = true;
+  rLegPivot.add(rLeg);
+  const rFoot = new THREE.Mesh(footGeo, shoeMat);
+  rFoot.position.set(0, -0.55, 0.05);
+  rFoot.castShadow = true;
+  rLegPivot.add(rFoot);
+  body.add(rLegPivot);
+
+  // Hips / Waist block
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.28), legMat);
+  hips.position.y = 0.68;
+  hips.castShadow = true;
+  hips.receiveShadow = true;
+  body.add(hips);
+
+  // --- Torso ---
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.30), torsoMats);
+  torso.position.y = 1.04;
+  torso.castShadow = true;
+  torso.receiveShadow = true;
+  body.add(torso);
+
+  // Iconic slightly rounded shoulder bevel cylinder across top of torso
+  const shoulderBar = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.54, 16), torsoSideMat);
+  shoulderBar.rotation.z = Math.PI / 2;
+  shoulderBar.position.y = 1.29;
+  shoulderBar.castShadow = true;
+  body.add(shoulderBar);
+
+  // Neck peg
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.12, 16), skinMat);
+  neck.position.y = 1.36;
+  body.add(neck);
+
+  // Headphones accessory for The Developer!
+  if (preset.accessory === 'headphones') {
+    const hpMat = absPlastic('#0ea5e9', 0.26);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 8, 20, Math.PI), hpMat);
+    band.rotation.x = Math.PI * 0.45;
+    band.position.set(0, 1.35, 0.04);
+    body.add(band);
+  }
+
+  // --- Arms + Iconic C-Clamp Minifigure Hands ---
+  function makeArm(side: -1 | 1) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.355, 1.22, 0);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.095, 0.42, 14), armMat);
+    upper.position.set(side * 0.03, -0.19, 0.02);
+    upper.rotation.z = side * 0.14;
+    upper.rotation.x = -0.12;
+    upper.castShadow = true;
+    pivot.add(upper);
+
+    // Classic yellow C-clamp hand (torus arc!)
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.08, 12), skinMat);
+    wrist.position.set(side * 0.06, -0.41, 0.055);
+    pivot.add(wrist);
+
+    const claw = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.028, 10, 16, Math.PI * 1.48), skinMat);
+    claw.position.set(side * 0.06, -0.48, 0.075);
+    claw.rotation.y = Math.PI / 2;
+    claw.rotation.z = Math.PI * 0.76;
+    claw.castShadow = true;
+    pivot.add(claw);
+
+    return pivot;
+  }
+
+  const lArmPivot = makeArm(-1);
+  const rArmPivot = makeArm(1);
+  body.add(lArmPivot);
+  body.add(rArmPivot);
+
+  // --- Head (Iconic rounded cylinder + face print + top stud + headgear!) ---
+  const headPivot = new THREE.Group();
+  headPivot.position.y = 1.38;
+  body.add(headPivot);
+
+  const faceTex = makeFaceTexture(preset);
+  const faceMat = new THREE.MeshPhysicalMaterial({
+    map: faceTex,
+    roughness: 0.20,
+    metalness: 0.02,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.14,
+  });
+
+  // Main head cylinder (u=0.5 faces +Z forward when rotated by Math.PI!)
+  const headCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.34, 28), [faceMat, skinMat, skinMat]);
+  headCyl.position.y = 0.20;
+  headCyl.rotation.y = Math.PI;
+  headCyl.castShadow = true;
+  headPivot.add(headCyl);
+
+  // Rounded top/bottom bevel rings tucked cleanly inside hair crown
+  const topBevel = new THREE.Mesh(new THREE.TorusGeometry(0.176, 0.026, 10, 26), skinMat);
+  topBevel.rotation.x = Math.PI / 2;
+  topBevel.position.y = 0.348;
+  headPivot.add(topBevel);
+  const botBevel = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.028, 10, 26), skinMat);
+  botBevel.rotation.x = Math.PI / 2;
+  botBevel.position.y = 0.042;
+  headPivot.add(botBevel);
+
+  // Iconic top brick stud (visible beneath translucent helmet or when hairless)
+  const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.08, 18), skinMat);
+  stud.position.y = 0.405;
+  headPivot.add(stud);
+
+  // Unique headgear/hair/hat/helmet
+  addHeadgear(headPivot, preset);
+
+  fig.userData = {
+    styleId: preset.id,
+    parts: { body, headPivot, lArmPivot, rArmPivot, lLegPivot, rLegPivot },
+  };
+  return fig;
+}
+
+export function createAvatar(data: AvatarData): THREE.Group {
+  const { displayName, profession, style } = data;
+  const preset = getCharacterPreset(style);
+  const group = new THREE.Group();
+  group.name = `avatar-${data.socketId}`;
+
+  const accentHex = 0xd4a373;
+
+  // Ground speaking halo
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: data.speaking && !data.muted ? 0x34d399 : accentHex,
+    transparent: true,
+    opacity: data.speaking && !data.muted ? 0.85 : 0.28,
+  });
+  const statusRing = new THREE.Mesh(new THREE.RingGeometry(0.40, 0.45, 36), ringMat);
+  statusRing.rotation.x = -Math.PI / 2;
+  statusRing.position.y = 0.025;
+  group.add(statusRing);
+
+  // Grounded contact shadow disc
+  const shadowDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.36, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
+  );
+  shadowDisc.rotation.x = -Math.PI / 2;
+  shadowDisc.position.y = 0.015;
+  group.add(shadowDisc);
+
+  const fig = buildMinifigure(preset);
+  group.add(fig);
+  group.add(makeNameplate(displayName, profession));
+
+  group.userData = {
+    styleId: preset.id,
+    fig,
+    statusRing,
+    accentHex,
+    phaseOffset: Math.random() * Math.PI * 2,
+  };
+  return group;
+}
+
+export function updateAvatar(
+  group: THREE.Group,
+  data: Partial<AvatarData> & { animation?: string; style?: string }
+) {
+  if (data.position) group.position.set(data.position.x, data.position.y, data.position.z);
+  if (data.rotation) group.rotation.y = data.rotation.y;
+
+  const ud = group.userData;
+  if (!ud) return;
+
+  // Instant hot-swap if user picks a different brick-minifigure type!
+  if (data.style && data.style !== ud.styleId) {
+    const preset = getCharacterPreset(data.style);
+    if (ud.fig) group.remove(ud.fig);
+    const nextFig = buildMinifigure(preset);
+    group.add(nextFig);
+    ud.fig = nextFig;
+    ud.styleId = preset.id;
+  }
+
+  const parts = ud.fig?.userData?.parts;
+  const t = performance.now() * 0.001 + (ud.phaseOffset || 0);
+
+  if (parts) {
+    const { body, headPivot, lArmPivot, rArmPivot, lLegPivot, rLegPivot } = parts;
+    const anim = data.animation || 'idle';
+
+    if (anim === 'walk' || anim === 'run') {
+      const isRun = anim === 'run';
+      const freq = isRun ? 12.0 : 7.8;
+      const s = Math.sin(t * freq);
+      const swing = isRun ? 0.72 : 0.48;
+      // Jaunty classic brick-figure walk hop!
+      body.position.y = Math.abs(Math.cos(t * freq)) * (isRun ? 0.075 : 0.042);
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = s * (isRun ? 0.065 : 0.04);
+      lLegPivot.rotation.x = -s * swing;
+      rLegPivot.rotation.x = s * swing;
+      lArmPivot.rotation.x = s * swing * 0.85;
+      rArmPivot.rotation.x = -s * swing * 0.85;
+      lArmPivot.rotation.z = 0;
+      rArmPivot.rotation.z = 0;
+      headPivot.rotation.y = s * 0.06;
+      headPivot.rotation.x = 0;
+    } else if (anim === 'wave') {
+      body.position.y = 0;
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = Math.sin(t * 3.5) * 0.04;
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.x = 0;
+      lArmPivot.rotation.z = 0;
+      rArmPivot.rotation.x = -0.2;
+      rArmPivot.rotation.z = -2.35 + Math.sin(t * 9.5) * 0.38;
+      headPivot.rotation.y = 0.12;
+      headPivot.rotation.x = 0;
+    } else if (anim === 'clap') {
+      body.position.y = Math.abs(Math.sin(t * 6)) * 0.035;
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.x = -1.25;
+      rArmPivot.rotation.x = -1.25;
+      lArmPivot.rotation.z = -0.26 + Math.sin(t * 14) * 0.20;
+      rArmPivot.rotation.z = 0.26 - Math.sin(t * 14) * 0.20;
+      headPivot.rotation.y = 0;
+      headPivot.rotation.x = Math.sin(t * 7) * 0.06;
+    } else if (anim === 'cheer') {
+      const hop = Math.abs(Math.sin(t * 8.2));
+      body.position.y = hop * 0.28;
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = Math.sin(t * 4.1) * 0.07;
+      lLegPivot.rotation.x = -hop * 0.22;
+      rLegPivot.rotation.x = -hop * 0.22;
+      lArmPivot.rotation.x = -0.15;
+      rArmPivot.rotation.x = -0.15;
+      lArmPivot.rotation.z = 2.65 + Math.sin(t * 10) * 0.22;
+      rArmPivot.rotation.z = -2.65 - Math.sin(t * 10) * 0.22;
+      headPivot.rotation.x = -0.14;
+      headPivot.rotation.y = 0;
+    } else if (anim === 'dance') {
+      const beat = t * 7.6;
+      body.position.y = Math.abs(Math.sin(beat)) * 0.11;
+      body.rotation.x = 0;
+      body.rotation.y = Math.sin(beat * 0.5) * 0.26;
+      body.rotation.z = Math.sin(beat) * 0.11;
+      lLegPivot.rotation.x = Math.sin(beat) * 0.36;
+      rLegPivot.rotation.x = -Math.sin(beat) * 0.36;
+      lArmPivot.rotation.x = Math.cos(beat) * 0.9 - 0.6;
+      rArmPivot.rotation.x = -Math.cos(beat) * 0.9 - 0.6;
+      lArmPivot.rotation.z = 0.55 + Math.sin(beat) * 0.45;
+      rArmPivot.rotation.z = -0.55 - Math.sin(beat) * 0.45;
+      headPivot.rotation.y = -Math.sin(beat * 0.5) * 0.22;
+      headPivot.rotation.x = Math.sin(beat * 2) * 0.09;
+    } else if (anim === 'sit') {
+      body.position.y = -0.26;
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = -1.45;
+      rLegPivot.rotation.x = -1.45;
+      lArmPivot.rotation.x = -0.35;
+      rArmPivot.rotation.x = -0.35;
+      lArmPivot.rotation.z = 0.08;
+      rArmPivot.rotation.z = -0.08;
+      headPivot.rotation.y = Math.sin(t * 0.6) * 0.18;
+      headPivot.rotation.x = 0;
+    } else if (anim === 'bow') {
+      const bow = 0.42 + Math.sin(t * 2.5) * 0.08;
+      body.position.y = -0.04;
+      body.rotation.x = bow;
+      body.rotation.y = 0;
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = -bow * 0.35;
+      rLegPivot.rotation.x = -bow * 0.35;
+      lArmPivot.rotation.x = 0.2;
+      rArmPivot.rotation.x = 0.2;
+      lArmPivot.rotation.z = 0.35;
+      rArmPivot.rotation.z = -0.95;
+      headPivot.rotation.x = 0.22;
+      headPivot.rotation.y = 0;
+    } else if (anim === 'spin') {
+      body.position.y = Math.abs(Math.sin(t * 6)) * 0.12;
+      body.rotation.x = 0;
+      body.rotation.y = (t * 6.8) % (Math.PI * 2);
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.x = 0;
+      rArmPivot.rotation.x = 0;
+      lArmPivot.rotation.z = 1.65;
+      rArmPivot.rotation.z = -1.65;
+      headPivot.rotation.x = 0;
+      headPivot.rotation.y = 0;
+    } else if (anim === 'nod') {
+      body.position.y = 0;
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      headPivot.rotation.x = Math.sin(t * 7.5) * 0.24;
+      headPivot.rotation.y = 0;
+      lArmPivot.rotation.x = 0;
+      rArmPivot.rotation.x = 0;
+      lArmPivot.rotation.z = 0;
+      rArmPivot.rotation.z = 0;
+    } else {
+      body.position.y = Math.sin(t * 1.8) * 0.012;
+      body.rotation.x = 0;
+      body.rotation.y = 0;
+      body.rotation.z = 0;
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.x = Math.sin(t * 1.5) * 0.03;
+      rArmPivot.rotation.x = -Math.sin(t * 1.5) * 0.03;
+      lArmPivot.rotation.z = 0;
+      rArmPivot.rotation.z = 0;
+      headPivot.rotation.y = Math.sin(t * 0.45) * 0.14;
+      headPivot.rotation.x = 0;
+    }
+  }
+
+  if (ud.statusRing) {
+    const mat = ud.statusRing.material as THREE.MeshBasicMaterial;
+    if (data.speaking && !data.muted) {
+      mat.color.setHex(0x34d399);
+      mat.opacity = 0.65 + Math.sin(t * 8) * 0.25;
+    } else if (!data.muted) {
+      mat.color.setHex(0xfbbf24);
+      mat.opacity = 0.38;
+    } else {
+      mat.color.setHex(ud.accentHex);
+      mat.opacity = 0.28;
+    }
+  }
+}
