@@ -10,6 +10,13 @@ import {
 import { createPlanarReflectivePool, createVolumetricSunShafts, injectSSSAndFresnelRim } from '@/world/shaders';
 import { populateGardenAndPonds, type AnimatedCritter } from '@/components/3d/GardenLife';
 import { buildOuterThemedIsland, type OuterThemeType } from './OuterIslands';
+import {
+  PARTY_ISLAND_HALF,
+  PARTY_ISLAND_CX,
+  PARTY_ISLAND_CZ,
+  buildPartyMegaIsland,
+  getPartyGroundHeight,
+} from './PartyMegaIsland';
 
 export interface ColliderBox {
   minX: number;
@@ -36,6 +43,7 @@ export interface IslandDef {
     | OuterThemeType;
   cx: number;
   cz: number;
+  half?: number;
   openings: { n?: boolean; s?: boolean; e?: boolean; w?: boolean };
 }
 
@@ -47,6 +55,11 @@ export interface BridgeDef {
 export const ISLAND_HALF = 26;
 export const ISLAND_SPACING = 84; // 84 - 52 = 32m primary cardinal ocean bridge span
 export const BRIDGE_HALF_WIDTH = 3.8; // 7.6m wide walkable promenade bridge
+
+/** Returns an island's half-size (26m for standard islands, 42m for the enlarged Solaris Party Arena). */
+export function getIslandHalf(isl: IslandDef): number {
+  return isl.half ?? ISLAND_HALF;
+}
 
 /**
  * Exact 1 + 4 + 8 branching network matching the hand-drawn structural blueprint:
@@ -68,8 +81,8 @@ export const CAMPUS_ISLANDS: IslandDef[] = [
   // 2 Branches from SOUTH Hub (Outdoor Gardens)
   { id: 'region-community-1', name: 'Global Community Island', type: 'community', cx: -56, cz: 158, openings: {} },
   { id: 'region-relaxation-1', name: 'Relaxation Island', type: 'relaxation', cx: 56, cz: 158, openings: {} },
-  // 2 Branches from EAST Hub (Networking Lounge)
-  { id: 'region-party-1', name: 'Solaris Party Arena', type: 'party', cx: 158, cz: -56, openings: {} },
+  // 2 Branches from EAST Hub (Networking Lounge) — ONE enlarged Solaris Party Mega-Island (84m × 84m)!
+  { id: 'region-party-1', name: 'Solaris Party Arena', type: 'party', cx: PARTY_ISLAND_CX, cz: PARTY_ISLAND_CZ, half: PARTY_ISLAND_HALF, openings: {} },
   { id: 'region-creator-1', name: 'Creator Island', type: 'creator', cx: 158, cz: 56, openings: {} },
   // 2 Branches from WEST Hub (Innovation Hub)
   { id: 'region-innovation-1', name: 'Innovation Island', type: 'innovation', cx: -158, cz: -56, openings: {} },
@@ -113,7 +126,7 @@ export interface BridgeGeometry {
 function edgeExit(isl: IslandDef, tx: number, tz: number, inset = 0) {
   const dx = tx - isl.cx;
   const dz = tz - isl.cz;
-  const h = ISLAND_HALF - inset;
+  const h = getIslandHalf(isl) - inset;
   const sx = Math.abs(dx) > 1e-4 ? h / Math.abs(dx) : Infinity;
   const sz = Math.abs(dz) > 1e-4 ? h / Math.abs(dz) : Infinity;
   const t = Math.min(sx, sz);
@@ -160,8 +173,8 @@ function distToSegment(px: number, pz: number, ax: number, az: number, bx: numbe
 }
 
 export function isPointOnAnyIsland(x: number, z: number, margin = 0): boolean {
-  const h = ISLAND_HALF - margin;
   for (const isl of CAMPUS_ISLANDS) {
+    const h = getIslandHalf(isl) - margin;
     if (Math.abs(x - isl.cx) <= h && Math.abs(z - isl.cz) <= h) return true;
   }
   return false;
@@ -203,6 +216,7 @@ export interface CampusBuildResult {
   critters: AnimatedCritter[];
   seats: SeatSpot[];
   animatedProps: AnimatedHeroProp[];
+  partyBoostUniforms: Array<{ value: number }>;
 }
 
 function makeMat(color: number, opts: THREE.MeshStandardMaterialParameters = {}) {
@@ -336,12 +350,13 @@ function computeBridgeRailHits(br: BridgeGeometry): [BridgeRailHit, BridgeRailHi
   const hw = BRIDGE_HALF_WIDTH;
 
   const hitEdge = (isl: IslandDef, edge: 'n' | 's' | 'e' | 'w', rx: number, rz: number) => {
+    const half = getIslandHalf(isl);
     let l: number;
     if (edge === 'n' || edge === 's') {
-      const edgeZ = isl.cz + (edge === 's' ? ISLAND_HALF : -ISLAND_HALF);
+      const edgeZ = isl.cz + (edge === 's' ? half : -half);
       l = (edgeZ - rz) / uz;
     } else {
-      const edgeX = isl.cx + (edge === 'e' ? ISLAND_HALF : -ISLAND_HALF);
+      const edgeX = isl.cx + (edge === 'e' ? half : -half);
       l = (edgeX - rx) / ux;
     }
     const hx = rx + l * ux;
@@ -555,9 +570,14 @@ function placeGLB(
  */
 export function getGroundHeight(x: number, z: number): number {
   for (const isl of CAMPUS_ISLANDS) {
+    const half = getIslandHalf(isl);
     const lx = x - isl.cx;
     const lz = z - isl.cz;
-    if (Math.abs(lx) > 28 || Math.abs(lz) > 28) continue;
+    if (Math.abs(lx) > half + 2 || Math.abs(lz) > half + 2) continue;
+
+    if (isl.type === 'party') {
+      return getPartyGroundHeight(lx, lz);
+    }
 
     if (isl.type === 'plaza') {
       const dRot = Math.hypot(lx, lz + 2);
@@ -611,7 +631,8 @@ export function detectCurrentIsland(x: number, z: number): IslandDef {
   let best = CAMPUS_ISLANDS[0];
   let bestD = Infinity;
   for (const isl of CAMPUS_ISLANDS) {
-    const d = Math.hypot(x - isl.cx, z - isl.cz);
+    // Compare distance relative to each island's actual edge so the enlarged Party Island activates right at its border!
+    const d = Math.hypot(x - isl.cx, z - isl.cz) - getIslandHalf(isl);
     if (d < bestD) {
       bestD = d;
       best = isl;
@@ -745,6 +766,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
   const swayingTrees: THREE.Object3D[] = [];
   const seats: SeatSpot[] = [];
   const animatedProps: AnimatedHeroProp[] = [];
+  let partyBoostUniforms: Array<{ value: number }> = [];
   let stageScreenMesh: THREE.Mesh | undefined;
 
   const travPBR = getTravertinePBR(7);
@@ -780,6 +802,8 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
   for (const isl of CAMPUS_ISLANDS) {
     const { cx, cz, type } = isl;
+    const islHalf = getIslandHalf(isl);
+    const islSpan = islHalf * 2;
     const groundMat =
       type === 'outdoor' || type === 'lagoon' || type === 'aurora'
         ? makeMat(0xffffff, { ...meadowPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.65 })
@@ -788,9 +812,9 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         : type === 'hub' || type === 'party'
         ? makeMat(0xffffff, { ...concPBR, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 1.0, aoMapIntensity: 0.70 })
         : makeMat(0xffffff, { ...travPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.72 });
-    if (type === 'party') groundMat.color.setHex(0x3a4256);
+    if (type === 'party') groundMat.color.setHex(0x131728);
 
-    const floorGeo = ensureAOChannel(new THREE.PlaneGeometry(span, span));
+    const floorGeo = ensureAOChannel(new THREE.PlaneGeometry(islSpan, islSpan));
     const floor = new THREE.Mesh(floorGeo, groundMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(cx, 0, cz);
@@ -798,15 +822,17 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     floor.userData = { procedural: true };
     group.add(floor);
 
-    addIslandBalustrade(group, colliders, cx, cz, ISLAND_HALF, ensureGap(isl.id));
+    addIslandBalustrade(group, colliders, cx, cz, islHalf, ensureGap(isl.id));
 
-    // Corner sculpted Mediterranean olive trees (in neat stone tree wells) on every island
-    [[-21, -21, 0.2, 1.08], [21, -21, 1.4, 1.02], [-21, 21, 2.5, 0.98], [21, 21, 3.8, 1.06]].forEach(([dx, dz, rot, sc]) => {
-      const treeObj = buildArchitecturalTree(cx + dx, cz + dz, rot, sc);
-      group.add(treeObj);
-      swayingTrees.push(treeObj);
-      colliders.push({ minX: cx + dx - 1.1, maxX: cx + dx + 1.1, minZ: cz + dz - 1.1, maxZ: cz + dz + 1.1 });
-    });
+    // Corner sculpted Mediterranean olive trees on standard islands (Party Mega-Island uses crystalline festival pylons!)
+    if (type !== 'party') {
+      [[-21, -21, 0.2, 1.08], [21, -21, 1.4, 1.02], [-21, 21, 2.5, 0.98], [21, 21, 3.8, 1.06]].forEach(([dx, dz, rot, sc]) => {
+        const treeObj = buildArchitecturalTree(cx + dx, cz + dz, rot, sc);
+        group.add(treeObj);
+        swayingTrees.push(treeObj);
+        colliders.push({ minX: cx + dx - 1.1, maxX: cx + dx + 1.1, minZ: cz + dz - 1.1, maxZ: cz + dz + 1.1 });
+      });
+    }
 
     if (
       type === 'startup' ||
@@ -1270,203 +1296,17 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       addWayfindingMonolith(group, 'ART GALLERY', 'Sculpture Court · Sunset Deck', [cx + 12, 0, cz - 19], -0.4);
     } else if (type === 'party') {
-      // === EAST OUTER WING (+168, 0): SOLARIS PARTY ARENA — CRAZY FESTIVAL GRAPHICS + SYNCED YOUTUBE PLAYLIST! ===
-      const clubSteel = makeMat(0x111520, { roughness: 0.36, metalness: 0.88 });
-      const ledColors = [0x22d3ee, 0xf472b6, 0xa855f7, 0xfbbf24, 0x34d399, 0xfb7185];
-
-      // 1) Giant Pulsing 8×6 RGB LED Dance Floor Grid (48 animated glowing tiles!)
-      const tileGeo = new THREE.BoxGeometry(2.1, 0.08, 2.1);
-      for (let gx = 0; gx < 8; gx++) {
-        for (let gz = 0; gz < 6; gz++) {
-          const hex = ledColors[(gx + gz) % ledColors.length];
-          const tMat = new THREE.MeshStandardMaterial({
-            color: hex,
-            emissive: hex,
-            emissiveIntensity: 1.4,
-            roughness: 0.14,
-            metalness: 0.25,
-            toneMapped: false,
-          });
-          tMat.userData = { procedural: true };
-          const tile = new THREE.Mesh(tileGeo, tMat);
-          tile.position.set(cx + (gx - 3.5) * 2.25, 0.05, cz + (gz - 2.5) * 2.25 + 2.0);
-          tile.userData = { procedural: true };
-          group.add(tile);
-          animatedProps.push({ obj: tile, kind: 'partyTile', speed: 2.2 + ((gx * 3 + gz) % 4) * 0.45, phase: gx * 0.55 + gz * 0.72 });
-        }
-      }
-
-      // 2) Colossal Dual Curved Festival Truss Archways overhead + Neon Ribs
-      [-6.5, 6.5].forEach((off, idx) => {
-        const truss = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.38, 10, 48, Math.PI), clubSteel);
-        truss.position.set(cx, 0.2, cz + off);
-        truss.castShadow = true;
-        group.add(truss);
-        const ribCol = idx === 0 ? 0xf472b6 : 0x22d3ee;
-        const rib = new THREE.Mesh(
-          new THREE.TorusGeometry(13.08, 0.10, 8, 48, Math.PI),
-          makeMat(ribCol, { emissive: ribCol, emissiveIntensity: 2.8, toneMapped: false })
-        );
-        rib.position.set(cx, 0.2, cz + off);
-        group.add(rib);
+      // ONE monumental Solaris Party Mega-Festival Island (84m × 84m — built in PartyMegaIsland.ts!)
+      const partyRefs = buildPartyMegaIsland({
+        group,
+        colliders,
+        seats,
+        animatedProps,
+        uTime,
+        cx,
+        cz,
       });
-
-      // 3) Giant Spinning Faceted Disco / Crystal Mirror Ball + Orbiting Neon Halo Ring!
-      const discoBall = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(2.1, 1),
-        new THREE.MeshPhysicalMaterial({
-          color: 0xffffff,
-          metalness: 0.96,
-          roughness: 0.06,
-          clearcoat: 1.0,
-          emissive: 0xa855f7,
-          emissiveIntensity: 0.55,
-        })
-      );
-      discoBall.position.set(cx, 9.8, cz + 2.0);
-      group.add(discoBall);
-      animatedProps.push({ obj: discoBall, kind: 'spin', speed: 0.85, axis: 'y' });
-      animatedProps.push({ obj: discoBall, kind: 'bob', speed: 1.6, baseY: 9.8, amp: 0.35 });
-
-      const discoHalo = new THREE.Mesh(
-        new THREE.TorusGeometry(3.4, 0.10, 10, 48),
-        makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 3.0, toneMapped: false })
-      );
-      discoHalo.position.set(cx, 9.8, cz + 2.0);
-      discoHalo.rotation.x = Math.PI / 2 - 0.25;
-      group.add(discoHalo);
-      animatedProps.push({ obj: discoHalo, kind: 'spin', speed: -1.1, axis: 'z' });
-
-      // 4) 12 Volumetric Sweeping Concert Laser Cones (6 down-stage + 6 sky-sweeping stadium beams!)
-      const laserDownGeo = new THREE.ConeGeometry(3.2, 16.5, 20, 1, true);
-      laserDownGeo.translate(0, -8.25, 0);
-      for (let i = 0; i < 6; i++) {
-        const lCol = ledColors[i % ledColors.length];
-        const lMat = new THREE.MeshBasicMaterial({
-          color: lCol,
-          transparent: true,
-          opacity: 0.24,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        const beam = new THREE.Mesh(laserDownGeo, lMat);
-        beam.position.set(cx + (i - 2.5) * 3.8, 12.6, cz - 7.5 + (i % 2) * 5.0);
-        group.add(beam);
-        animatedProps.push({ obj: beam, kind: 'sweep', speed: 1.3 + i * 0.22, amp: 0.68, phase: i * 1.05 });
-      }
-
-      const laserSkyGeo = new THREE.ConeGeometry(1.8, 28.0, 14, 1, true);
-      laserSkyGeo.translate(0, 14.0, 0);
-      [[-10.5, -13.5], [10.5, -13.5], [-13.5, 2.0], [13.5, 2.0], [-10.5, 11.5], [10.5, 11.5]].forEach(([tx, tz], i) => {
-        const lCol = ledColors[(i + 1) % ledColors.length];
-        const beam = new THREE.Mesh(
-          laserSkyGeo,
-          new THREE.MeshBasicMaterial({
-            color: lCol,
-            transparent: true,
-            opacity: 0.16,
-            blending: THREE.AdditiveBlending,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          })
-        );
-        beam.position.set(cx + tx, 9.2, cz + tz);
-        group.add(beam);
-        animatedProps.push({ obj: beam, kind: 'sweep', speed: 1.0 + i * 0.18, amp: 0.52, phase: i * 1.25 });
-      });
-
-      // 4B) 4 Towering Stadium Truss Lighting Towers + RGB Par-Can Light Rigs!
-      [[-11.0, -13.5], [11.0, -13.5], [-11.0, 12.0], [11.0, 12.0]].forEach(([tx, tz], idx) => {
-        addBox(group, 0.85, 10.0, 0.85, cx + tx, 5.0, cz + tz, clubSteel, true, true);
-        addBox(group, 2.2, 0.35, 2.2, cx + tx, 10.1, cz + tz, clubSteel, false, true);
-        const capCol = ledColors[idx % ledColors.length];
-        addBox(group, 1.9, 0.25, 1.9, cx + tx, 10.35, cz + tz, makeMat(capCol, { emissive: capCol, emissiveIntensity: 3.2, toneMapped: false }));
-        colliders.push({ minX: cx + tx - 0.65, maxX: cx + tx + 0.65, minZ: cz + tz - 0.65, maxZ: cz + tz + 0.65 });
-      });
-
-      // 4C) 4 Real Dynamic Flashing Concert PointLights illuminating dancers & DJ booth!
-      const concertLightColors = [0x22d3ee, 0xf472b6, 0xa855f7, 0xfbbf24];
-      concertLightColors.forEach((hex, idx) => {
-        const pl = new THREE.PointLight(hex, 28, 36, 1.4);
-        const a = (idx / 4) * Math.PI * 2;
-        pl.position.set(cx + Math.cos(a) * 8.5, 6.8, cz + Math.sin(a) * 7.5);
-        group.add(pl);
-        animatedProps.push({ obj: pl, kind: 'concertLight', speed: 2.8 + idx * 0.9, amp: 24, phase: idx * 1.6 });
-      });
-
-      // 4D) 24 Rising Pyrotechnic Cold-Spark Fountains lining the mainstage front edge!
-      const sparkGeo = new THREE.SphereGeometry(0.14, 6, 6);
-      for (let i = 0; i < 24; i++) {
-        const isGold = i % 2 === 0;
-        const spark = new THREE.Mesh(
-          sparkGeo,
-          makeMat(isGold ? 0xffe49a : 0x7dd3fc, {
-            emissive: isGold ? 0xffb347 : 0x22d3ee,
-            emissiveIntensity: 3.4,
-            toneMapped: false,
-          })
-        );
-        const sx = cx + (i - 11.5) * 0.64;
-        spark.position.set(sx, 1.0, cz - 11.4);
-        group.add(spark);
-        animatedProps.push({ obj: spark, kind: 'spark', speed: 3.2 + (i % 5) * 0.4, baseY: 1.0, amp: 4.8, phase: i * 0.45 });
-      }
-
-      // 4E) Glowing Neon Crowd Barrier Rail framing the dance floor sides
-      [-10.2, 10.2].forEach((bx, idx) => {
-        const cHex = idx === 0 ? 0x22d3ee : 0xf472b6;
-        addBox(group, 0.14, 0.12, 14.2, cx + bx, 0.95, cz + 2.0, makeMat(cHex, { emissive: cHex, emissiveIntensity: 2.6, toneMapped: false }));
-      });
-
-      // 5) Elevated Festival DJ Stage + 15-Bar Animated LED Equalizer Wall + Subwoofer Towers!
-      addBox(group, 15.0, 0.9, 5.2, cx, 0.45, cz - 14.5, clubSteel, true, true);
-      addBox(group, 15.2, 0.10, 0.10, cx, 0.92, cz - 11.9, makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 3.0, toneMapped: false }));
-      // Glowing DJ Booth Deck
-      addBox(group, 4.6, 1.15, 1.4, cx, 1.47, cz - 13.6, clubSteel, true, true);
-      addBox(group, 4.6, 0.12, 0.10, cx, 2.02, cz - 12.9, makeMat(0xf472b6, { emissive: 0xec4899, emissiveIntensity: 3.0, toneMapped: false }));
-      colliders.push({ minX: cx - 7.7, maxX: cx + 7.7, minZ: cz - 17.2, maxZ: cz - 11.8 });
-
-      // Twin subwoofer speaker stacks flanking the DJ booth
-      [-6.2, 6.2].forEach((sx) => {
-        addBox(group, 2.2, 4.6, 1.8, cx + sx, 3.2, cz - 14.8, clubSteel, true, true);
-        [2.0, 3.8].forEach((sy) => {
-          const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.68, 0.09, 10, 24),
-            makeMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 2.2, toneMapped: false })
-          );
-          ring.position.set(cx + sx, sy, cz - 13.86);
-          group.add(ring);
-          animatedProps.push({ obj: ring, kind: 'pulse', speed: 4.2, amp: 0.08, phase: sx });
-        });
-      });
-
-      // Massive 15-bar live pulsing LED Equalizer Backdrop Wall
-      for (let b = -7; b <= 7; b++) {
-        const bh = 2.6 + ((Math.abs(b) * 7) % 4) * 0.9;
-        const bc = ledColors[Math.abs(b) % ledColors.length];
-        const bar = new THREE.Mesh(
-          new THREE.BoxGeometry(0.62, bh, 0.22),
-          makeMat(bc, { emissive: bc, emissiveIntensity: 2.5, toneMapped: false })
-        );
-        bar.position.set(cx + b * 0.95, 1.6 + bh / 2, cz - 17.0);
-        group.add(bar);
-        animatedProps.push({ obj: bar, kind: 'pulse', speed: 3.5 + (Math.abs(b) % 5) * 0.7, amp: 0.42, phase: b * 0.55 });
-      }
-
-      // 6) VIP Lounge Sofa Cabanas overlooking the dance floor (properly facing INWARD!)
-      [[-15.5, 2.0], [15.5, 2.0]].forEach(([dx, dz], i) => {
-        placeGLB(group, colliders, swayingTrees, 'coffee_table', cx + dx, cz + dz, 0, 1.0, [0.95, 0.95]);
-        placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + dz - 2.35, Math.PI, 1.0, [1.3, 0.5]);
-        placeGLB(group, colliders, swayingTrees, 'lounge_sofa', cx + dx, cz + dz + 2.35, 0, 1.0, [1.3, 0.5]);
-        seats.push({ id: `party-sofa-n-${i}`, label: 'VIP Sofa', x: cx + dx, y: 0.30, z: cz + dz - 2.25, rotY: 0 });
-        seats.push({ id: `party-sofa-s-${i}`, label: 'VIP Sofa', x: cx + dx, y: 0.30, z: cz + dz + 2.25, rotY: Math.PI });
-      });
-
-      [[-19, -18], [19, -18], [-19, 18], [19, 18]].forEach(([dx, dz]) => {
-        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, dx * 0.2, 1.85);
-      });
-      addWayfindingMonolith(group, 'SOLARIS PARTY', 'Live Playlist · LED Dance Floor · VIP', [cx - 13, 0, cz + 17.5], 0.45);
+      partyBoostUniforms = partyRefs.confettiBoostUniforms;
     } else if (type === 'aurora') {
       // === WEST OUTER WING (-168, 0): REDWOOD OVERLOOK (Natural Forest Sanctuary & Timber Sky Deck!) ===
       const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
@@ -1556,7 +1396,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     addOceanBridge(group, colliders, swayingTrees, br, hits, bridgeCedarMat);
   }
 
-  return { group, colliders, stageScreenMesh, animatedWater, swayingTrees, critters, seats, animatedProps };
+  return { group, colliders, stageScreenMesh, animatedWater, swayingTrees, critters, seats, animatedProps, partyBoostUniforms };
 }
 
 /**
@@ -1600,6 +1440,7 @@ function addInstancedCoastalFlora(
   });
   const shrubPositions: Array<[number, number, number]> = [];
   for (const isl of CAMPUS_ISLANDS) {
+    if (isl.type === 'party') continue; // Party Mega-Island has its own custom neon perimeter pylons
     const countPerIsl = isl.type === 'outdoor' ? 28 : 14;
     for (let i = 0; i < countPerIsl; i++) {
       const side = Math.floor(rand() * 4);
@@ -1693,6 +1534,7 @@ function addInstancedCoastalFlora(
   let si = 0;
   for (let i = 0; i < 220; i++) {
     const isl = CAMPUS_ISLANDS[i % CAMPUS_ISLANDS.length];
+    if (isl.type === 'party') continue;
     const side = i % 4;
     const t = (rand() - 0.5) * 44;
     const edge = 23.6 + rand() * 1.1;

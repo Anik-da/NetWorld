@@ -861,6 +861,16 @@ export default function World() {
           </span>
         </button>
       )}
+      {currentRegion?.type === 'party' && (
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent('nw-party-burst'))}
+          title="Launch fireworks & confetti burst on Party Island"
+          className="fixed top-20 left-[17.5rem] z-20 px-3 py-2 rounded-2xl border border-cyan-400/45 bg-slate-950/88 hover:bg-cyan-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-semibold text-cyan-200 transition pointer-events-auto"
+        >
+          <span>🎆</span>
+          <span>Burst FX</span>
+        </button>
+      )}
 
       {/* DJ Solaris YouTube-Only Song Request Queue Modal */}
       {showDJModal && user && (

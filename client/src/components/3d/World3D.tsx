@@ -12,6 +12,7 @@ import {
   createSlideCanvasTexture,
   detectCurrentIsland,
   getGroundHeight,
+  getIslandHalf,
   CAMPUS_ISLANDS,
   isPointOnAnyIsland,
   isPointOnAnyBridge,
@@ -19,6 +20,7 @@ import {
   type SeatSpot,
   type AnimatedHeroProp,
 } from './chunks/RegionChunk';
+import { PARTY_STAGE_Y } from './chunks/PartyMegaIsland';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
 import { createAvatar, updateAvatar, getCrazyDanceMove } from './Avatar';
@@ -436,9 +438,13 @@ export default function World3D({
     seatsRef.current = campus.seats;
     heroPropsRef.current = campus.animatedProps || [];
 
-    // Spawn live animated DJ Solaris behind the turntables on Solaris Party Arena!
+    // Spawn live animated DJ Solaris behind the monumental DJ booth on Solaris Party Mega-Island!
     const partyIsl = CAMPUS_ISLANDS.find((i) => i.type === 'party');
-    const djPos = partyIsl ? { x: partyIsl.cx, y: 0.90, z: partyIsl.cz - 15.0 } : null;
+    const djPos = partyIsl ? { x: partyIsl.cx, y: PARTY_STAGE_Y, z: partyIsl.cz - 24.6 } : null;
+    const partyBoostUniforms = campus.partyBoostUniforms || [];
+    let partyBurstTimer = 0;
+    const onPartyBurst = () => { partyBurstTimer = 6.0; };
+    window.addEventListener('nw-party-burst', onPartyBurst);
     const djAvatar = djPos
       ? createAvatar({
           socketId: 'npc-dj-solaris',
@@ -804,6 +810,13 @@ export default function World3D({
         const ph = tree.userData?.phase || 0;
         tree.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.018;
       }
+      // Smoothly boost fireworks, confetti & stage LED intensity during user-triggered Burst FX!
+      if (partyBurstTimer > 0) partyBurstTimer = Math.max(0, partyBurstTimer - dt);
+      const targetBoost = partyBurstTimer > 0 ? 2.1 : 1.0;
+      for (const bu of partyBoostUniforms) {
+        bu.value = THREE.MathUtils.lerp(bu.value, targetBoost, 1 - Math.exp(-4.5 * dt));
+      }
+
       // Animate hero sculptures across the 4 new islands (Orrery, Cyber Arcade, Lagoon Orbs, Crystal Cores!)
       for (const hp of heroPropsRef.current) {
         const ph = hp.phase || 0;
@@ -1014,7 +1027,7 @@ export default function World3D({
         } else {
           const edgeDist = Math.max(
             0,
-            26.0 - Math.max(Math.abs(pos.x - activeIsl.cx), Math.abs(pos.z - activeIsl.cz))
+            getIslandHalf(activeIsl) - Math.max(Math.abs(pos.x - activeIsl.cx), Math.abs(pos.z - activeIsl.cz))
           );
           // Smoothly audible within ~15m of any shoreline edge, fullest right at the glass balustrade
           prox = Math.max(0, Math.min(1, 1.0 - edgeDist / 15.0));
@@ -1390,6 +1403,7 @@ export default function World3D({
       window.removeEventListener('nw-zoom', onZoomEvent);
       window.removeEventListener('nw-interact', onInteractEvent);
       window.removeEventListener('nw-teleport', onTeleportEvent);
+      window.removeEventListener('nw-party-burst', onPartyBurst);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       renderer.domElement.removeEventListener('dblclick', onDblClick);
       window.removeEventListener('mouseup', onMouseUp);

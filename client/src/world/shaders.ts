@@ -424,7 +424,7 @@ export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
         d = min(d, sdBox(p - vec2(  56.0, -158.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2( -56.0,  158.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2(  56.0,  158.0), vec2(26.6)));
-        d = min(d, sdBox(p - vec2( 158.0,  -56.0), vec2(26.6)));
+        d = min(d, sdBox(p - vec2( 178.0,  -68.0), vec2(42.6)));
         d = min(d, sdBox(p - vec2( 158.0,   56.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2(-158.0,  -56.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2(-158.0,   56.0), vec2(26.6)));
@@ -438,7 +438,7 @@ export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
         d = min(d, sdSeg(p, vec2(0.0, -84.0), vec2(  56.0, -158.0)) - 3.9);
         d = min(d, sdSeg(p, vec2(0.0,  84.0), vec2( -56.0,  158.0)) - 3.9);
         d = min(d, sdSeg(p, vec2(0.0,  84.0), vec2(  56.0,  158.0)) - 3.9);
-        d = min(d, sdSeg(p, vec2( 84.0, 0.0), vec2( 158.0,  -56.0)) - 3.9);
+        d = min(d, sdSeg(p, vec2( 84.0, 0.0), vec2( 178.0,  -68.0)) - 3.9);
         d = min(d, sdSeg(p, vec2( 84.0, 0.0), vec2( 158.0,   56.0)) - 3.9);
         d = min(d, sdSeg(p, vec2(-84.0, 0.0), vec2(-158.0,  -56.0)) - 3.9);
         d = min(d, sdSeg(p, vec2(-84.0, 0.0), vec2(-158.0,   56.0)) - 3.9);
