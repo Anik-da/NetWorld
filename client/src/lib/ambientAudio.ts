@@ -70,6 +70,7 @@ export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
 export const ISLAND_PLAYLIST_IDS: Partial<Record<IslandAudioType, string>> = {
   party: 'OLAK5uy_mD1ng7_4ruI7eVLv8uk7iCXiuSX2fmqMs',
 };
+const PARTY_DEFAULT_VIDEO_ID = '_v3npggNXcw'; // HUSS HUSS FUNK (fallback if OLAK5uy_ playlist container stalls)
 
 const PARTY_BG_VOLUME = 52;     // Energetic festival vibe on Solaris Party Arena
 const PARTY_DUCKED_VOLUME = 15; // Still clear to talk when speaking on the party deck!
@@ -351,7 +352,10 @@ export class AmbientAudio {
               const targetSec = this.partyQueueTrack!.startedAt
                 ? Math.max(0, Math.floor((Date.now() - this.partyQueueTrack!.startedAt) / 1000))
                 : 0;
-              if (this.partyQueueLoadedId !== this.partyQueueTrack!.videoId) {
+              const durSec = Number(this.partyQueuePlayer.getDuration?.() || 0);
+              if (durSec > 5 && targetSec >= durSec - 1 && this.partyQueueLoadedId === this.partyQueueTrack!.videoId) {
+                this.onPartyTrackEnded?.(this.partyQueueTrack!.videoId);
+              } else if (this.partyQueueLoadedId !== this.partyQueueTrack!.videoId) {
                 this.partyQueueLoadedId = this.partyQueueTrack!.videoId;
                 this.partyLastSyncSeek = Date.now();
                 this.partyQueuePlayer.loadVideoById({ videoId: this.partyQueueTrack!.videoId, startSeconds: targetSec });
@@ -632,6 +636,7 @@ export class AmbientAudio {
     this.partyPlayer = new window.YT.Player(slot.id, {
       width: '1',
       height: '1',
+      videoId: PARTY_DEFAULT_VIDEO_ID,
       playerVars: {
         listType: 'playlist',
         list: playlistId,
@@ -655,15 +660,25 @@ export class AmbientAudio {
           }
           e.target.setVolume(0);
           e.target.setLoop?.(true);
-          if (this.currentIsland === 'party') {
+          if (this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
             e.target.playVideo();
           } else {
             e.target.pauseVideo();
           }
         },
         onStateChange: (e: any) => {
-          if (e.data === 0 && this.currentIsland === 'party') {
+          if (e.data === 0 && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
             e.target.playVideoAt?.(0);
+          } else if (e.data === 1 && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
+            this.emitPartyAudioState(false);
+          }
+        },
+        onError: () => {
+          // If the OLAK5uy_ album container fails in an iframe, play its confirmed embeddable lead track directly!
+          try {
+            this.partyPlayer?.loadVideoById?.(PARTY_DEFAULT_VIDEO_ID);
+          } catch {
+            // ignore
           }
         },
       },

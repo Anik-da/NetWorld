@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Disc3, Music, Plus, Trash2, X } from 'lucide-react';
-import { requestYouTubeSong, removeQueuedSong, type DJState } from '@/lib/djQueue';
+import { Disc3, Music, Plus, SkipForward, Trash2, X } from 'lucide-react';
+import { requestYouTubeSong, removeQueuedSong, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { isFounderEmail } from '@/lib/characters';
 
 interface DJQueueModalProps {
@@ -81,6 +81,17 @@ export default function DJQueueModal({ djState, user, onClose, onSuccess }: DJQu
                   : 'Request a YouTube song below to jump into the queue!'}
               </div>
             </div>
+            {djState.nowPlaying && (isFounder || djState.nowPlaying.requestedById === user.id) && (
+              <button
+                type="button"
+                onClick={() => void advanceDJQueue(djState.nowPlaying!.videoId)}
+                title="Skip to next song (or default party music if queue is empty)"
+                className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-cyan-500/25 border border-white/15 text-[11px] font-semibold text-cyan-200 flex items-center gap-1 shrink-0 transition"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                Skip
+              </button>
+            )}
           </div>
 
           {/* YouTube Request Form */}
