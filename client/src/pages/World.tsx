@@ -222,15 +222,14 @@ export default function World() {
   }, []);
 
   useEffect(() => {
-    // Smoothly duck background music whenever anyone is speaking or in a voice circle / call!
+    // Duck music ONLY while someone is actually speaking or on a 1:1 call — NOT just because the mic button is Live!
+    // (Prevents MacBook / CoreAudio from crushing the song to inaudible volume when mic turns on.)
     const talking =
       speaking ||
-      !muted ||
-      Boolean(activeCircleId) ||
       Boolean(callTarget) ||
       huddle.some((m) => m.speaking && !m.muted);
     ambientRef.current?.setVoiceActive(talking);
-  }, [speaking, muted, activeCircleId, callTarget, huddle]);
+  }, [speaking, callTarget, huddle]);
 
   const handleManagerReady = useCallback((wm: WorldManager, voice: ProximityVoiceManager | null) => {
     wmRef.current = wm;
@@ -283,6 +282,11 @@ export default function World() {
       await lkCircleRef.current.setMicEnabled(nextUnmuted);
       setMuted(!nextUnmuted);
       wmRef.current?.setVoiceState(!nextUnmuted, false);
+      // macOS / Safari pauses background YouTube iframes when CoreAudio enables the mic — re-resume automatically!
+      if (nextUnmuted) {
+        window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 350);
+        window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 1100);
+      }
       return;
     }
     if (!voiceRef.current) {
@@ -290,6 +294,10 @@ export default function World() {
       return;
     }
     const enabled = await voiceRef.current.toggleMute();
+    if (enabled) {
+      window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 350);
+      window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 1100);
+    }
     if (muted && !enabled) {
       toast({ title: 'Microphone access denied', description: 'Allow mic permission to speak in huddles.', variant: 'destructive' });
     }

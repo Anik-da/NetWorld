@@ -73,7 +73,7 @@ export const ISLAND_PLAYLIST_IDS: Partial<Record<IslandAudioType, string>> = {
 const PARTY_DEFAULT_VIDEO_ID = '_v3npggNXcw'; // HUSS HUSS FUNK (fallback if OLAK5uy_ playlist container stalls)
 
 const PARTY_BG_VOLUME = 52;     // Energetic festival vibe on Solaris Party Arena
-const PARTY_DUCKED_VOLUME = 15; // Still clear to talk when speaking on the party deck!
+const PARTY_DUCKED_VOLUME = 28; // Audible even on MacBook speakers under CoreAudio voice processing!
 
 export const OCEAN_YOUTUBE_ID = 'bn9F19Hi1Lk'; // 11-hour high-quality stereo rolling ocean waves
 const OCEAN_MAX_VOLUME = 22;    // Subtle realistic surf volume right by water/bridges
@@ -102,7 +102,7 @@ const ISLAND_CHORDS: Record<IslandAudioType, number[]> = {
 };
 
 const BG_VOLUME = 26;     // Gentle background level (0–100): neither too loud nor too quiet
-const DUCKED_VOLUME = 9;  // Smoothly ducked whenever people are talking so voices stay crystal clear
+const DUCKED_VOLUME = 16; // Gentle ducking so songs stay audible on MacBook speakers too!
 
 declare global {
   interface Window {
@@ -275,6 +275,35 @@ export class AmbientAudio {
     this.emitPartyAudioState(false);
   }
 
+  /**
+   * Re-unmutes & resumes active YouTube players after mic activation!
+   * Fixes macOS / MacBook CoreAudio & Safari VoiceProcessingIO pausing background iframes when the mic turns on.
+   */
+  resumeAfterMicToggle() {
+    if (this.currentIsland === 'party') {
+      this.forcePlayPartyAudio();
+    }
+    if (this.running) {
+      const p = this.ytPlayers[this.currentIsland];
+      if (p && this.ytReady[this.currentIsland]) {
+        try {
+          p.unMute?.();
+          p.playVideo?.();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (this.oceanPlayer && this.oceanReady && this.oceanProximity > 0.04) {
+      try {
+        this.oceanPlayer.unMute?.();
+        this.oceanPlayer.playVideo?.();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   private emitPartyAudioState(blocked: boolean) {
     if (this.partyAudioBlocked === blocked) return;
     this.partyAudioBlocked = blocked;
@@ -306,7 +335,7 @@ export class AmbientAudio {
   setVoiceActive(active: boolean) {
     this.voiceDucking = active;
     if (this.ctx && this.master && this.running) {
-      this.master.gain.setTargetAtTime(active ? 0.25 : 0.65, this.ctx.currentTime, 0.25);
+      this.master.gain.setTargetAtTime(active ? 0.38 : 0.65, this.ctx.currentTime, 0.25);
     }
   }
 
