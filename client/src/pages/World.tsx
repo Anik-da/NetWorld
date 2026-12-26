@@ -12,7 +12,6 @@ import {
   LogOut,
   PhoneIncoming,
   PhoneOff,
-  ShieldAlert,
   Volume2,
   VolumeX,
   Eye,
@@ -86,7 +85,6 @@ export default function World() {
   const [showCircleInvite, setShowCircleInvite] = useState(false);
   const [circleInviteIn, setCircleInviteIn] = useState<{ circleId: string; circleName: string; fromName: string } | null>(null);
   const [circleName, setCircleName] = useState('');
-  const [circleRadius, setCircleRadius] = useState(5.5);
   const [showCharacterPicker, setShowCharacterPicker] = useState(
     () => sessionStorage.getItem('nw_pick_character') === '1'
   );
@@ -124,6 +122,13 @@ export default function World() {
       const st = (e as CustomEvent<any>).detail;
       if (st) setVoiceStats(st);
     };
+    const onProxUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ pos: { x: number; y: number; z: number }; others: any[] }>).detail;
+      if (detail && lkActiveRef.current && lkCircleRef.current) {
+        const audible = lkCircleRef.current.updateProximityVolumes(detail.pos, detail.others || []);
+        useStore.getState().setNearbyVoiceCount(audible);
+      }
+    };
     const onFirstGesture = () => {
       ambientRef.current?.unlockOceanAmbience();
     };
@@ -132,6 +137,7 @@ export default function World() {
     window.addEventListener('nw-ocean', onOcean);
     window.addEventListener('nw-prompt', onPrompt);
     window.addEventListener('nw-voice-stats', onVoiceStats);
+    window.addEventListener('nw-prox-update', onProxUpdate);
     window.addEventListener('pointerdown', onFirstGesture, { once: true });
     window.addEventListener('keydown', onFirstGesture, { once: true });
     // Initialize LiveKit SFU clients (Google Meet-grade voice circles & HD stage screen share!)
@@ -139,7 +145,11 @@ export default function World() {
       lkCircleRef.current = new LiveKitCircleClient(({ connected, participantCount, speaking: lkSpeak }) => {
         if (connected) {
           lkActiveRef.current = true;
-          useStore.getState().setSpeaking(lkSpeak);
+          const st = useStore.getState();
+          if (st.speaking !== lkSpeak) {
+            st.setSpeaking(lkSpeak);
+            wmRef.current?.setVoiceState(st.muted, lkSpeak);
+          }
           setVoiceStats({
             connectedPeers: Math.max(0, participantCount - 1),
             failedPeers: 0,
@@ -168,13 +178,14 @@ export default function World() {
       window.removeEventListener('nw-ocean', onOcean);
       window.removeEventListener('nw-prompt', onPrompt);
       window.removeEventListener('nw-voice-stats', onVoiceStats);
+      window.removeEventListener('nw-prox-update', onProxUpdate);
       window.removeEventListener('pointerdown', onFirstGesture);
       window.removeEventListener('keydown', onFirstGesture);
     };
   }, []);
 
   useEffect(() => {
-    // Smoothly duck background music whenever anyone is speaking, in a Voice Circle, or in a call!
+    // Smoothly duck background music whenever anyone is speaking or in a voice circle / call!
     const talking =
       speaking ||
       !muted ||
@@ -211,13 +222,12 @@ export default function World() {
     }
   }, []);
 
-  // Automatically join/leave the matching soundproof LiveKit SFU room when entering/leaving any Circle!
+  // Automatically switch LiveKit SFU between soundproof circle:<id> & open roaming proximity room!
   useEffect(() => {
     const lk = lkCircleRef.current;
     if (!lk || !user) return;
     if (!activeCircleId) {
-      lkActiveRef.current = false;
-      void lk.leave();
+      void lk.joinOpenWorld(user.id || 'guest', user.display_name || 'Guest', !muted);
       return;
     }
     void lk.joinCircle(activeCircleId, user.id || 'guest', user.display_name || 'Guest', !muted);
@@ -235,6 +245,7 @@ export default function World() {
       const nextUnmuted = muted;
       await lkCircleRef.current.setMicEnabled(nextUnmuted);
       setMuted(!nextUnmuted);
+      wmRef.current?.setVoiceState(!nextUnmuted, false);
       return;
     }
     if (!voiceRef.current) {
@@ -347,11 +358,11 @@ export default function World() {
     if (!wm) return;
     const name = circleName.trim() || `${user?.display_name?.split(' ')[0] || 'Open'}'s Circle`;
     const pos = wm.getState().position || { x: 0, z: 14 };
-    wm.getRegionClient().createCircle(name, pos.x, pos.z, circleRadius, (res) => {
+    wm.getRegionClient().createCircle(name, pos.x, pos.z, undefined, (res) => {
       if (res?.ok) {
         setCircleName('');
         setShowCircleMenu(false);
-        toast({ title: `Open circle "${name}" active`, description: 'No limit — anyone can walk in, talk, or be invited!', variant: 'success' });
+        toast({ title: `Open circle "${name}" active`, description: '∞ Unlimited members — ring grows automatically as friends join!', variant: 'success' });
       }
     });
   }
@@ -371,22 +382,6 @@ export default function World() {
     wmRef.current?.travelToRegion(regionId);
     setCameraMode('follow');
     setActivePanel(null);
-  }
-
-  function emergencyStop() {
-    voiceRef.current?.mute();
-    setMuted(true);
-    ambientRef.current?.stop();
-    setAmbientOn(false);
-    if (stageStream) {
-      stageStream.getTracks().forEach((t) => t.stop());
-      setStageStream(null);
-    }
-    if (callTarget) {
-      wmRef.current?.getSocket()?.emit('call_end', { to: callTarget.socketId });
-      setCallTarget(null);
-    }
-    toast({ title: 'Privacy stop active', description: 'Mic muted, ambience, screen share & calls stopped.', variant: 'default' });
   }
 
   async function handleSignOut() {
@@ -677,7 +672,7 @@ export default function World() {
               <div className="text-xs leading-tight">
                 <div className="font-semibold text-white">{myCircle.name}</div>
                 <div className="text-[10px] text-emerald-300">
-                  {myCircle.members.length} inside ·{' '}
+                  {myCircle.members.length} / ∞ inside ·{' '}
                   {voiceStats.nearbyCount === 0
                     ? 'Waiting for friends'
                     : voiceStats.connectedPeers > 0
@@ -757,10 +752,10 @@ export default function World() {
       {showCircleMenu && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-72 p-4 rounded-2xl border border-emerald-400/35 bg-slate-950/90 backdrop-blur-xl shadow-2xl space-y-3 pointer-events-auto">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200">
-            <CircleDot className="w-3.5 h-3.5" /> Open Voice Circle · No Limit
+            <CircleDot className="w-3.5 h-3.5" /> Open Voice Circle · ∞ Members
           </div>
           <p className="text-[11px] text-slate-400 leading-snug">
-            Unlimited size! Anyone can walk in, leave anytime, or be invited by any member. Voices stay isolated inside the ring.
+            No member limit! The circle automatically grows as more friends join. Voices stay isolated inside the ring.
           </p>
           <input
             id="circle-name"
@@ -771,24 +766,6 @@ export default function World() {
             placeholder="Circle name (e.g. Design Sync)"
             className="w-full h-9 px-3 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
           />
-          <div className="space-y-1">
-            <div className="flex justify-between text-[10px] text-slate-400">
-              <span>Circle size</span>
-              <span>{circleRadius.toFixed(1)}m</span>
-            </div>
-            <input
-              id="circle-radius"
-              name="circleRadius"
-              aria-label="Circle radius"
-              type="range"
-              min="3.5"
-              max="10"
-              step="0.5"
-              value={circleRadius}
-              onChange={(e) => setCircleRadius(Number(e.target.value))}
-              className="w-full accent-emerald-400"
-            />
-          </div>
           <div className="flex gap-2">
             <button
               onClick={() => setShowCircleMenu(false)}
@@ -1023,16 +1000,6 @@ export default function World() {
         >
           <Calendar className="w-4 h-4" />
           <span className="hidden sm:inline">Events</span>
-        </button>
-
-        <div className="w-px h-6 bg-white/15 mx-0.5" />
-
-        <button
-          onClick={emergencyStop}
-          title="Privacy stop: mute mic, stop ambience, screen share & end calls"
-          className="h-10 w-10 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-500/30 text-red-300 flex items-center justify-center transition"
-        >
-          <ShieldAlert className="w-4 h-4" />
         </button>
       </div>
     </div>

@@ -43,6 +43,7 @@ export function isLiveKitConfigured(): boolean {
 export class LiveKitCircleClient {
   private room: Room | null = null;
   private currentRoomName: string | null = null;
+  private isOpenWorldRoom = false;
   private audioHost: HTMLDivElement;
   private attachedEls = new Map<string, HTMLMediaElement>();
   private onStatus?: (st: { connected: boolean; participantCount: number; speaking: boolean }) => void;
@@ -62,7 +63,20 @@ export class LiveKitCircleClient {
   }
 
   async joinCircle(circleId: string, identity: string, name: string, publishMic: boolean): Promise<boolean> {
-    const roomName = `circle:${circleId}`;
+    return this._joinRoom(`circle:${circleId}`, false, identity, name, publishMic);
+  }
+
+  async joinOpenWorld(identity: string, name: string, publishMic: boolean): Promise<boolean> {
+    return this._joinRoom('solarium-open', true, identity, name, publishMic);
+  }
+
+  private async _joinRoom(
+    roomName: string,
+    isOpen: boolean,
+    identity: string,
+    name: string,
+    publishMic: boolean
+  ): Promise<boolean> {
     if (this.currentRoomName === roomName && this.room?.state === 'connected') {
       await this.setMicEnabled(publishMic);
       return true;
@@ -95,6 +109,7 @@ export class LiveKitCircleClient {
         const el = track.attach();
         el.autoplay = true;
         el.setAttribute('playsinline', 'true');
+        el.volume = isOpen ? 0 : 1.0; // Open-world fades in smoothly by distance!
         this.audioHost.appendChild(el);
         this.attachedEls.set(`${participant.identity}:${pub.trackSid}`, el);
         el.play().catch(() => {});
@@ -118,12 +133,58 @@ export class LiveKitCircleClient {
     await room.connect(creds.url, creds.token);
     this.room = room;
     this.currentRoomName = roomName;
+    this.isOpenWorldRoom = isOpen;
 
     if (publishMic) {
       await room.localParticipant.setMicrophoneEnabled(true).catch(() => {});
     }
     emit();
     return true;
+  }
+
+  /**
+   * Adjusts remote speaker volumes in real time based on 3D walking distance!
+   * - Inside a private Voice Circle: everyone is crisp full volume (1.0).
+   * - Roaming outside: hear anyone nearby within 16m with natural distance fade.
+   */
+  updateProximityVolumes(
+    myPos: { x: number; y: number; z: number },
+    others: Array<{ userId: string; position: { x: number; y: number; z: number } }>
+  ): number {
+    if (!this.room || this.room.state !== 'connected') return 0;
+    if (!this.isOpenWorldRoom) {
+      this.attachedEls.forEach((el) => {
+        el.volume = 1.0;
+      });
+      return this.room.remoteParticipants.size;
+    }
+    const posByUser = new Map<string, { x: number; y: number; z: number }>();
+    for (const o of others) {
+      if (o.userId) posByUser.set(o.userId, o.position);
+    }
+    const HEAR_RADIUS = 16;
+    const FULL_RADIUS = 3;
+    let audible = 0;
+    this.attachedEls.forEach((el, key) => {
+      const uid = key.slice(0, key.lastIndexOf(':'));
+      const p = posByUser.get(uid);
+      if (!p) {
+        el.volume = 0;
+        return;
+      }
+      const dist = Math.hypot((p.x ?? 0) - myPos.x, (p.z ?? 0) - myPos.z);
+      if (dist <= FULL_RADIUS) {
+        el.volume = 1.0;
+        audible++;
+      } else if (dist <= HEAR_RADIUS) {
+        const t = Math.max(0, Math.min(1, 1 - (dist - FULL_RADIUS) / (HEAR_RADIUS - FULL_RADIUS)));
+        el.volume = t * t;
+        audible++;
+      } else {
+        el.volume = 0;
+      }
+    });
+    return audible;
   }
 
   async setMicEnabled(enabled: boolean) {

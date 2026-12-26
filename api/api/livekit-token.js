@@ -24,9 +24,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const url = process.env.LIVEKIT_URL;
-  const apiKey = process.env.LIVEKIT_API_KEY;
-  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  const url = (process.env.LIVEKIT_URL || '').trim();
+  const apiKey = (process.env.LIVEKIT_API_KEY || '').trim();
+  const apiSecret = (process.env.LIVEKIT_API_SECRET || '').trim();
 
   if (!url || !apiKey || !apiSecret) {
     return res.status(503).json({
@@ -45,8 +45,13 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing required fields: room, identity' });
     }
 
-    // Only allow valid Solarium rooms (soundproof circles & stage broadcast)
-    if (!room.startsWith('circle:') && room !== 'solarium-stage' && !room.startsWith('call:')) {
+    // Only allow valid Solarium rooms (soundproof circles, open proximity roaming & stage broadcast)
+    if (
+      !room.startsWith('circle:') &&
+      room !== 'solarium-open' &&
+      room !== 'solarium-stage' &&
+      !room.startsWith('call:')
+    ) {
       return res.status(400).json({ error: 'Invalid room namespace' });
     }
 

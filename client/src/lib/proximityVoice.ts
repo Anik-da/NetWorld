@@ -348,17 +348,22 @@ export class ProximityVoiceManager {
   }
 
   updateSpatialPositions(
-    _myPos: { x: number; y: number; z: number },
+    myPos: { x: number; y: number; z: number },
     _myYaw: number,
     others: Array<{ socketId: string; position: { x: number; y: number; z: number } }>,
     activeCircleId: string | null = null,
-    circleMemberIds: string[] = []
+    circleMemberIds: string[] = [],
+    inAnyCircleIds: Set<string> = new Set()
   ) {
     const myId = this._myId();
-    const allowed = activeCircleId ? new Set(circleMemberIds) : new Set<string>();
+    const OPEN_HEAR_RADIUS = 16;
+    const OPEN_DISCONNECT_RADIUS = 18;
+    const OPEN_FULL_VOL_RADIUS = 3;
     const activeSet = new Set<string>();
 
     if (activeCircleId) {
+      // Soundproof private Voice Circle: connect strictly to circle members at full volume
+      const allowed = new Set(circleMemberIds);
       for (const o of others) {
         if (!allowed.has(o.socketId)) continue;
         activeSet.add(o.socketId);
@@ -368,6 +373,31 @@ export class ProximityVoiceManager {
         }
         const entry = this.peers.get(o.socketId);
         if (entry?.audioEl) entry.audioEl.volume = 1.0;
+      }
+    } else {
+      // Open-world roaming: talk naturally with nearby people who are ALSO outside any circle!
+      for (const o of others) {
+        if (inAnyCircleIds.has(o.socketId)) continue;
+        const dx = (o.position?.x ?? 0) - myPos.x;
+        const dz = (o.position?.z ?? 0) - myPos.z;
+        const dist = Math.hypot(dx, dz);
+        const alreadyConnected = this.peers.has(o.socketId);
+        const limit = alreadyConnected ? OPEN_DISCONNECT_RADIUS : OPEN_HEAR_RADIUS;
+        if (dist > limit) continue;
+        activeSet.add(o.socketId);
+        if (!alreadyConnected && myId && myId < o.socketId) {
+          const entry = this._ensurePeer(o.socketId);
+          void this._sendOffer(o.socketId, entry);
+        }
+        const entry = this.peers.get(o.socketId);
+        if (entry?.audioEl) {
+          if (dist <= OPEN_FULL_VOL_RADIUS) {
+            entry.audioEl.volume = 1.0;
+          } else {
+            const t = Math.max(0, Math.min(1, 1 - (dist - OPEN_FULL_VOL_RADIUS) / (OPEN_HEAR_RADIUS - OPEN_FULL_VOL_RADIUS)));
+            entry.audioEl.volume = t * t;
+          }
+        }
       }
     }
 

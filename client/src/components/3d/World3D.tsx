@@ -21,6 +21,7 @@ import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } fro
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
 import { createAvatar, updateAvatar } from './Avatar';
 import { ProximityVoiceManager } from '@/lib/proximityVoice';
+import { isLiveKitConfigured } from '@/lib/livekitVoice';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui/Toast';
 
@@ -141,6 +142,43 @@ interface World3DProps {
   stageStream?: MediaStream | null;
 }
 
+function computeCircleRadius(memberCount: number): number {
+  return Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(Math.max(1, memberCount))) * 10) / 10;
+}
+
+function drawCircleLabel(name: string, count: number): THREE.CanvasTexture {
+  const lc = document.createElement('canvas');
+  lc.width = 440;
+  lc.height = 72;
+  const lctx = lc.getContext('2d')!;
+  lctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
+  lctx.beginPath();
+  lctx.roundRect(12, 10, 416, 52, 26);
+  lctx.fill();
+  lctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+  lctx.lineWidth = 2;
+  lctx.stroke();
+  lctx.fillStyle = '#ecfdf5';
+  lctx.font = '600 22px Inter, system-ui, sans-serif';
+  lctx.textAlign = 'center';
+  lctx.textBaseline = 'middle';
+  lctx.fillText(`🔒 ${name.slice(0, 16)} · ${count}/∞`, 220, 36);
+  const ltex = new THREE.CanvasTexture(lc);
+  ltex.colorSpace = THREE.SRGBColorSpace;
+  return ltex;
+}
+
+interface CircleVisualEntry {
+  group: THREE.Group;
+  ring: THREE.Mesh;
+  disc: THREE.Mesh;
+  wall: THREE.Mesh;
+  label: THREE.Sprite;
+  currentRadius: number;
+  builtRingRadius: number;
+  labelKey: string;
+}
+
 export default function World3D({
   token,
   user,
@@ -164,7 +202,7 @@ export default function World3D({
   const heldCritterRef = useRef<AnimatedCritter | null>(null);
   const promptSigRef = useRef('');
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const circleMeshesRef = useRef<Map<string, THREE.Group>>(new Map());
+  const circleMeshesRef = useRef<Map<string, CircleVisualEntry>>(new Map());
   const stageScreenRef = useRef<THREE.Mesh | null>(null);
   const defaultStageMatRef = useRef<THREE.Material | null>(null);
   const currentIslandIdRef = useRef('region-plaza-1');
@@ -425,7 +463,7 @@ export default function World3D({
     manager.connect();
 
     const sock = manager.getSocket();
-    if (sock) {
+    if (sock && !isLiveKitConfigured()) {
       const voice = new ProximityVoiceManager(sock, ({ muted, speaking, nearbyCount, connectedPeers, failedPeers }) => {
         const s = useStore.getState();
         if (s.muted !== muted) s.setMuted(muted);
@@ -1081,18 +1119,22 @@ export default function World3D({
         );
       }
 
-      // Render physical glowing soundproof Voice Circle rings & labels
+      // Render physical glowing soundproof Voice Circle rings & labels (auto-scaling with ∞ member count!)
       const activeCircles = useStore.getState().circles;
       const seenCircleIds = new Set<string>();
       for (const c of activeCircles) {
         seenCircleIds.add(c.id);
-        if (!circleMeshesRef.current.has(c.id)) {
+        const memberCount = c.members?.length || 1;
+        const targetRadius = computeCircleRadius(memberCount);
+        const labelKey = `${c.name}:${memberCount}`;
+        let entry = circleMeshesRef.current.get(c.id);
+        if (!entry) {
           const cg = new THREE.Group();
           const yGround = getGroundHeight(c.x, c.z);
           cg.position.set(c.x, yGround + 0.08, c.z);
 
           // Glowing floor perimeter ring
-          const ringGeo = new THREE.RingGeometry(c.radius - 0.16, c.radius, 56);
+          const ringGeo = new THREE.RingGeometry(Math.max(0.2, targetRadius - 0.16), targetRadius, 64);
           ringGeo.rotateX(-Math.PI / 2);
           const ringMat = new THREE.MeshBasicMaterial({
             color: 0x34d399,
@@ -1101,10 +1143,11 @@ export default function World3D({
             side: THREE.DoubleSide,
             depthWrite: false,
           });
-          cg.add(new THREE.Mesh(ringGeo, ringMat));
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          cg.add(ring);
 
-          // Subtle translucent tinted soundproof floor disc
-          const discGeo = new THREE.CircleGeometry(c.radius - 0.16, 48);
+          // Subtle translucent tinted soundproof floor disc (unit radius, scaled smoothly!)
+          const discGeo = new THREE.CircleGeometry(1, 64);
           discGeo.rotateX(-Math.PI / 2);
           const discMat = new THREE.MeshBasicMaterial({
             color: 0x10b981,
@@ -1112,10 +1155,12 @@ export default function World3D({
             opacity: 0.12,
             depthWrite: false,
           });
-          cg.add(new THREE.Mesh(discGeo, discMat));
+          const disc = new THREE.Mesh(discGeo, discMat);
+          disc.scale.set(Math.max(0.2, targetRadius - 0.16), 1, Math.max(0.2, targetRadius - 0.16));
+          cg.add(disc);
 
-          // Translucent glass acoustic boundary wall rim
-          const wallGeo = new THREE.CylinderGeometry(c.radius, c.radius, 1.35, 48, 1, true);
+          // Translucent glass acoustic boundary wall rim (unit radius, scaled smoothly!)
+          const wallGeo = new THREE.CylinderGeometry(1, 1, 1.35, 64, 1, true);
           const wallMat = new THREE.MeshBasicMaterial({
             color: 0x34d399,
             transparent: true,
@@ -1125,70 +1170,100 @@ export default function World3D({
           });
           const wall = new THREE.Mesh(wallGeo, wallMat);
           wall.position.y = 0.675;
+          wall.scale.set(targetRadius, 1, targetRadius);
           cg.add(wall);
 
-          // Floating circle label
-          const lc = document.createElement('canvas');
-          lc.width = 384;
-          lc.height = 72;
-          const lctx = lc.getContext('2d')!;
-          lctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
-          lctx.beginPath();
-          lctx.roundRect(12, 10, 360, 52, 26);
-          lctx.fill();
-          lctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
-          lctx.lineWidth = 2;
-          lctx.stroke();
-          lctx.fillStyle = '#ecfdf5';
-          lctx.font = '600 22px Inter, system-ui, sans-serif';
-          lctx.textAlign = 'center';
-          lctx.textBaseline = 'middle';
-          lctx.fillText(`🔒 ${c.name.slice(0, 18)}`, 192, 36);
-          const ltex = new THREE.CanvasTexture(lc);
-          ltex.colorSpace = THREE.SRGBColorSpace;
-          const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: false }));
-          spr.position.set(0, 2.75, 0);
-          spr.scale.set(2.8, 0.52, 1);
-          cg.add(spr);
+          // Floating circle label with live member count / ∞
+          const ltex = drawCircleLabel(c.name, memberCount);
+          const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: false }));
+          label.position.set(0, 2.75, 0);
+          label.scale.set(3.2, 0.52, 1);
+          cg.add(label);
 
           scene.add(cg);
-          circleMeshesRef.current.set(c.id, cg);
+          entry = {
+            group: cg,
+            ring,
+            disc,
+            wall,
+            label,
+            currentRadius: targetRadius,
+            builtRingRadius: targetRadius,
+            labelKey,
+          };
+          circleMeshesRef.current.set(c.id, entry);
+        } else {
+          // Smoothly grow/shrink circle as people join or leave (no upper limit!)
+          entry.currentRadius = THREE.MathUtils.lerp(entry.currentRadius, targetRadius, 1 - Math.exp(-6 * dt));
+          const r = entry.currentRadius;
+          const innerR = Math.max(0.2, r - 0.16);
+          entry.disc.scale.set(innerR, 1, innerR);
+          entry.wall.scale.set(r, 1, r);
+          if (Math.abs(r - entry.builtRingRadius) > 0.08) {
+            const newRingGeo = new THREE.RingGeometry(innerR, r, 64);
+            newRingGeo.rotateX(-Math.PI / 2);
+            entry.ring.geometry.dispose();
+            entry.ring.geometry = newRingGeo;
+            entry.builtRingRadius = r;
+          }
+          if (entry.labelKey !== labelKey) {
+            const mat = entry.label.material as THREE.SpriteMaterial;
+            mat.map?.dispose();
+            mat.map = drawCircleLabel(c.name, memberCount);
+            mat.needsUpdate = true;
+            entry.labelKey = labelKey;
+          }
         }
       }
-      circleMeshesRef.current.forEach((cg, cid) => {
+      circleMeshesRef.current.forEach((entry, cid) => {
         if (!seenCircleIds.has(cid)) {
-          scene.remove(cg);
+          (entry.label.material as THREE.SpriteMaterial).map?.dispose();
+          entry.ring.geometry.dispose();
+          entry.disc.geometry.dispose();
+          entry.wall.geometry.dispose();
+          scene.remove(entry.group);
           circleMeshesRef.current.delete(cid);
         }
       });
 
-      // Auto-join / auto-leave soundproof circle when walking inside/outside the ring
+      // Auto-join / auto-leave soundproof circle when walking inside/outside the live auto-sized ring
       if (voiceTick % 12 === 0 && manager.getSocket()?.id) {
         const myCurCircleId = useStore.getState().activeCircleId;
-        const standingIn = activeCircles.find((c) => Math.hypot(pos.x - c.x, pos.z - c.z) <= c.radius);
+        const standingIn = activeCircles.find(
+          (c) => Math.hypot(pos.x - c.x, pos.z - c.z) <= computeCircleRadius(c.members?.length || 1)
+        );
         if (standingIn && standingIn.id !== myCurCircleId) {
           manager.getRegionClient().joinCircle(standingIn.id);
         } else if (!standingIn && myCurCircleId) {
           const cur = activeCircles.find((c) => c.id === myCurCircleId);
+          const curRadius = cur ? computeCircleRadius(cur.members?.length || 1) : 0;
           // Grace margin (+0.5m) so players don't flicker right on the edge
-          if (!cur || Math.hypot(pos.x - cur.x, pos.z - cur.z) > cur.radius + 0.5) {
+          if (!cur || Math.hypot(pos.x - cur.x, pos.z - cur.z) > curRadius + 0.5) {
             manager.getRegionClient().leaveCircle();
           }
         }
       }
 
-      // Update Web Audio STRICTLY isolated to active private circle
+      // Update spatial audio: inside a circle = isolated to that circle; outside = nearby roaming people!
       voiceTick++;
-      if (voiceRef.current && voiceTick % 6 === 0) {
+      if (voiceTick % 6 === 0) {
         const st = useStore.getState();
         const myCircle = st.activeCircleId ? st.circles.find((c) => c.id === st.activeCircleId) : null;
-        voiceRef.current.updateSpatialPositions(
-          pos,
-          yaw,
-          curState.others || [],
-          myCircle ? myCircle.id : null,
-          myCircle ? myCircle.members : []
-        );
+        const inAnyCircleIds = new Set<string>();
+        for (const c of st.circles) {
+          for (const sid of c.members || []) inAnyCircleIds.add(sid);
+        }
+        if (voiceRef.current) {
+          voiceRef.current.updateSpatialPositions(
+            pos,
+            yaw,
+            curState.others || [],
+            myCircle ? myCircle.id : null,
+            myCircle ? myCircle.members : [],
+            inAnyCircleIds
+          );
+        }
+        window.dispatchEvent(new CustomEvent('nw-prox-update', { detail: { pos: { ...pos }, others: curState.others || [] } }));
       }
 
       composer.render();

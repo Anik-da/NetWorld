@@ -174,6 +174,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
         const mSet = new Set(membersArr);
         this.circleMemberCache.set(cid, mSet);
         membersArr.forEach((sid) => this.socketCircleCache.set(sid, cid));
+        const dynamicRadius = Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(Math.max(1, membersArr.length))) * 10) / 10;
         list.push({
           id: c.id,
           name: c.name,
@@ -181,7 +182,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
           ownerName: c.ownerName,
           x: Number(c.x) || 0,
           z: Number(c.z) || 0,
-          radius: Number(c.radius) || 5.5,
+          radius: dynamicRadius,
           members: membersArr,
         });
       }
@@ -208,10 +209,11 @@ export class RealtimeSyncSocket implements RTSocketLike {
       const sig = snap.val();
       if (sig?.event) {
         const { event, ...rest } = sig;
-        // Strict soundproof isolation (never drop offers before circle cache hydrates!)
+        // Isolate voice signaling: BOTH in same circle, OR BOTH roaming outside all circles!
         if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
-          const senderCircle = this.socketCircleCache.get(rest.from);
-          if (!this.myCircleId || (senderCircle && senderCircle !== this.myCircleId)) {
+          const senderCircle = this.socketCircleCache.get(rest.from) || null;
+          const myCircle = this.myCircleId || null;
+          if (senderCircle !== myCircle) {
             remove(snap.ref).catch(() => {});
             return;
           }
@@ -316,7 +318,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
     if (event === 'circle_create') {
       const id = `circle-${Math.random().toString(36).slice(2, 9)}`;
       const name = String(data.name || `${this.user?.display_name || 'Open'}'s Circle`).slice(0, 40);
-      const radius = Math.max(3.5, Math.min(10, Number(data.radius) || 5.5));
+      const radius = Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(1)) * 10) / 10;
       const x = Number.isFinite(data.x) ? data.x : this.stateSnapshot.position.x;
       const z = Number.isFinite(data.z) ? data.z : this.stateSnapshot.position.z;
 
@@ -430,8 +432,9 @@ export class RealtimeSyncSocket implements RTSocketLike {
     ) {
       if (!data.to) return;
       if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
-        const peerCircle = this.socketCircleCache.get(data.to);
-        if (!this.myCircleId || (peerCircle && peerCircle !== this.myCircleId)) return;
+        const peerCircle = this.socketCircleCache.get(data.to) || null;
+        const myCircle = this.myCircleId || null;
+        if (peerCircle !== myCircle) return;
       }
       push(ref(rtdb, `signals/${data.to}`), {
         ...data,

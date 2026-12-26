@@ -33,6 +33,10 @@ function createSocketHandler(io, { regionManager, persistence, interestManager }
   const userSockets = new Map();  // userId -> Set<socketId>
   const lastPersistAt = new Map(); // userId -> timestamp
 
+  function computeCircleRadius(memberCount) {
+    return Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(Math.max(1, memberCount))) * 10) / 10;
+  }
+
   function serializeCircles(regionId) {
     const map = regionCircles.get(regionId);
     if (!map) return [];
@@ -43,7 +47,7 @@ function createSocketHandler(io, { regionManager, persistence, interestManager }
       ownerName: c.ownerName,
       x: c.x,
       z: c.z,
-      radius: c.radius,
+      radius: computeCircleRadius(c.members.size),
       members: Array.from(c.members),
     }));
   }
@@ -494,7 +498,7 @@ function createSocketHandler(io, { regionManager, persistence, interestManager }
       const { randomUUID } = require('crypto');
       const id = `circle-${randomUUID().slice(0, 8)}`;
       const name = String(data.name || `${me.display_name}'s Circle`).trim().slice(0, 40) || 'Private Circle';
-      const radius = Math.max(3.5, Math.min(10, Number(data.radius) || 5.5));
+      const radius = computeCircleRadius(1);
       const x = Number.isFinite(data.x) ? data.x : me.position.x;
       const z = Number.isFinite(data.z) ? data.z : me.position.z;
 
@@ -563,12 +567,12 @@ function createSocketHandler(io, { regionManager, persistence, interestManager }
       broadcastCircles(regionId);
     });
 
-    // Proximity voice WebRTC signaling (strictly isolated to matching private Voice Circle!)
+    // Proximity voice WebRTC signaling: isolated to matching circle, OR roaming outside all circles!
     const forwardProx = (event) => (socket, data = {}) => {
       if (!data.to) return;
-      const myCircle = socketCircle.get(socket.id);
-      const peerCircle = socketCircle.get(data.to);
-      if (!myCircle || myCircle !== peerCircle) return; // Soundproof: never signal across circles or outside!
+      const myCircle = socketCircle.get(socket.id) || null;
+      const peerCircle = socketCircle.get(data.to) || null;
+      if (myCircle !== peerCircle) return; // Never leak between inside-circle and outside-circle!
       forwardSignal(event)(socket, data);
     };
     socket.on('prox_offer', forwardProx('prox_offer'));
