@@ -9,6 +9,7 @@ import {
 } from '@/world/pbrTextures';
 import { createPlanarReflectivePool, createVolumetricSunShafts, injectSSSAndFresnelRim } from '@/world/shaders';
 import { populateGardenAndPonds, type AnimatedCritter } from '@/components/3d/GardenLife';
+import { buildOuterThemedIsland, type OuterThemeType } from './OuterIslands';
 
 export interface ColliderBox {
   minX: number;
@@ -20,7 +21,19 @@ export interface ColliderBox {
 export interface IslandDef {
   id: string;
   name: string;
-  type: 'plaza' | 'lounge' | 'conference' | 'hub' | 'outdoor' | 'observatory' | 'arcade' | 'lagoon' | 'crystal' | 'party' | 'aurora';
+  type:
+    | 'plaza'
+    | 'lounge'
+    | 'conference'
+    | 'hub'
+    | 'outdoor'
+    | 'observatory'
+    | 'arcade'
+    | 'lagoon'
+    | 'crystal'
+    | 'party'
+    | 'aurora'
+    | OuterThemeType;
   cx: number;
   cz: number;
   openings: { n?: boolean; s?: boolean; e?: boolean; w?: boolean };
@@ -50,17 +63,17 @@ export const CAMPUS_ISLANDS: IslandDef[] = [
   { id: 'region-lounge-1', name: 'Networking Lounge', type: 'lounge', cx: 84, cz: 0, openings: {} },
   { id: 'region-hub-1', name: 'Innovation Hub', type: 'hub', cx: -84, cz: 0, openings: {} },
   // 2 Branches from NORTH Hub (Conference Center)
-  { id: 'region-arcade-1', name: 'Zen Tea Pavilion', type: 'arcade', cx: -56, cz: -158, openings: {} },
-  { id: 'region-observatory-1', name: 'Marina Observatory', type: 'observatory', cx: 56, cz: -158, openings: {} },
+  { id: 'region-startup-1', name: 'Startup & Founder Island', type: 'startup', cx: -56, cz: -158, openings: {} },
+  { id: 'region-career-1', name: 'Career & Opportunity Island', type: 'career', cx: 56, cz: -158, openings: {} },
   // 2 Branches from SOUTH Hub (Outdoor Gardens)
-  { id: 'region-crystal-1', name: 'Sunset Art Gallery', type: 'crystal', cx: -56, cz: 158, openings: {} },
-  { id: 'region-lagoon-1', name: 'Infinity Lagoon', type: 'lagoon', cx: 56, cz: 158, openings: {} },
+  { id: 'region-community-1', name: 'Global Community Island', type: 'community', cx: -56, cz: 158, openings: {} },
+  { id: 'region-relaxation-1', name: 'Relaxation Island', type: 'relaxation', cx: 56, cz: 158, openings: {} },
   // 2 Branches from EAST Hub (Networking Lounge)
   { id: 'region-party-1', name: 'Solaris Party Arena', type: 'party', cx: 158, cz: -56, openings: {} },
-  { id: 'region-harbor-1', name: 'Harbor Terrace', type: 'observatory', cx: 158, cz: 56, openings: {} },
+  { id: 'region-creator-1', name: 'Creator Island', type: 'creator', cx: 158, cz: 56, openings: {} },
   // 2 Branches from WEST Hub (Innovation Hub)
-  { id: 'region-aurora-1', name: 'Redwood Overlook', type: 'aurora', cx: -158, cz: -56, openings: {} },
-  { id: 'region-courtyard-1', name: 'Botanical Courtyard', type: 'lagoon', cx: -158, cz: 56, openings: {} },
+  { id: 'region-innovation-1', name: 'Innovation Island', type: 'innovation', cx: -158, cz: -56, openings: {} },
+  { id: 'region-learning-1', name: 'Learning Island', type: 'learning', cx: -158, cz: 56, openings: {} },
 ];
 
 export const CAMPUS_BRIDGES: BridgeDef[] = [
@@ -70,17 +83,17 @@ export const CAMPUS_BRIDGES: BridgeDef[] = [
   { fromId: 'region-plaza-1', toId: 'region-lounge-1' },
   { fromId: 'region-plaza-1', toId: 'region-hub-1' },
   // 2 North Y-branches
-  { fromId: 'region-conference-1', toId: 'region-arcade-1' },
-  { fromId: 'region-conference-1', toId: 'region-observatory-1' },
+  { fromId: 'region-conference-1', toId: 'region-startup-1' },
+  { fromId: 'region-conference-1', toId: 'region-career-1' },
   // 2 South Y-branches
-  { fromId: 'region-outdoor-1', toId: 'region-crystal-1' },
-  { fromId: 'region-outdoor-1', toId: 'region-lagoon-1' },
+  { fromId: 'region-outdoor-1', toId: 'region-community-1' },
+  { fromId: 'region-outdoor-1', toId: 'region-relaxation-1' },
   // 2 East Y-branches
   { fromId: 'region-lounge-1', toId: 'region-party-1' },
-  { fromId: 'region-lounge-1', toId: 'region-harbor-1' },
+  { fromId: 'region-lounge-1', toId: 'region-creator-1' },
   // 2 West Y-branches
-  { fromId: 'region-hub-1', toId: 'region-aurora-1' },
-  { fromId: 'region-hub-1', toId: 'region-courtyard-1' },
+  { fromId: 'region-hub-1', toId: 'region-innovation-1' },
+  { fromId: 'region-hub-1', toId: 'region-learning-1' },
 ];
 
 export interface BridgeGeometry {
@@ -722,7 +735,26 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       colliders.push({ minX: cx + dx - 1.1, maxX: cx + dx + 1.1, minZ: cz + dz - 1.1, maxZ: cz + dz + 1.1 });
     });
 
-    if (type === 'plaza') {
+    if (
+      type === 'startup' ||
+      type === 'creator' ||
+      type === 'career' ||
+      type === 'innovation' ||
+      type === 'learning' ||
+      type === 'community' ||
+      type === 'relaxation'
+    ) {
+      buildOuterThemedIsland(type, {
+        group,
+        colliders,
+        seats,
+        swayingTrees,
+        animatedProps,
+        uTime,
+        cx,
+        cz,
+      });
+    } else if (type === 'plaza') {
       placeGLB(group, colliders, swayingTrees, 'plaza_pavilion', cx, cz - 2, 0, 1.0);
       // Real-time Planar Reflection + animated Water Caustics fountain pool!
       const fountainPool = createPlanarReflectivePool(

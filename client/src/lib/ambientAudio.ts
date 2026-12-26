@@ -9,7 +9,14 @@ export type IslandAudioType =
   | 'lagoon'
   | 'crystal'
   | 'party'
-  | 'aurora';
+  | 'aurora'
+  | 'startup'
+  | 'creator'
+  | 'career'
+  | 'innovation'
+  | 'learning'
+  | 'community'
+  | 'relaxation';
 
 const ISLAND_TRACK_URLS: Record<IslandAudioType, string> = {
   plaza: '/audio/plaza.mp3',
@@ -23,11 +30,18 @@ const ISLAND_TRACK_URLS: Record<IslandAudioType, string> = {
   crystal: '/audio/crystal.mp3',
   party: '/audio/party.mp3',
   aurora: '/audio/aurora.mp3',
+  startup: '/audio/startup.mp3',
+  creator: '/audio/creator.mp3',
+  career: '/audio/career.mp3',
+  innovation: '/audio/innovation.mp3',
+  learning: '/audio/learning.mp3',
+  community: '/audio/community.mp3',
+  relaxation: '/audio/relaxation.mp3',
 };
 
 /**
  * Per-island background YouTube tracks (streamed officially via YouTube IFrame API).
- * All 11 islands have curated music with smooth crossfade & voice-ducking!
+ * All islands have curated music with smooth crossfade & voice-ducking!
  */
 export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
   plaza: 'cKoTJl4srrM',        // Fredji - Welcome Sunshine (Welcome Plaza)
@@ -40,6 +54,13 @@ export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
   lagoon: 'I3OJUwILelU',       // Flowing water sanctuary (Infinity Lagoon)
   crystal: 'MYPVQccHhAQ',      // Warm twilight jazz (Sunset Art Gallery)
   aurora: '1ZYbU82GVz4',       // Serene forest piano (Redwood Overlook)
+  startup: 'MYPVQccHhAQ',      // Executive warm lounge jazz (Startup & Founder Island)
+  creator: 'lTRiuFIWV54',      // Lo-fi studio beats (Creator Island)
+  career: '1ZYbU82GVz4',       // Calm focused piano (Career & Opportunity Island)
+  innovation: 'lTRiuFIWV54',   // Crisp study/build lo-fi (Innovation Island)
+  learning: '1ZYbU82GVz4',     // Peaceful classroom piano (Learning Island)
+  community: 'cKoTJl4srrM',    // Warm upbeat acoustic (Global Community Island)
+  relaxation: 'I3OJUwILelU',   // Flowing water & piano (Relaxation Island)
 };
 
 /**
@@ -70,6 +91,13 @@ const ISLAND_CHORDS: Record<IslandAudioType, number[]> = {
   crystal: [155.56, 196.0, 233.08, 311.13],      // Glowing sunset Eb major
   party: [130.81, 164.81, 196.0, 246.94],        // Bright festival C maj7
   aurora: [146.83, 185.0, 220.0, 277.18],        // Dreamy aurora D maj7
+  startup: [146.83, 174.61, 220.0, 261.63],      // Executive warm D min 7
+  creator: [164.81, 196.0, 246.94, 293.66],      // Studio warm E min 7
+  career: [110.0, 164.81, 220.0, 261.63],        // Focused A min
+  innovation: [196.0, 246.94, 293.66, 392.0],    // Bright crisp G maj
+  learning: [174.61, 220.0, 261.63, 329.63],     // Calm F maj 7
+  community: [130.81, 196.0, 261.63, 329.63],    // Welcoming C maj
+  relaxation: [138.59, 207.65, 277.18, 329.63],  // Serene C# min 7
 };
 
 const BG_VOLUME = 26;     // Gentle background level (0–100): neither too loud nor too quiet
@@ -131,6 +159,13 @@ export class AmbientAudio {
     crystal: 0,
     party: 0,
     aurora: 0,
+    startup: 0,
+    creator: 0,
+    career: 0,
+    innovation: 0,
+    learning: 0,
+    community: 0,
+    relaxation: 0,
   };
   private partyPlayer: any = null;
   private partyReady = false;
@@ -166,6 +201,13 @@ export class AmbientAudio {
     crystal: 0,
     party: 0,
     aurora: 0,
+    startup: 0,
+    creator: 0,
+    career: 0,
+    innovation: 0,
+    learning: 0,
+    community: 0,
+    relaxation: 0,
   };
 
   toggle(): boolean {
