@@ -1,6 +1,13 @@
 import * as THREE from 'three';
-import { loadModel, type ModelName } from '@/world/assetLoader';
-import { getTravertinePBR, getCedarPBR, getMeadowPBR, getConcretePBR, ensureAOChannel } from '@/world/pbrTextures';
+import { loadModel, loadScanModel, type ModelName, type ScanModelName } from '@/world/assetLoader';
+import {
+  getTravertinePBR,
+  getCedarPBR,
+  getMeadowPBR,
+  getConcretePBR,
+  applyPhotoscannedPBR,
+  ensureAOChannel,
+} from '@/world/pbrTextures';
 import { createPlanarReflectivePool, createVolumetricSunShafts, injectSSSAndFresnelRim } from '@/world/shaders';
 import { populateGardenAndPonds, type AnimatedCritter } from '@/components/3d/GardenLife';
 
@@ -485,6 +492,25 @@ function buildArchitecturalTree(x: number, z: number, rotY = 0, scale = 1): THRE
   return g;
 }
 
+function placeScanProp(
+  group: THREE.Group,
+  name: ScanModelName,
+  x: number,
+  z: number,
+  rotY = 0,
+  scale = 1,
+  posY = 0
+) {
+  loadScanModel(name)
+    .then((obj) => {
+      obj.position.set(x, posY, z);
+      obj.rotation.y = rotY;
+      obj.scale.setScalar(scale);
+      group.add(obj);
+    })
+    .catch(() => {});
+}
+
 export function buildConnectedCampus(uTime: { value: number }): CampusBuildResult {
   const group = new THREE.Group();
   group.name = 'solarium-archipelago';
@@ -504,6 +530,8 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     roughness: 1.0,
     aoMapIntensity: 0.72,
   });
+  // Upgrade ocean bridge decks to real photoscanned weathered cedar planking
+  applyPhotoscannedPBR(bridgeCedarMat, 'cedar', 2, 8);
 
   const span = ISLAND_HALF * 2;
 
@@ -511,12 +539,17 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     const { cx, cz, type, openings } = isl;
     const groundMat =
       type === 'outdoor'
-        ? makeMat(0xffffff, { ...meadowPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.65 })
+        ? makeMat(0xffffff, { ...meadowPBR, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 1.0, aoMapIntensity: 0.72 })
         : type === 'lounge'
-        ? makeMat(0xffffff, { ...cedarPBR, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, aoMapIntensity: 0.72 })
+        ? makeMat(0xffffff, { ...cedarPBR, normalScale: new THREE.Vector2(0.90, 0.90), roughness: 1.0, aoMapIntensity: 0.75 })
         : type === 'hub'
-        ? makeMat(0xffffff, { ...concPBR, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 1.0, aoMapIntensity: 0.70 })
-        : makeMat(0xffffff, { ...travPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.72 });
+        ? makeMat(0xffffff, { ...concPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.72 })
+        : makeMat(0xffffff, { ...travPBR, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, aoMapIntensity: 0.74 });
+    // Upgrade island floor seamlessly to real CC0 photoscanned 1K PBR texture maps
+    if (type === 'outdoor') applyPhotoscannedPBR(groundMat, 'meadow', 10);
+    else if (type === 'lounge') applyPhotoscannedPBR(groundMat, 'cedar', 8);
+    else if (type === 'hub') applyPhotoscannedPBR(groundMat, 'concrete', 7);
+    else applyPhotoscannedPBR(groundMat, 'travertine', 8);
 
     const floorGeo = ensureAOChannel(new THREE.PlaneGeometry(span, span));
     const floor = new THREE.Mesh(floorGeo, groundMat);
@@ -569,6 +602,13 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeGLB(group, colliders, swayingTrees, 'bench', cx + dx, cz + dz, 0, 1.0, [1.2, 0.5]);
         seats.push({ id: `plaza-bench-${i}`, label: 'Bench', x: cx + dx, y: 0.34, z: cz + dz - 0.05, rotY: Math.PI });
       });
+      // Real photoscanned ceramic potted plants framing the Rotunda promenade & coastal stone accents
+      [[-6.2, 10.6, 0.3], [6.2, 10.6, 2.2], [-6.2, -13.6, 1.1], [6.2, -13.6, 4.0]].forEach(([dx, dz, rot]) => {
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.85);
+      });
+      [[-19.2, -19.2, 0.4], [19.2, -19.2, 1.8], [-19.2, 19.2, 3.1], [19.2, 19.2, 5.2]].forEach(([dx, dz, rot]) => {
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, rot, 0.95);
+      });
       addWayfindingMonolith(group, 'THE SOLARIUM', 'N: Stage · E: Lounge · W: Studio · S: Gardens', [cx - 10.5, 0, cz + 19.5], 0.32);
     } else if (type === 'lounge') {
       placeGLB(group, colliders, swayingTrees, 'conservatory', cx, cz - 4, 0, 1.0);
@@ -586,6 +626,13 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       [[-14, 12], [14, 12]].forEach(([dx, dz]) => {
         placeGLB(group, colliders, swayingTrees, 'planter', cx + dx, cz + dz, Math.PI / 2, 1.0, [1.4, 0.7]);
+      });
+      // Real photoscanned potted plants & ferns accenting the Sky Conservatory deck
+      [[-8.9, -9.8, 0.2], [8.9, -9.8, 2.4], [-8.9, 1.8, 4.1], [8.9, 1.8, 1.1]].forEach(([dx, dz, rot]) => {
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.75, 0.42);
+      });
+      [[-12.2, 12.6, 0.5], [12.2, 12.6, 2.7]].forEach(([dx, dz, rot]) => {
+        placeScanProp(group, 'fern_02', cx + dx, cz + dz, rot, 1.45);
       });
       addWayfindingMonolith(group, 'SKY CONSERVATORY', 'Fireside Lounge & Group Huddles', [cx - 15, 0, cz - 7], Math.PI / 2);
     } else if (type === 'conference') {
@@ -617,6 +664,9 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeGLB(group, colliders, swayingTrees, 'lantern', cx + dx, cz + dz, 0, 1.0);
         placeGLB(group, colliders, swayingTrees, 'planter', cx + dx * 1.15, cz + dz, Math.PI / 2, 0.95);
       });
+      [[-10.4, -10.8, 0.6], [10.4, -10.8, 2.9]].forEach(([dx, dz, rot]) => {
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.9);
+      });
       addWayfindingMonolith(group, 'AMPHITHEATER', 'Keynotes · Live Stage View · Q&A', [cx - 11.5, 0, cz + 18.5], 0.3);
     } else if (type === 'hub') {
       [[-10, -7], [10, -7], [-10, 7], [10, 7]].forEach(([dx, dz], pIdx) => {
@@ -639,9 +689,13 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeGLB(group, colliders, swayingTrees, 'lantern', cx + dx, cz + dz, 0, 1.0);
         placeGLB(group, colliders, swayingTrees, 'planter', cx + dx, cz + dz + (dz < 0 ? -2 : 2), 0, 1.0);
       });
+      [[-14.8, -11.5, 0.4], [14.8, -11.5, 2.2], [-14.8, 11.5, 3.8], [14.8, 11.5, 1.0]].forEach(([dx, dz, rot]) => {
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.7);
+      });
       addWayfindingMonolith(group, 'INNOVATION STUDIO', 'Team Pods · Whiteboards · Builds', [cx + 15, 0, cz - 7], -Math.PI / 2);
     } else if (type === 'outdoor') {
-      const pathMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
+      const pathMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.72 });
+      applyPhotoscannedPBR(pathMat, 'cedar', 2, 10);
       addBox(group, 4.4, 0.08, span, cx, 0.04, cz, pathMat, true, false);
       addBox(group, span, 0.08, 4.4, cx, 0.04, cz, pathMat, true, false);
 
@@ -667,6 +721,16 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       placeGLB(group, colliders, swayingTrees, 'coffee_table', cx - 11.5, cz + 11.5, 0, 1.0, [0.95, 0.95]);
       [[-3.2, 7], [3.2, -7], [7, -3.2], [-7, 3.2]].forEach(([dx, dz]) => {
         placeGLB(group, colliders, swayingTrees, 'lantern', cx + dx, cz + dz, 0, 1.0);
+      });
+      // Lush real photoscanned coastal ferns & natural stone boulders framing both koi ponds!
+      [[-18.8, -12.0, 0.5, 1.85], [-18.2, -5.0, 1.9, 1.55], [-4.2, -18.2, 3.4, 1.65],
+       [18.8, 12.0, 0.9, 1.85], [18.2, 5.0, 2.5, 1.6], [4.2, 18.2, 4.1, 1.7],
+       [15.8, -14.8, 1.2, 1.75], [-15.8, 14.8, 3.7, 1.75]].forEach(([dx, dz, rot, sc]) => {
+        placeScanProp(group, 'fern_02', cx + dx, cz + dz, rot, sc);
+      });
+      [[-19.2, -16.8, 0.3, 1.25], [-17.4, -3.8, 2.1, 0.85], [19.2, 16.8, 4.2, 1.3],
+       [17.4, 3.8, 1.4, 0.88], [16.8, -16.2, 3.1, 1.0], [-16.8, 16.2, 0.8, 1.05]].forEach(([dx, dz, rot, sc]) => {
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, rot, sc);
       });
       addWayfindingMonolith(group, 'BOTANICAL WALK', 'Boardwalk Gardens · Quiet Talks', [cx - 8.5, 0, cz - 20], 0.3);
     }

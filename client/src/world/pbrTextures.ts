@@ -109,10 +109,63 @@ function makeCanvasTex(
 }
 
 export interface PBRMapSet {
-  map: THREE.CanvasTexture;
-  normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
-  aoMap: THREE.CanvasTexture;
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+  aoMap: THREE.Texture;
+}
+
+export type ScanTextureFolder = 'travertine' | 'cedar' | 'concrete' | 'meadow';
+
+const scanTexLoader = new THREE.TextureLoader();
+const scanTexCache = new Map<string, Promise<PBRMapSet>>();
+
+function loadScanTex(url: string, repeatX: number, repeatY: number, isColor: boolean): Promise<THREE.Texture> {
+  return scanTexLoader.loadAsync(url).then((tex) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 8;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  });
+}
+
+/**
+ * Loads a real CC0 photoscanned 1K PBR set (Poly Haven) from /textures/scan/<folder>/
+ * and upgrades the given MeshStandardMaterial cleanly once loaded (zero flash!).
+ */
+export function applyPhotoscannedPBR(
+  mat: THREE.MeshStandardMaterial,
+  folder: ScanTextureFolder,
+  repeatX: number,
+  repeatY = repeatX
+): void {
+  const key = `${folder}:${repeatX}x${repeatY}`;
+  if (!scanTexCache.has(key)) {
+    const base = `/textures/scan/${folder}`;
+    const p = Promise.all([
+      loadScanTex(`${base}/albedo.jpg`, repeatX, repeatY, true),
+      loadScanTex(`${base}/normal.jpg`, repeatX, repeatY, false),
+      loadScanTex(`${base}/roughness.jpg`, repeatX, repeatY, false),
+      loadScanTex(`${base}/ao.jpg`, repeatX, repeatY, false),
+    ]).then(([map, normalMap, roughnessMap, aoMap]) => ({ map, normalMap, roughnessMap, aoMap }));
+    scanTexCache.set(key, p);
+  }
+  scanTexCache
+    .get(key)!
+    .then((set) => {
+      mat.map = set.map;
+      mat.normalMap = set.normalMap;
+      mat.roughnessMap = set.roughnessMap;
+      mat.aoMap = set.aoMap;
+      mat.color.setHex(0xffffff);
+      mat.needsUpdate = true;
+    })
+    .catch(() => {
+      // Keep procedural PBR fallback silently if offline
+    });
 }
 
 /** Ensures a BufferGeometry has uv1/uv2 so Three.js aoMap samples properly. */
