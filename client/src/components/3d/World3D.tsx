@@ -301,10 +301,29 @@ export default function World3D({
 
     const uTime = { value: 0 };
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#c4b49f', 0.0020);
-    scene.add(createGoldenSkyDome());
+    const fog = new THREE.FogExp2('#c4b49f', 0.0020);
+    scene.fog = fog;
+    const skyDome = createGoldenSkyDome();
+    scene.add(skyDome);
+    const skyUniforms = (skyDome.material as THREE.ShaderMaterial).uniforms;
     const oceanMesh = createCoastalOcean(uTime);
+    const oceanUniforms = (oceanMesh.material as THREE.ShaderMaterial).uniforms;
     scene.add(oceanMesh);
+
+    // Pre-allocated color pairs for smooth Party-Island-ONLY Night Concert transition!
+    const dayFogCol = new THREE.Color('#c4b49f');
+    const nightFogCol = new THREE.Color('#0c0b24');
+    const dayTopCol = new THREE.Color('#1a3a5e');
+    const nightTopCol = new THREE.Color('#030512');
+    const dayMidCol = new THREE.Color('#4f7fa3');
+    const nightMidCol = new THREE.Color('#0b102d');
+    const dayHorCol = new THREE.Color('#f0c89c');
+    const nightHorCol = new THREE.Color('#1e1142');
+    const dayOceanSky = new THREE.Color('#7ca3bd');
+    const nightOceanSky = new THREE.Color('#101738');
+    const dayOceanFog = new THREE.Color('#b9afa0');
+    const nightOceanFog = new THREE.Color('#0c0b24');
+    let partyNightMix = 0;
     const mistLayer = createVolumetricMistLayer(uTime);
     scene.add(mistLayer);
     scene.add(createDistantHorizon());
@@ -803,8 +822,16 @@ export default function World3D({
         } else if (hp.kind === 'partyTile') {
           const m = (hp.obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
           if (m && m.emissiveIntensity !== undefined) {
-            m.emissiveIntensity = 0.75 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * 2.0;
+            m.emissiveIntensity = 0.75 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * 2.4;
           }
+        } else if (hp.kind === 'spark') {
+          const cycle = (elapsed * hp.speed * 0.4 + ph) % 1;
+          hp.obj.position.y = (hp.baseY ?? 1.0) + cycle * (hp.amp ?? 4.8);
+          const sc = (1 - cycle) * 1.15;
+          hp.obj.scale.setScalar(Math.max(0.05, sc));
+        } else if (hp.kind === 'concertLight') {
+          const pl = hp.obj as THREE.PointLight;
+          pl.intensity = (14 + (Math.sin(elapsed * hp.speed + ph) * 0.5 + 0.5) * (hp.amp ?? 24)) * (0.35 + 1.45 * partyNightMix);
         }
       }
       for (const w of animatedWaterRef.current) {
@@ -958,6 +985,25 @@ export default function World3D({
 
       // Auto-update top-left HUD pill & crossfade 5-island music smoothly when crossing bridges
       const activeIsl = detectCurrentIsland(pos.x, pos.z);
+
+      // Smooth Night Concert atmosphere ONLY on Solaris Party Arena (all other 12 islands stay golden-hour day!)
+      const targetNight = activeIsl.type === 'party' ? 1.0 : 0.0;
+      partyNightMix = THREE.MathUtils.lerp(partyNightMix, targetNight, 1 - Math.exp(-2.4 * dt));
+      if (partyNightMix > 0.002 || targetNight === 1.0) {
+        fog.color.copy(dayFogCol).lerp(nightFogCol, partyNightMix);
+        fog.density = THREE.MathUtils.lerp(0.0020, 0.0046, partyNightMix);
+        skyUniforms.topColor.value.copy(dayTopCol).lerp(nightTopCol, partyNightMix);
+        skyUniforms.midColor.value.copy(dayMidCol).lerp(nightMidCol, partyNightMix);
+        skyUniforms.horizonColor.value.copy(dayHorCol).lerp(nightHorCol, partyNightMix);
+        oceanUniforms.uSky.value.copy(dayOceanSky).lerp(nightOceanSky, partyNightMix);
+        oceanUniforms.uHorizonFog.value.copy(dayOceanFog).lerp(nightOceanFog, partyNightMix);
+        hemi.intensity = THREE.MathUtils.lerp(0.42, 0.14, partyNightMix);
+        sun.intensity = THREE.MathUtils.lerp(1.35, 0.16, partyNightMix);
+        coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.22, partyNightMix);
+        scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.14, partyNightMix);
+        bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.36, partyNightMix);
+        bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.98, partyNightMix);
+      }
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
       if (voiceTick % 10 === 0) {

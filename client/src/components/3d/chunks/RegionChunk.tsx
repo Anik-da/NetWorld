@@ -173,7 +173,7 @@ export interface SeatSpot {
 
 export interface AnimatedHeroProp {
   obj: THREE.Object3D;
-  kind: 'spin' | 'bob' | 'pulse' | 'sweep' | 'partyTile';
+  kind: 'spin' | 'bob' | 'pulse' | 'sweep' | 'partyTile' | 'spark' | 'concertLight';
   speed: number;
   axis?: 'x' | 'y' | 'z';
   baseY?: number;
@@ -1206,7 +1206,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         group.add(rib);
       });
 
-      // 3) Giant Spinning Faceted Disco / Crystal Mirror Ball suspended center-air!
+      // 3) Giant Spinning Faceted Disco / Crystal Mirror Ball + Orbiting Neon Halo Ring!
       const discoBall = new THREE.Mesh(
         new THREE.IcosahedronGeometry(2.1, 1),
         new THREE.MeshPhysicalMaterial({
@@ -1215,7 +1215,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
           roughness: 0.06,
           clearcoat: 1.0,
           emissive: 0xa855f7,
-          emissiveIntensity: 0.35,
+          emissiveIntensity: 0.55,
         })
       );
       discoBall.position.set(cx, 9.8, cz + 2.0);
@@ -1223,24 +1223,96 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       animatedProps.push({ obj: discoBall, kind: 'spin', speed: 0.85, axis: 'y' });
       animatedProps.push({ obj: discoBall, kind: 'bob', speed: 1.6, baseY: 9.8, amp: 0.35 });
 
-      // 4) 6 Volumetric Sweeping Concert Laser Cones (Additive Blending!)
-      const laserGeo = new THREE.ConeGeometry(3.2, 16.5, 20, 1, true);
-      laserGeo.translate(0, -8.25, 0);
+      const discoHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(3.4, 0.10, 10, 48),
+        makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 3.0, toneMapped: false })
+      );
+      discoHalo.position.set(cx, 9.8, cz + 2.0);
+      discoHalo.rotation.x = Math.PI / 2 - 0.25;
+      group.add(discoHalo);
+      animatedProps.push({ obj: discoHalo, kind: 'spin', speed: -1.1, axis: 'z' });
+
+      // 4) 12 Volumetric Sweeping Concert Laser Cones (6 down-stage + 6 sky-sweeping stadium beams!)
+      const laserDownGeo = new THREE.ConeGeometry(3.2, 16.5, 20, 1, true);
+      laserDownGeo.translate(0, -8.25, 0);
       for (let i = 0; i < 6; i++) {
         const lCol = ledColors[i % ledColors.length];
         const lMat = new THREE.MeshBasicMaterial({
           color: lCol,
           transparent: true,
-          opacity: 0.16,
+          opacity: 0.24,
           blending: THREE.AdditiveBlending,
           side: THREE.DoubleSide,
           depthWrite: false,
         });
-        const beam = new THREE.Mesh(laserGeo, lMat);
+        const beam = new THREE.Mesh(laserDownGeo, lMat);
         beam.position.set(cx + (i - 2.5) * 3.8, 12.6, cz - 7.5 + (i % 2) * 5.0);
         group.add(beam);
-        animatedProps.push({ obj: beam, kind: 'sweep', speed: 1.3 + i * 0.22, amp: 0.65, phase: i * 1.05 });
+        animatedProps.push({ obj: beam, kind: 'sweep', speed: 1.3 + i * 0.22, amp: 0.68, phase: i * 1.05 });
       }
+
+      const laserSkyGeo = new THREE.ConeGeometry(1.8, 28.0, 14, 1, true);
+      laserSkyGeo.translate(0, 14.0, 0);
+      [[-10.5, -13.5], [10.5, -13.5], [-13.5, 2.0], [13.5, 2.0], [-10.5, 11.5], [10.5, 11.5]].forEach(([tx, tz], i) => {
+        const lCol = ledColors[(i + 1) % ledColors.length];
+        const beam = new THREE.Mesh(
+          laserSkyGeo,
+          new THREE.MeshBasicMaterial({
+            color: lCol,
+            transparent: true,
+            opacity: 0.16,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        beam.position.set(cx + tx, 9.2, cz + tz);
+        group.add(beam);
+        animatedProps.push({ obj: beam, kind: 'sweep', speed: 1.0 + i * 0.18, amp: 0.52, phase: i * 1.25 });
+      });
+
+      // 4B) 4 Towering Stadium Truss Lighting Towers + RGB Par-Can Light Rigs!
+      [[-11.0, -13.5], [11.0, -13.5], [-11.0, 12.0], [11.0, 12.0]].forEach(([tx, tz], idx) => {
+        addBox(group, 0.85, 10.0, 0.85, cx + tx, 5.0, cz + tz, clubSteel, true, true);
+        addBox(group, 2.2, 0.35, 2.2, cx + tx, 10.1, cz + tz, clubSteel, false, true);
+        const capCol = ledColors[idx % ledColors.length];
+        addBox(group, 1.9, 0.25, 1.9, cx + tx, 10.35, cz + tz, makeMat(capCol, { emissive: capCol, emissiveIntensity: 3.2, toneMapped: false }));
+        colliders.push({ minX: cx + tx - 0.65, maxX: cx + tx + 0.65, minZ: cz + tz - 0.65, maxZ: cz + tz + 0.65 });
+      });
+
+      // 4C) 4 Real Dynamic Flashing Concert PointLights illuminating dancers & DJ booth!
+      const concertLightColors = [0x22d3ee, 0xf472b6, 0xa855f7, 0xfbbf24];
+      concertLightColors.forEach((hex, idx) => {
+        const pl = new THREE.PointLight(hex, 28, 36, 1.4);
+        const a = (idx / 4) * Math.PI * 2;
+        pl.position.set(cx + Math.cos(a) * 8.5, 6.8, cz + Math.sin(a) * 7.5);
+        group.add(pl);
+        animatedProps.push({ obj: pl, kind: 'concertLight', speed: 2.8 + idx * 0.9, amp: 24, phase: idx * 1.6 });
+      });
+
+      // 4D) 24 Rising Pyrotechnic Cold-Spark Fountains lining the mainstage front edge!
+      const sparkGeo = new THREE.SphereGeometry(0.14, 6, 6);
+      for (let i = 0; i < 24; i++) {
+        const isGold = i % 2 === 0;
+        const spark = new THREE.Mesh(
+          sparkGeo,
+          makeMat(isGold ? 0xffe49a : 0x7dd3fc, {
+            emissive: isGold ? 0xffb347 : 0x22d3ee,
+            emissiveIntensity: 3.4,
+            toneMapped: false,
+          })
+        );
+        const sx = cx + (i - 11.5) * 0.64;
+        spark.position.set(sx, 1.0, cz - 11.4);
+        group.add(spark);
+        animatedProps.push({ obj: spark, kind: 'spark', speed: 3.2 + (i % 5) * 0.4, baseY: 1.0, amp: 4.8, phase: i * 0.45 });
+      }
+
+      // 4E) Glowing Neon Crowd Barrier Rail framing the dance floor sides
+      [-10.2, 10.2].forEach((bx, idx) => {
+        const cHex = idx === 0 ? 0x22d3ee : 0xf472b6;
+        addBox(group, 0.14, 0.12, 14.2, cx + bx, 0.95, cz + 2.0, makeMat(cHex, { emissive: cHex, emissiveIntensity: 2.6, toneMapped: false }));
+      });
 
       // 5) Elevated Festival DJ Stage + 15-Bar Animated LED Equalizer Wall + Subwoofer Towers!
       addBox(group, 15.0, 0.9, 5.2, cx, 0.45, cz - 14.5, clubSteel, true, true);
