@@ -38,7 +38,7 @@ import type { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
 import { LiveKitCircleClient, LiveKitStageClient, isLiveKitConfigured } from '@/lib/livekitVoice';
 import { AmbientAudio, type IslandAudioType } from '@/lib/ambientAudio';
-import { firebaseUpdateProfile } from '@/lib/firebase';
+import { firebaseUpdateProfile, firebaseSignOut } from '@/lib/firebase';
 
 type PanelId = null | 'people' | 'chat' | 'events';
 
@@ -389,6 +389,7 @@ export default function World() {
   }
 
   async function handleSignOut() {
+    await firebaseSignOut();
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } catch {

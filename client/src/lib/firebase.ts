@@ -14,6 +14,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
@@ -267,6 +268,14 @@ export async function firebaseGoogleSignIn(): Promise<{ user: NetWorldUserProfil
       throw new Error('Google sign-in popup was closed. Please try again.');
     }
     throw new Error(formatFirebaseError(err));
+  }
+}
+
+export async function firebaseSignOut(): Promise<void> {
+  try {
+    await signOut(auth);
+  } catch {
+    // ignore
   }
 }
 

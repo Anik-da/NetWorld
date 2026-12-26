@@ -30,21 +30,23 @@ export default function App() {
       }
     });
 
-    // 2) Keep Firebase sessions permanently signed in (NEVER wipe fb: tokens against /api/auth/me!)
+    // 2) ALWAYS hydrate Zustand from an active Firebase Auth session (fixes redirect loop to /login!)
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      if (fbUser && useStore.getState().token?.startsWith('fb:')) {
+      if (fbUser) {
         const res = await buildProfileFromFirebaseUser(fbUser);
+        localStorage.setItem('nw_token', res.token);
         useStore.getState().setAuth(res.user, res.token);
         useStore.setState({ isLoading: false });
       }
     });
 
-    if (token?.startsWith('fb:')) {
-      useStore.setState({ isAuthenticated: Boolean(user), isLoading: false });
-    } else if (token && !isAuthenticated) {
+    const cur = useStore.getState();
+    if (cur.token?.startsWith('fb:')) {
+      useStore.setState({ isAuthenticated: Boolean(cur.user), isLoading: false });
+    } else if (cur.token && !cur.isAuthenticated) {
       fetch('/api/auth/me', {
         credentials: 'include',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${cur.token}` },
       })
         .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : {}))
         .then(({ user: u }) => {
@@ -61,7 +63,7 @@ export default function App() {
     }
 
     return () => unsub();
-  }, [token, isAuthenticated, clearAuth]);
+  }, [clearAuth]);
 
   if (!mounted || isLoading) {
     return (
