@@ -827,12 +827,11 @@ export default function World3D({
       }
 
       // Distance-gate Party Island dynamic PointLights & CPU prop loops (zero visual loss: 100% active within 125m!)
-      const partyNear = partyIsl
-        ? (pos.x - partyIsl.cx) * (pos.x - partyIsl.cx) + (pos.z - partyIsl.cz) * (pos.z - partyIsl.cz) < 125 * 125
-        : false;
-      const partyAnimNear = partyIsl
-        ? (pos.x - partyIsl.cx) * (pos.x - partyIsl.cx) + (pos.z - partyIsl.cz) * (pos.z - partyIsl.cz) < 185 * 185
-        : false;
+      const partyDistSq = partyIsl
+        ? (petPos.x - partyIsl.cx) * (petPos.x - partyIsl.cx) + (petPos.z - partyIsl.cz) * (petPos.z - partyIsl.cz)
+        : Infinity;
+      const partyNear = partyDistSq < 125 * 125;
+      const partyAnimNear = partyDistSq < 185 * 185;
 
       // Animate hero sculptures & Party Island festival rigs (skip distant CPU updates when > 185m away)
       for (const hp of heroPropsRef.current) {
