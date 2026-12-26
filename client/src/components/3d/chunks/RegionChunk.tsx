@@ -5,7 +5,6 @@ import {
   getCedarPBR,
   getMeadowPBR,
   getConcretePBR,
-  applyPhotoscannedPBR,
   ensureAOChannel,
 } from '@/world/pbrTextures';
 import { createPlanarReflectivePool, createVolumetricSunShafts, injectSSSAndFresnelRim } from '@/world/shaders';
@@ -580,8 +579,6 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     roughness: 1.0,
     aoMapIntensity: 0.72,
   });
-  // Upgrade ocean bridge decks to real photoscanned weathered cedar planking
-  applyPhotoscannedPBR(bridgeCedarMat, 'cedar', 2, 8);
 
   const span = ISLAND_HALF * 2;
 
@@ -589,17 +586,12 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
     const { cx, cz, type, openings } = isl;
     const groundMat =
       type === 'outdoor' || type === 'lagoon' || type === 'aurora'
-        ? makeMat(0xffffff, { ...meadowPBR, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 1.0, aoMapIntensity: 0.72 })
+        ? makeMat(0xffffff, { ...meadowPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.65 })
         : type === 'lounge' || type === 'crystal'
-        ? makeMat(0xffffff, { ...cedarPBR, normalScale: new THREE.Vector2(0.90, 0.90), roughness: 1.0, aoMapIntensity: 0.75 })
-        : type === 'hub' || type === 'arcade' || type === 'party'
-        ? makeMat(0xffffff, { ...concPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.72 })
-        : makeMat(0xffffff, { ...travPBR, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, aoMapIntensity: 0.74 });
-    // Upgrade island floor seamlessly to real CC0 photoscanned 1K PBR texture maps
-    if (type === 'outdoor' || type === 'lagoon' || type === 'aurora') applyPhotoscannedPBR(groundMat, 'meadow', 10);
-    else if (type === 'lounge' || type === 'crystal') applyPhotoscannedPBR(groundMat, 'cedar', 8);
-    else if (type === 'hub' || type === 'party') applyPhotoscannedPBR(groundMat, 'concrete', 7);
-    else applyPhotoscannedPBR(groundMat, 'travertine', 8);
+        ? makeMat(0xffffff, { ...cedarPBR, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 1.0, aoMapIntensity: 0.72 })
+        : type === 'hub' || type === 'party'
+        ? makeMat(0xffffff, { ...concPBR, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 1.0, aoMapIntensity: 0.70 })
+        : makeMat(0xffffff, { ...travPBR, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1.0, aoMapIntensity: 0.72 });
     if (type === 'party') groundMat.color.setHex(0x3a4256);
 
     const floorGeo = ensureAOChannel(new THREE.PlaneGeometry(span, span));
@@ -745,8 +737,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       addWayfindingMonolith(group, 'INNOVATION STUDIO', 'Team Pods · Whiteboards · Builds', [cx + 15, 0, cz - 7], -Math.PI / 2);
     } else if (type === 'outdoor') {
-      const pathMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.72 });
-      applyPhotoscannedPBR(pathMat, 'cedar', 2, 10);
+      const pathMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
       addBox(group, 4.4, 0.08, span, cx, 0.04, cz, pathMat, true, false);
       addBox(group, span, 0.08, 4.4, cx, 0.04, cz, pathMat, true, false);
 
@@ -940,8 +931,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       addWayfindingMonolith(group, 'ZEN PAVILION', 'Bamboo Grove · Cedar Tea House', [cx + 12, 0, cz + 18.5], -0.4);
     } else if (type === 'lagoon') {
       // === SE ISLAND: MEDITERRANEAN INFINITY LAGOON (Resort Pools, White Linen Cabanas & Stone Arch!) ===
-      const teakMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.68 });
-      applyPhotoscannedPBR(teakMat, 'cedar', 3, 8);
+      const teakMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
       const stoneRim = makeMat(0xd5ccc0, { roughness: 0.72 });
       const linenMat = makeMat(0xf4efe6, { roughness: 0.88 });
 
@@ -1030,7 +1020,6 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
       // Climbable Elevated Panoramic Sunset Lookout Deck (y = 2.4m!) + Walkable Ramp!
       const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
-      applyPhotoscannedPBR(deckMat, 'cedar', 4, 3);
       const railGlass = makeMat(0xaad0e0, { roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.28 });
 
       addBox(group, 19.0, 2.4, 10.0, cx, 1.2, cz + 16.0, concreteMat, true, true);
@@ -1193,8 +1182,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       addWayfindingMonolith(group, 'SOLARIS PARTY', 'Live Playlist · LED Dance Floor · VIP', [cx - 13, 0, cz + 17.5], 0.45);
     } else if (type === 'aurora') {
       // === WEST OUTER WING (-168, 0): REDWOOD OVERLOOK (Natural Forest Sanctuary & Timber Sky Deck!) ===
-      const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.68 });
-      applyPhotoscannedPBR(deckMat, 'cedar', 4, 3);
+      const deckMat = makeMat(0xffffff, { ...cedarPBR, roughness: 0.65 });
       const stoneMat = makeMat(0x4b4a46, { roughness: 0.84 });
       const barkMat = makeMat(0x523724, { roughness: 0.92 });
       const pineA = makeMat(0x2d5034, { roughness: 0.82 });
