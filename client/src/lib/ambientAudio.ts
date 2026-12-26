@@ -1,4 +1,13 @@
-export type IslandAudioType = 'plaza' | 'conference' | 'lounge' | 'hub' | 'outdoor';
+export type IslandAudioType =
+  | 'plaza'
+  | 'conference'
+  | 'lounge'
+  | 'hub'
+  | 'outdoor'
+  | 'observatory'
+  | 'arcade'
+  | 'lagoon'
+  | 'crystal';
 
 const ISLAND_TRACK_URLS: Record<IslandAudioType, string> = {
   plaza: '/audio/plaza.mp3',
@@ -6,18 +15,26 @@ const ISLAND_TRACK_URLS: Record<IslandAudioType, string> = {
   lounge: '/audio/lounge.mp3',
   hub: '/audio/hub.mp3',
   outdoor: '/audio/outdoor.mp3',
+  observatory: '/audio/observatory.mp3',
+  arcade: '/audio/arcade.mp3',
+  lagoon: '/audio/lagoon.mp3',
+  crystal: '/audio/crystal.mp3',
 };
 
 /**
  * Per-island background YouTube tracks (streamed officially via YouTube IFrame API).
- * All 5 islands now have distinct curated music with smooth crossfade & voice-ducking!
+ * All 9 islands have curated music with smooth crossfade & voice-ducking!
  */
 export const ISLAND_YOUTUBE_IDS: Partial<Record<IslandAudioType, string>> = {
-  plaza: 'cKoTJl4srrM',       // Fredji - Welcome Sunshine (Welcome Plaza)
-  conference: '1ZYbU82GVz4',  // Peder B. Helland - Flying (Conference Amphitheater)
-  lounge: 'MYPVQccHhAQ',      // Cozy Coffee Shop Smooth Piano Jazz (Sky Conservatory)
-  hub: 'lTRiuFIWV54',         // Lofi Girl - 1 A.M Study Session (Innovation Hub)
-  outdoor: 'I3OJUwILelU',     // Relaxing Piano & Flowing Water (Outdoor Gardens)
+  plaza: 'cKoTJl4srrM',        // Fredji - Welcome Sunshine (Welcome Plaza)
+  conference: '1ZYbU82GVz4',   // Peder B. Helland - Flying (Conference Amphitheater)
+  lounge: 'MYPVQccHhAQ',       // Cozy Coffee Shop Smooth Piano Jazz (Sky Conservatory)
+  hub: 'lTRiuFIWV54',          // Lofi Girl - 1 A.M Study Session (Innovation Hub)
+  outdoor: 'I3OJUwILelU',      // Relaxing Piano & Flowing Water (Outdoor Gardens)
+  observatory: '1ZYbU82GVz4',  // Celestial ambient piano (Sky Observatory)
+  arcade: 'lTRiuFIWV54',       // Chill synthwave/lofi beats (Neon Cyber Arcade)
+  lagoon: 'I3OJUwILelU',       // Flowing water sanctuary (Infinity Lagoon)
+  crystal: 'MYPVQccHhAQ',      // Warm twilight jazz (Crystal Sunset Deck)
 };
 
 export const OCEAN_YOUTUBE_ID = 'bn9F19Hi1Lk'; // 11-hour high-quality stereo rolling ocean waves
@@ -26,11 +43,15 @@ const OCEAN_DUCKED_VOLUME = 7;  // Extra soft while talking so conversations sta
 
 // Distinct harmonic ambient chord per island (fallback when neither .mp3 nor YouTube track is set)
 const ISLAND_CHORDS: Record<IslandAudioType, number[]> = {
-  plaza: [130.81, 196.0, 261.63, 329.63],       // Warm sunlit C major
-  conference: [110.0, 164.81, 220.0],           // Calm focused A fifth
-  lounge: [146.83, 174.61, 220.0, 261.63],      // Cozy velvet D minor 7
-  hub: [164.81, 246.94, 329.63, 392.0],         // Crisp airy E minor 7
-  outdoor: [174.61, 220.0, 261.63, 349.23],     // Serene botanical F major
+  plaza: [130.81, 196.0, 261.63, 329.63],        // Warm sunlit C major
+  conference: [110.0, 164.81, 220.0],            // Calm focused A fifth
+  lounge: [146.83, 174.61, 220.0, 261.63],       // Cozy velvet D minor 7
+  hub: [164.81, 246.94, 329.63, 392.0],          // Crisp airy E minor 7
+  outdoor: [174.61, 220.0, 261.63, 349.23],      // Serene botanical F major
+  observatory: [196.0, 246.94, 293.66, 392.0],   // Celestial shimmering G major
+  arcade: [123.47, 185.0, 246.94, 311.13],       // Futuristic cyber B major/fifth
+  lagoon: [138.59, 207.65, 277.18, 329.63],      // Ethereal water C# minor 7
+  crystal: [155.56, 196.0, 233.08, 311.13],      // Glowing sunset Eb major
 };
 
 const BG_VOLUME = 26;     // Gentle background level (0–100): neither too loud nor too quiet
@@ -86,6 +107,10 @@ export class AmbientAudio {
     lounge: 0,
     hub: 0,
     outdoor: 0,
+    observatory: 0,
+    arcade: 0,
+    lagoon: 0,
+    crystal: 0,
   };
   private oceanPlayer: any = null;
   private oceanReady = false;

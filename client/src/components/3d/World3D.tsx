@@ -16,6 +16,7 @@ import {
   ISLAND_SPACING,
   type ColliderBox,
   type SeatSpot,
+  type AnimatedHeroProp,
 } from './chunks/RegionChunk';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
@@ -198,6 +199,7 @@ export default function World3D({
   const swayingTreesRef = useRef<THREE.Object3D[]>([]);
   const crittersRef = useRef<AnimatedCritter[]>([]);
   const seatsRef = useRef<SeatSpot[]>([]);
+  const heroPropsRef = useRef<AnimatedHeroProp[]>([]);
   const activeSeatRef = useRef<SeatSpot | null>(null);
   const heldCritterRef = useRef<AnimatedCritter | null>(null);
   const promptSigRef = useRef('');
@@ -412,6 +414,7 @@ export default function World3D({
     swayingTreesRef.current = campus.swayingTrees;
     crittersRef.current = campus.critters;
     seatsRef.current = campus.seats;
+    heroPropsRef.current = campus.animatedProps || [];
 
     const store = useStore.getState();
     const manager = new WorldManager({
@@ -640,9 +643,11 @@ export default function World3D({
       for (const isl of CAMPUS_ISLANDS) {
         if (Math.abs(x - isl.cx) <= 25.0 && Math.abs(z - isl.cz) <= 25.0) return true;
       }
-      // On any of the 4 ocean promenade bridges (width 7.6m)
-      if (Math.abs(x) <= 3.4 && Math.abs(z) <= ISLAND_SPACING - 24) return true;
-      if (Math.abs(z) <= 3.4 && Math.abs(x) <= ISLAND_SPACING - 24) return true;
+      // On ANY of the 12 ocean promenade bridges (rows/columns at -84, 0, +84)
+      for (const line of [-ISLAND_SPACING, 0, ISLAND_SPACING]) {
+        if (Math.abs(x - line) <= 3.4 && Math.abs(z) <= ISLAND_SPACING - 24) return true;
+        if (Math.abs(z - line) <= 3.4 && Math.abs(x) <= ISLAND_SPACING - 24) return true;
+      }
       return false;
     };
 
@@ -751,6 +756,20 @@ export default function World3D({
       for (const tree of swayingTreesRef.current) {
         const ph = tree.userData?.phase || 0;
         tree.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.018;
+      }
+      // Animate hero sculptures across the 4 new islands (Orrery, Cyber Arcade, Lagoon Orbs, Crystal Cores!)
+      for (const hp of heroPropsRef.current) {
+        const ph = hp.phase || 0;
+        if (hp.kind === 'spin') {
+          if (hp.axis === 'x') hp.obj.rotation.x += hp.speed * dt;
+          else if (hp.axis === 'z') hp.obj.rotation.z += hp.speed * dt;
+          else hp.obj.rotation.y += hp.speed * dt;
+        } else if (hp.kind === 'bob') {
+          hp.obj.position.y = (hp.baseY ?? 0) + Math.sin(elapsed * hp.speed + ph) * (hp.amp ?? 0.25);
+        } else if (hp.kind === 'pulse') {
+          const s = 1 + Math.sin(elapsed * hp.speed + ph) * (hp.amp ?? 0.08);
+          hp.obj.scale.setScalar(s);
+        }
       }
       for (const w of animatedWaterRef.current) {
         w.position.y = (w.geometry.type === 'CircleGeometry' ? 0.43 : 0.26) + Math.sin(elapsed * 1.4) * 0.008;
@@ -900,9 +919,16 @@ export default function World3D({
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
       if (voiceTick % 10 === 0) {
-        const onBridge =
-          (Math.abs(pos.x) <= 4.6 && Math.abs(pos.z) >= 24 && Math.abs(pos.z) <= ISLAND_SPACING - 24) ||
-          (Math.abs(pos.z) <= 4.6 && Math.abs(pos.x) >= 24 && Math.abs(pos.x) <= ISLAND_SPACING - 24);
+        let onBridge = false;
+        for (const line of [-ISLAND_SPACING, 0, ISLAND_SPACING]) {
+          if (
+            (Math.abs(pos.x - line) <= 4.6 && Math.abs(pos.z) >= 24 && Math.abs(pos.z) <= ISLAND_SPACING - 24) ||
+            (Math.abs(pos.z - line) <= 4.6 && Math.abs(pos.x) >= 24 && Math.abs(pos.x) <= ISLAND_SPACING - 24)
+          ) {
+            onBridge = true;
+            break;
+          }
+        }
         let prox = 0;
         if (onBridge) {
           prox = 1.0;
@@ -968,9 +994,9 @@ export default function World3D({
       let tgtLook: THREE.Vector3;
       if (mode === 'aerial') {
         tgtCamPos = new THREE.Vector3(
-          Math.sin(yaw * 0.5 + 0.65) * 112,
-          72,
-          Math.cos(yaw * 0.5 + 0.65) * 112
+          Math.sin(yaw * 0.5 + 0.65) * 165,
+          98,
+          Math.cos(yaw * 0.5 + 0.65) * 165
         );
         tgtLook = new THREE.Vector3(0, 0, 0);
       } else if (mode === 'stage') {

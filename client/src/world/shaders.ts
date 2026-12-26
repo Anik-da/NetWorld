@@ -270,7 +270,7 @@ export function createVolumetricMistLayer(uTime: { value: number }): THREE.Mesh 
  * - Grazing Fresnel sky reflection, golden sun specular path & volumetric horizon fog
  */
 export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(660, 660, 128, 128);
+  const geo = new THREE.PlaneGeometry(860, 860, 144, 144);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -403,17 +403,33 @@ export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
         return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
       }
 
-      // Signed distance to the 5 Solarium islands & 4 connecting bridge footprints
+      // Signed distance to ALL 9 Solarium islands & ALL 12 connecting ocean bridge footprints
       float archipelagoSDF(vec2 p) {
+        // Core 5 islands
         float d = sdBox(p, vec2(26.6));
         d = min(d, sdBox(p - vec2(0.0, -84.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2(0.0,  84.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2( 84.0, 0.0), vec2(26.6)));
         d = min(d, sdBox(p - vec2(-84.0, 0.0), vec2(26.6)));
+        // 4 crazy new corner islands: Observatory (NE), Cyber Arcade (NW), Infinity Lagoon (SE), Crystal Sunset (SW)
+        d = min(d, sdBox(p - vec2( 84.0, -84.0), vec2(26.6)));
+        d = min(d, sdBox(p - vec2(-84.0, -84.0), vec2(26.6)));
+        d = min(d, sdBox(p - vec2( 84.0,  84.0), vec2(26.6)));
+        d = min(d, sdBox(p - vec2(-84.0,  84.0), vec2(26.6)));
+        // Inner 4 bridges
         d = min(d, sdBox(p - vec2(0.0, -42.0), vec2(3.9, 16.0)));
         d = min(d, sdBox(p - vec2(0.0,  42.0), vec2(3.9, 16.0)));
         d = min(d, sdBox(p - vec2( 42.0, 0.0), vec2(16.0, 3.9)));
         d = min(d, sdBox(p - vec2(-42.0, 0.0), vec2(16.0, 3.9)));
+        // Outer 8 ring bridges connecting all 4 new corner platforms seamlessly!
+        d = min(d, sdBox(p - vec2( 42.0, -84.0), vec2(16.0, 3.9)));
+        d = min(d, sdBox(p - vec2(-42.0, -84.0), vec2(16.0, 3.9)));
+        d = min(d, sdBox(p - vec2( 42.0,  84.0), vec2(16.0, 3.9)));
+        d = min(d, sdBox(p - vec2(-42.0,  84.0), vec2(16.0, 3.9)));
+        d = min(d, sdBox(p - vec2( 84.0, -42.0), vec2(3.9, 16.0)));
+        d = min(d, sdBox(p - vec2( 84.0,  42.0), vec2(3.9, 16.0)));
+        d = min(d, sdBox(p - vec2(-84.0, -42.0), vec2(3.9, 16.0)));
+        d = min(d, sdBox(p - vec2(-84.0,  42.0), vec2(3.9, 16.0)));
         return d;
       }
 

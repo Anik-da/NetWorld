@@ -85,6 +85,22 @@ function formatFirebaseError(err: any): string {
   return err?.message || 'Authentication failed';
 }
 
+function stripUndefined<T extends Record<string, any>>(obj: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of Object.keys(obj) as Array<keyof T>) {
+    if (obj[k] !== undefined) out[k] = obj[k];
+  }
+  return out;
+}
+
+function safeFirestoreMerge(uid: string, data: Record<string, any>) {
+  try {
+    void setDoc(doc(db, 'users', uid), stripUndefined(data), { merge: true }).catch(() => {});
+  } catch {
+    // Never block login if Firestore is offline or rejects a field
+  }
+}
+
 /**
  * Hydrates profile & permanently binds Founder / Co-Founder exclusive roles to the Firebase UID in RTDB.
  * Even if the user changes their email later, they keep their exclusive role & characters!
@@ -143,19 +159,26 @@ async function hydrateProfileAndRole(
     headline: storedProfile.headline || '',
     bio: storedProfile.bio || '',
     skills: storedProfile.skills || '',
-    exclusive_role: exclusiveRole,
+    ...(exclusiveRole ? { exclusive_role: exclusiveRole } : {}),
   };
 
-  void rtdbUpdate(rtdbRef(rtdb, `profiles/${uid}`), {
-    display_name: user.display_name,
-    avatar_style: user.avatar_style,
-    avatar_colors: user.avatar_colors,
-    profession: user.profession,
-    headline: user.headline || '',
-    bio: user.bio || '',
-    skills: user.skills || '',
-    updated_at: Date.now(),
-  }).catch(() => {});
+  try {
+    void rtdbUpdate(
+      rtdbRef(rtdb, `profiles/${uid}`),
+      stripUndefined({
+        display_name: user.display_name,
+        avatar_style: user.avatar_style,
+        avatar_colors: user.avatar_colors,
+        profession: user.profession,
+        headline: user.headline || '',
+        bio: user.bio || '',
+        skills: user.skills || '',
+        updated_at: Date.now(),
+      })
+    ).catch(() => {});
+  } catch {
+    // ignore
+  }
 
   return user;
 }
@@ -189,8 +212,12 @@ export async function firebaseRegister(
 
 export function firebaseUpdateProfile(uid: string, patch: Partial<NetWorldUserProfile>) {
   // Persist live to Realtime Database (works immediately on networld-virtual!) + Firestore best-effort
-  void rtdbUpdate(rtdbRef(rtdb, `profiles/${uid}`), { ...patch, updated_at: Date.now() }).catch(() => {});
-  void setDoc(doc(db, 'users', uid), { ...patch, updated_at: new Date().toISOString() }, { merge: true }).catch(() => {});
+  try {
+    void rtdbUpdate(rtdbRef(rtdb, `profiles/${uid}`), stripUndefined({ ...patch, updated_at: Date.now() })).catch(() => {});
+  } catch {
+    // ignore
+  }
+  safeFirestoreMerge(uid, { ...patch, updated_at: new Date().toISOString() });
   if (patch.display_name && auth.currentUser) {
     void updateProfile(auth.currentUser, { displayName: patch.display_name }).catch(() => {});
   }
@@ -243,11 +270,7 @@ function withTimeout<T>(p: Promise<T>, ms = 2500): Promise<T> {
 
 export async function buildProfileFromFirebaseUser(fbUser: FirebaseUser): Promise<{ user: NetWorldUserProfile; token: string }> {
   const user = await hydrateProfileAndRole(fbUser);
-  void setDoc(
-    doc(db, 'users', fbUser.uid),
-    { ...user, photo_url: fbUser.photoURL || '', updated_at: new Date().toISOString() },
-    { merge: true }
-  ).catch(() => {});
+  safeFirestoreMerge(fbUser.uid, { ...user, photo_url: fbUser.photoURL || '', updated_at: new Date().toISOString() });
   return { user, token: `fb:${fbUser.uid}` };
 }
 
