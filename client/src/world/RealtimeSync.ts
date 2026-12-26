@@ -38,6 +38,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
   private lastMoveSent = 0;
   private circleMemberCache = new Map<string, Set<string>>(); // circleId -> Set<socketId>
   private socketCircleCache = new Map<string, string>(); // socketId -> circleId
+  private heartbeatTimer: number | null = null;
   private stateSnapshot = {
     position: { x: 0, y: 0, z: 14 },
     rotation: { x: 0, y: Math.PI, z: 0 },
@@ -94,6 +95,12 @@ export class RealtimeSyncSocket implements RTSocketLike {
     onDisconnect(myRef).remove().catch(() => {});
     set(myRef, payload).catch((e) => console.warn('[RTDB presence]', e));
 
+    // Gentle heartbeat so active idle players stay fresh while ghost sessions expire cleanly
+    this.heartbeatTimer = window.setInterval(() => {
+      if (!this.connected) return;
+      update(myRef, { updatedAt: Date.now() }).catch(() => {});
+    }, 60_000);
+
     // Fire virtual region_joined immediately so World3D & HUD hydrate cleanly
     setTimeout(() => {
       if (!this.connected) return;
@@ -101,19 +108,43 @@ export class RealtimeSyncSocket implements RTSocketLike {
       this.fire('auth_ok', this.user);
     }, 0);
 
-    // 1) Watch ALL online players across the world — DIFF-BASED so unchanged peers trigger ZERO fan-out!
+    // 1) Watch ALL online players across the world — DEDUPLICATED BY userId & DIFF-BASED!
     const presenceRef = ref(rtdb, 'presence');
     this.refs.push(presenceRef);
     let known = new Set<string>();
     const peerCache = new Map<string, { moveKey: string; avatarKey: string; voiceKey: string }>();
+    const myUserId = this.user?.id || this.id;
     onValue(presenceRef, (snap) => {
       const val = snap.val() || {};
-      const nextIds = new Set<string>();
+      const nowMs = Date.now();
+      // Step A: keep ONLY the single freshest presence record per userId (prevents duplicate avatars on refresh/2nd tab!)
+      const freshestByUid = new Map<string, any>();
       for (const sid of Object.keys(val)) {
         const u = val[sid];
-        if (!u || !u.socketId) continue;
-        // Filter stale ghosts (> 2 hours old if network dropped abruptly)
-        if (u.updatedAt && Date.now() - u.updatedAt > 7200000) continue;
+        if (!u || !u.socketId) {
+          // Clean up malformed orphan nodes
+          if (sid !== this.id && u?.updatedAt && nowMs - u.updatedAt > 60_000) {
+            remove(ref(rtdb, `presence/${sid}`)).catch(() => {});
+          }
+          continue;
+        }
+        // Remove stale ghosts (> 25 minutes without heartbeat)
+        if (u.updatedAt && nowMs - u.updatedAt > 1_500_000) continue;
+        // Remove older duplicate tabs belonging to ME immediately!
+        if (u.userId && u.userId === myUserId && sid !== this.id) {
+          remove(ref(rtdb, `presence/${sid}`)).catch(() => {});
+          continue;
+        }
+        const uidKey = u.userId || sid;
+        const prevFresh = freshestByUid.get(uidKey);
+        if (!prevFresh || (u.updatedAt || 0) >= (prevFresh.updatedAt || 0)) {
+          freshestByUid.set(uidKey, u);
+        }
+      }
+
+      const nextIds = new Set<string>();
+      for (const u of freshestByUid.values()) {
+        const sid = u.socketId;
         nextIds.add(sid);
         if (sid === this.id) continue;
         const moveKey = `${u.position?.x?.toFixed?.(2) ?? u.position?.x}|${u.position?.y?.toFixed?.(2) ?? u.position?.y}|${u.position?.z?.toFixed?.(2) ?? u.position?.z}|${u.rotation?.y?.toFixed?.(2) ?? u.rotation?.y}|${u.animation}`;
@@ -487,6 +518,10 @@ export class RealtimeSyncSocket implements RTSocketLike {
 
   disconnect() {
     this.connected = false;
+    if (this.heartbeatTimer !== null) {
+      window.clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
     if (this.myCircleId) {
       const cid = this.myCircleId;
       const mSet = this.circleMemberCache.get(cid);
