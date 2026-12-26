@@ -182,6 +182,43 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  // Iconic exact Shinchan face: ultra-thick angled caterpillar eyebrows, big round eyes, rosy cheeks & goofy grin!
+  if (preset.accessory === 'shinchan_outfit') {
+    // Huge signature thick black eyebrows (Shinchan's #1 iconic feature!)
+    ctx.fillStyle = '#090a0d';
+    ctx.beginPath(); ctx.roundRect(cx - eyeGap - 28, eyeY - 56, 56, 26, 12); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx + eyeGap - 28, eyeY - 56, 56, 26, 12); ctx.fill();
+    // Big round expressive cartoon eyes with bold upper lash & white shine
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#090a0d';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(ex, eyeY - 8, 17, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#090a0d';
+      ctx.beginPath(); ctx.arc(ex, eyeY - 7, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex + 3, eyeY - 12, 4.2, 0, Math.PI * 2); ctx.fill();
+    });
+    // Cute soft pink rosy ovals on puffy cheeks
+    ctx.fillStyle = 'rgba(248, 113, 113, 0.34)';
+    ctx.beginPath(); ctx.ellipse(cx - 54, eyeY + 26, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 54, eyeY + 26, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
+    // Iconic cheeky oval laughing mouth
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#090a0d';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(cx + 6, eyeY + 46, 26, 16, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath(); ctx.ellipse(cx + 6, eyeY + 40, 18, 6, 0, 0, Math.PI); ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle = preset.accessory === 'thor_armor' ? '#9e7630' : '#1b1613';
   ctx.lineWidth = preset.accessory === 'samay_flannel' ? 9 : 7;
@@ -510,6 +547,22 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath(); ctx.arc(128, by, 4, 0, Math.PI * 2); ctx.fill();
     });
+  } else if (preset.accessory === 'shinchan_outfit') {
+    // Clean iconic bright RED short-sleeve tee with simple round neckline & yellow shorts waistband!
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(0, 0, 256, 214);
+    // Soft collar curve revealing peach neck
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.arc(128, 0, 44, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(128, 0, 44, 0, Math.PI); ctx.stroke();
+    // Bright YELLOW shorts hem across bottom of torso
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 206, 256, 50);
+    ctx.strokeStyle = '#ca8a04';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, 208); ctx.lineTo(256, 208); ctx.stroke();
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -773,6 +826,43 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
     return;
   }
 
+  if (preset.headgear === 'shinchan_buzz') {
+    // Signature tight short black buzz-cut hair cap + cute round puffy Shinchan side cheeks!
+    const buzzMat = absPlastic('#0c0d10', 0.45);
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.244, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.50),
+      buzzMat
+    );
+    cap.position.set(0, 0.295, -0.008);
+    cap.scale.set(1.03, 0.78, 1.04);
+    cap.castShadow = true;
+    headGroup.add(cap);
+    // Crisp flat back hair down to nape
+    const nape = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.228, 0.220, 0.20, 20, 1, false, Math.PI * 0.56, Math.PI * 0.88),
+      buzzMat
+    );
+    nape.position.set(0, 0.22, -0.015);
+    headGroup.add(nape);
+    // Signature chubby puffy lower cheeks on BOTH sides (classic Shinchan silhouette!)
+    const cheekMat = absPlastic(preset.skin, 0.24);
+    [-0.195, 0.195].forEach((sx) => {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), cheekMat);
+      cheek.position.set(sx, 0.125, 0.085);
+      cheek.scale.set(1.18, 0.90, 0.95);
+      cheek.castShadow = true;
+      headGroup.add(cheek);
+    });
+    // Cute rounded side ears
+    [-0.225, 0.225].forEach((sx) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), cheekMat);
+      ear.position.set(sx, 0.175, -0.02);
+      ear.scale.set(0.65, 1.0, 0.85);
+      headGroup.add(ear);
+    });
+    return;
+  }
+
   if (preset.headgear === 'samay_curly') {
     // Signature voluminous dark-brown/black curly hair puff matching Samay Raina's photo!
     const puffMat = absPlastic('#1b1411', 0.78);
@@ -982,6 +1072,12 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   lFoot.position.set(0, -0.55, 0.05);
   lFoot.castShadow = true;
   lLegPivot.add(lFoot);
+  if (preset.accessory === 'shinchan_outfit') {
+    const sockMat = absPlastic('#f8fafc', 0.35);
+    const lSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.12, 0.246), sockMat);
+    lSock.position.set(0, -0.45, 0);
+    lLegPivot.add(lSock);
+  }
   body.add(lLegPivot);
 
   const rLegPivot = new THREE.Group();
@@ -995,6 +1091,12 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   rFoot.position.set(0, -0.55, 0.05);
   rFoot.castShadow = true;
   rLegPivot.add(rFoot);
+  if (preset.accessory === 'shinchan_outfit') {
+    const sockMat = absPlastic('#f8fafc', 0.35);
+    const rSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.12, 0.246), sockMat);
+    rSock.position.set(0, -0.45, 0);
+    rLegPivot.add(rSock);
+  }
   body.add(rLegPivot);
 
   // Hips / Waist block
@@ -1265,6 +1367,11 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
 
   // Unique headgear/hair/hat/helmet
   addHeadgear(headPivot, preset);
+
+  // Iconic short cute kid proportions for Shinchan (5 years old!)
+  if (preset.accessory === 'shinchan_outfit') {
+    fig.scale.set(0.84, 0.78, 0.84);
+  }
 
   fig.userData = {
     styleId: preset.id,

@@ -37,6 +37,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: 'witkoushik@gmail.com',
     characterIds: ['thor', 'samay'],
   },
+  {
+    id: 'cofounder-yash',
+    label: 'Co-Founder Exclusives · Yash',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'yashlashkare47@gmail.com',
+    characterIds: ['shinchan'],
+  },
 ];
 
 export type HeadgearType =
@@ -54,7 +61,8 @@ export type HeadgearType =
   | 'spidey_mask'
   | 'ironman_helmet'
   | 'thor_hair'
-  | 'samay_curly';
+  | 'samay_curly'
+  | 'shinchan_buzz';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -70,7 +78,8 @@ export type AccessoryType =
   | 'spidey_suit'
   | 'ironman_armor'
   | 'thor_armor'
-  | 'samay_flannel';
+  | 'samay_flannel'
+  | 'shinchan_outfit';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -340,6 +349,23 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'smile',
     colors: ['#b91c1c', '#111318'],
     badge: '🎤',
+    founderOnly: true,
+  },
+  {
+    id: 'shinchan',
+    name: 'Shinchan',
+    role: 'Co-Founder Exclusive · Yash',
+    skin: '#fbd2b5',
+    torso: '#ef4444',
+    torsoAccent: '#facc15',
+    legs: '#facc15',
+    hair: '#0c0d10',
+    shoes: '#fde047',
+    headgear: 'shinchan_buzz',
+    accessory: 'shinchan_outfit',
+    expression: 'grin',
+    colors: ['#ef4444', '#facc15'],
+    badge: '⭐',
     founderOnly: true,
   },
 ];

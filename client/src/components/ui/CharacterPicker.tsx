@@ -91,6 +91,14 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M35 28 L27 22 L33 34 Z M85 28 L93 22 L87 34 Z" fill="#cbd5e1" />
         </>
       )}
+      {preset.headgear === 'shinchan_buzz' && (
+        <>
+          <path d="M39 30 Q42 15 60 15 Q78 15 81 30 Z" fill="#0c0d10" />
+          {/* Signature puffy Shinchan side cheeks */}
+          <circle cx="40" cy="45" r="7" fill={preset.skin} />
+          <circle cx="80" cy="45" r="7" fill={preset.skin} />
+        </>
+      )}
       {preset.headgear === 'samay_curly' && (
         <g fill="#1b1411">
           <circle cx="44" cy="24" r="9" />
@@ -132,7 +140,23 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M50 47 Q60 54 71 46" stroke="#111114" strokeWidth="2.5" fill="none" strokeLinecap="round" />
         </>
       )}
-      {preset.headgear !== 'helmet' && preset.headgear !== 'spidey_mask' && preset.headgear !== 'ironman_helmet' && preset.accessory !== 'gojo_blindfold' && preset.accessory !== 'sukuna_marks' && (
+      {preset.headgear !== 'helmet' && preset.headgear !== 'spidey_mask' && preset.headgear !== 'ironman_helmet' && preset.accessory === 'shinchan_outfit' && (
+        <>
+          {/* Iconic HUGE thick black Shinchan eyebrows! */}
+          <rect x="42" y="24" width="16" height="7" rx="3.5" fill="#090a0d" />
+          <rect x="62" y="24" width="16" height="7" rx="3.5" fill="#090a0d" />
+          {/* Big round eyes */}
+          <circle cx="51" cy="36" r="4.8" fill="#ffffff" stroke="#090a0d" strokeWidth="1.5" />
+          <circle cx="51" cy="36" r="3" fill="#090a0d" />
+          <circle cx="69" cy="36" r="4.8" fill="#ffffff" stroke="#090a0d" strokeWidth="1.5" />
+          <circle cx="69" cy="36" r="3" fill="#090a0d" />
+          {/* Rosy cheeks + goofy oval laughing mouth */}
+          <ellipse cx="44" cy="45" rx="4.5" ry="2.8" fill="#f87171" opacity="0.45" />
+          <ellipse cx="76" cy="45" rx="4.5" ry="2.8" fill="#f87171" opacity="0.45" />
+          <ellipse cx="62" cy="48" rx="6.5" ry="4" fill="#ef4444" stroke="#090a0d" strokeWidth="1.5" />
+        </>
+      )}
+      {preset.headgear !== 'helmet' && preset.headgear !== 'spidey_mask' && preset.headgear !== 'ironman_helmet' && preset.accessory !== 'gojo_blindfold' && preset.accessory !== 'sukuna_marks' && preset.accessory !== 'shinchan_outfit' && (
         <>
           <circle cx="52" cy="37" r="3" fill="#18181b" />
           {preset.expression === 'wink' ? (
@@ -256,6 +280,16 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           {/* Mjölnir hammer in right hand */}
           <rect x="85" y="72" width="4" height="18" fill="#5c3d28" />
           <rect x="78" y="62" width="18" height="11" rx="2" fill="#94a3b8" stroke="#38bdf8" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'shinchan_outfit' && (
+        <>
+          {/* Bright red tee + bright yellow shorts waistband + white socks */}
+          <rect x="35" y="57" width="50" height="34" fill="#ef4444" />
+          <path d="M49 57 Q60 66 71 57 Z" fill={preset.skin} />
+          <rect x="35" y="91" width="50" height="10" fill="#facc15" />
+          <rect x="36" y="130" width="22" height="7" fill="#f8fafc" />
+          <rect x="62" y="130" width="22" height="7" fill="#f8fafc" />
         </>
       )}
       {preset.accessory === 'samay_flannel' && (
