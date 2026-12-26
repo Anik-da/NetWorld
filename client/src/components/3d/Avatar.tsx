@@ -70,6 +70,76 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     return tex;
   }
 
+  if (preset.accessory === 'spidey_suit') {
+    // Classic red web-grid mask with crisp black-rimmed white angled eyes
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 4;
+    for (let x = 32; x < 512; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+    for (let y = 32; y < 256; y += 44) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+    }
+    // Iconic left & right angled white eyes with thick black rims
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#090b10';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(cx - 64, eyeY - 14);
+    ctx.quadraticCurveTo(cx - 32, eyeY - 28, cx - 10, eyeY + 8);
+    ctx.quadraticCurveTo(cx - 42, eyeY + 32, cx - 64, eyeY - 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 64, eyeY - 14);
+    ctx.quadraticCurveTo(cx + 32, eyeY - 28, cx + 10, eyeY + 8);
+    ctx.quadraticCurveTo(cx + 42, eyeY + 32, cx + 64, eyeY - 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  if (preset.accessory === 'ironman_armor') {
+    // Metallic crimson helmet with gold faceplate & glowing cyan eye slits!
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(0, 0, 512, 256);
+    // Gold faceplate on front
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.moveTo(cx - 62, 42);
+    ctx.lineTo(cx + 62, 42);
+    ctx.lineTo(cx + 66, 178);
+    ctx.lineTo(cx + 40, 214);
+    ctx.lineTo(cx - 40, 214);
+    ctx.lineTo(cx - 66, 178);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    // Glowing cyan visor eye slits
+    ctx.fillStyle = '#e0f2fe';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 12;
+    ctx.fillRect(cx - 48, eyeY - 10, 34, 14);
+    ctx.fillRect(cx + 14, eyeY - 10, 34, 14);
+    ctx.shadowBlur = 0;
+    // Chin vent line
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx - 26, 182); ctx.lineTo(cx + 26, 182); ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   if (preset.accessory === 'sukuna_marks') {
     // Iconic King of Curses forehead twin-bars, nose/cheek tattoos, crimson eyes & closed second eyes!
     ctx.strokeStyle = '#111114';
@@ -287,6 +357,49 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.beginPath(); ctx.arc(128, 124, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#090b10';
     ctx.fillRect(0, 212, 256, 22);
+  } else if (preset.accessory === 'spidey_suit') {
+    // Iconic red/blue web-suit torso with bold black spider emblem
+    ctx.fillStyle = preset.torsoAccent;
+    ctx.fillRect(0, 140, 58, 116);
+    ctx.fillRect(198, 140, 58, 116);
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 4;
+    for (let x = 28; x < 256; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+    for (let y = 32; y < 224; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+    }
+    // Black Spider chest logo
+    ctx.fillStyle = '#090b10';
+    ctx.beginPath(); ctx.ellipse(128, 108, 22, 30, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#090b10';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    [[-24, -22, -52, -48], [-26, -6, -62, -14], [-24, 10, -56, 32], [-18, 24, -44, 58],
+     [24, -22, 52, -48], [26, -6, 62, -14], [24, 10, 56, 32], [18, 24, 44, 58]].forEach(([x1, y1, x2, y2]) => {
+      ctx.beginPath(); ctx.moveTo(128 + x1, 108 + y1); ctx.lineTo(128 + x2, 108 + y2); ctx.stroke();
+    });
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 220, 256, 36);
+  } else if (preset.accessory === 'ironman_armor') {
+    // Sleek metallic crimson & gold Mark-series armor with glowing cyan Arc Reactor!
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(28, 18, 200, 148);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 186, 256, 32);
+    ctx.fillRect(0, 14, 42, 46);
+    ctx.fillRect(214, 14, 42, 46);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(42, 24, 172, 134);
+    // Glowing cyan triangular Arc Reactor chest core
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(166, 60); ctx.lineTo(90, 60); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(128, 114); ctx.lineTo(154, 68); ctx.lineTo(102, 68); ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (preset.accessory === 'mikey_toman') {
     // Black biker uniform with gold lapel piping & subtle emblem crest
     ctx.fillStyle = '#1e2430';
@@ -373,6 +486,36 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 8), beretMat);
     stem.position.set(-0.06, 0.46, -0.01);
     headGroup.add(stem);
+    return;
+  }
+
+  if (preset.headgear === 'spidey_mask') {
+    // Clean sleek smooth masked dome (no hairpiece sticking out!)
+    return;
+  }
+
+  if (preset.headgear === 'ironman_helmet') {
+    // Sculpted armor brow crest + gold cheek ridge + emissive helmet rim
+    const crest = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.055, 0.28),
+      absPlastic('#b91c1c', 0.35)
+    );
+    crest.position.set(0, 0.39, -0.01);
+    crest.castShadow = true;
+    headGroup.add(crest);
+    const crownRim = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.244, 0.244, 0.05, 22),
+      absPlastic('#eab308', 0.32)
+    );
+    crownRim.position.set(0, 0.36, 0);
+    headGroup.add(crownRim);
+    // Side ear pods
+    [-0.24, 0.24].forEach((sx) => {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.05, 14), absPlastic('#eab308', 0.35));
+      pod.rotation.z = Math.PI / 2;
+      pod.position.set(sx, 0.22, 0);
+      headGroup.add(pod);
+    });
     return;
   }
 

@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Check, Crown, Sparkles, X } from 'lucide-react';
 import {
   CHARACTER_PRESETS,
-  FOUNDER_CHARACTER_PRESETS,
-  isFounderEmail,
+  getExclusiveCharactersForUser,
   type CharacterPreset,
 } from '@/lib/characters';
 
 interface CharacterPickerProps {
   currentStyle?: string;
   userEmail?: string | null;
+  exclusiveRole?: string | null;
   onSelect: (preset: CharacterPreset) => Promise<void> | void;
   onClose?: () => void;
   title?: string;
@@ -78,16 +78,32 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       {preset.headgear === 'helmet' && (
         <rect x="42" y="26" width="36" height="22" rx="10" fill="#d97706" opacity="0.72" />
       )}
+      {preset.headgear === 'spidey_mask' && (
+        <>
+          <path d="M41 35 H79 M60 21 V55 M44 26 L76 50 M76 26 L44 50" stroke="#7f1d1d" strokeWidth="1" opacity="0.55" />
+          <path d="M45 33 Q52 29 58 37 Q51 43 45 33 Z" fill="#ffffff" stroke="#090b10" strokeWidth="2.5" />
+          <path d="M75 33 Q68 29 62 37 Q69 43 75 33 Z" fill="#ffffff" stroke="#090b10" strokeWidth="2.5" />
+        </>
+      )}
+      {preset.headgear === 'ironman_helmet' && (
+        <>
+          <rect x="40" y="20" width="40" height="36" rx="9" fill="#b91c1c" />
+          <path d="M45 25 H75 V48 L67 54 H53 L45 48 Z" fill="#eab308" stroke="#78350f" strokeWidth="1" />
+          <rect x="48" y="34" width="9" height="4" rx="1.5" fill="#7dd3fc" />
+          <rect x="63" y="34" width="9" height="4" rx="1.5" fill="#7dd3fc" />
+          <line x1="54" y1="47" x2="66" y2="47" stroke="#92400e" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
 
       {/* Face features */}
-      {preset.headgear !== 'helmet' && preset.accessory === 'gojo_blindfold' && (
+      {preset.headgear !== 'helmet' && preset.headgear !== 'spidey_mask' && preset.headgear !== 'ironman_helmet' && preset.accessory === 'gojo_blindfold' && (
         <>
           <rect x="40" y="27" width="40" height="15" rx="3" fill="#0b0d12" />
           <rect x="43" y="29" width="10" height="3" rx="1.5" fill="#334155" opacity="0.65" />
           <path d="M52 48 Q60 52 68 47" stroke="#18181b" strokeWidth="2.3" fill="none" strokeLinecap="round" />
         </>
       )}
-      {preset.headgear !== 'helmet' && preset.accessory === 'sukuna_marks' && (
+      {preset.headgear !== 'helmet' && preset.headgear !== 'spidey_mask' && preset.headgear !== 'ironman_helmet' && preset.accessory === 'sukuna_marks' && (
         <>
           {/* Forehead markings + nose/cheek tattoos */}
           <path d="M52 24 H68 M55 29 H65" stroke="#111114" strokeWidth="2.2" strokeLinecap="round" />
@@ -100,7 +116,7 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <path d="M50 47 Q60 54 71 46" stroke="#111114" strokeWidth="2.5" fill="none" strokeLinecap="round" />
         </>
       )}
-      {preset.headgear !== 'helmet' && preset.accessory !== 'gojo_blindfold' && preset.accessory !== 'sukuna_marks' && (
+      {preset.headgear !== 'helmet' && preset.headgear !== 'spidey_mask' && preset.headgear !== 'ironman_helmet' && preset.accessory !== 'gojo_blindfold' && preset.accessory !== 'sukuna_marks' && (
         <>
           <circle cx="52" cy="37" r="3" fill="#18181b" />
           {preset.expression === 'wink' ? (
@@ -192,6 +208,23 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <circle cx="60" cy="76" r="5" fill="none" stroke={preset.torsoAccent} strokeWidth="2" />
         </>
       )}
+      {preset.accessory === 'spidey_suit' && (
+        <>
+          <rect x="35" y="75" width="12" height="26" fill={preset.torsoAccent} />
+          <rect x="73" y="75" width="12" height="26" fill={preset.torsoAccent} />
+          <path d="M35 66 H85 M60 57 V101" stroke="#7f1d1d" strokeWidth="1" opacity="0.55" />
+          <ellipse cx="60" cy="76" rx="5.5" ry="7.5" fill="#090b10" />
+          <path d="M55 71 L49 65 M55 75 L47 75 M55 79 L49 85 M65 71 L71 65 M65 75 L73 75 M65 79 L71 85" stroke="#090b10" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+      {preset.accessory === 'ironman_armor' && (
+        <>
+          <polygon points="42,57 78,57 72,86 48,86" fill="#991b1b" />
+          <rect x="39" y="84" width="42" height="9" rx="2" fill={preset.torsoAccent} />
+          <polygon points="60,62 69,75 51,75" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="2" />
+          <circle cx="60" cy="71" r="4" fill="#38bdf8" />
+        </>
+      )}
 
       {/* Glossy torso highlight */}
       <rect x="39" y="61" width="5" height="32" rx="2.5" fill="#ffffff" opacity="0.18" />
@@ -209,6 +242,7 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
 export default function CharacterPicker({
   currentStyle,
   userEmail,
+  exclusiveRole,
   onSelect,
   onClose,
   title = 'Choose Your Character',
@@ -216,8 +250,11 @@ export default function CharacterPicker({
   ctaLabel = 'Enter The Solarium',
   required = false,
 }: CharacterPickerProps) {
-  const isFounder = isFounderEmail(userEmail);
-  const available = isFounder ? [...FOUNDER_CHARACTER_PRESETS, ...CHARACTER_PRESETS] : CHARACTER_PRESETS;
+  const { group: exclusiveGroup, presets: exclusivePresets } = getExclusiveCharactersForUser({
+    email: userEmail,
+    exclusive_role: exclusiveRole,
+  });
+  const available = exclusivePresets.length > 0 ? [...exclusivePresets, ...CHARACTER_PRESETS] : CHARACTER_PRESETS;
   const initial = available.some((p) => p.id === currentStyle) ? currentStyle! : CHARACTER_PRESETS[0].id;
   const [selectedId, setSelectedId] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -284,16 +321,16 @@ export default function CharacterPicker({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {isFounder && (
+          {exclusiveGroup && exclusivePresets.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex items-center gap-2 px-1">
                 <Crown className="w-4 h-4 text-amber-300" />
                 <span className="text-[11px] font-bold uppercase tracking-widest text-amber-200">
-                  Founder Exclusives · Unlocked Only For You
+                  {exclusiveGroup.label}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                {FOUNDER_CHARACTER_PRESETS.map(renderCard)}
+              <div className={`grid gap-3 ${exclusivePresets.length === 2 ? 'grid-cols-2 max-w-md' : 'grid-cols-3'}`}>
+                {exclusivePresets.map(renderCard)}
               </div>
               <div className="border-t border-white/10 pt-3">
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 px-1">

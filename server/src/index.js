@@ -253,11 +253,17 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
     const current = getUserById({ id: req.user.userId });
     if (!current) return res.status(404).json({ error: 'User not found' });
     const b = req.body || {};
-    const FOUNDER_STYLES = new Set(['sukuna', 'gojo', 'mikey']);
-    const FOUNDER_EMAIL = 'anikda9945@gmail.com';
+    const EXCLUSIVE_OWNERS = {
+      sukuna: 'anikda9945@gmail.com',
+      gojo: 'anikda9945@gmail.com',
+      mikey: 'anikda9945@gmail.com',
+      spiderman: 'meghna6111@gmail.com',
+      ironman: 'meghna6111@gmail.com',
+    };
     const requestedStyle = b.avatar_style ?? current.avatar_style ?? 'default';
-    if (FOUNDER_STYLES.has(requestedStyle) && (current.email || '').trim().toLowerCase() !== FOUNDER_EMAIL) {
-      return res.status(403).json({ error: 'This character is reserved for the founder account only.' });
+    const requiredEmail = EXCLUSIVE_OWNERS[requestedStyle];
+    if (requiredEmail && (current.email || '').trim().toLowerCase() !== requiredEmail) {
+      return res.status(403).json({ error: 'This character is reserved for its assigned founder / co-founder only.' });
     }
     updateUser({
       id: req.user.userId,

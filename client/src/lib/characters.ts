@@ -1,5 +1,37 @@
 export const FOUNDER_EMAIL = 'anikda9945@gmail.com';
 
+export interface ExclusiveMemberGroup {
+  id: string;
+  label: string;
+  badgeLabel: string;
+  defaultEmail: string;
+  displayName?: string;
+  characterIds: string[];
+}
+
+/**
+ * Add future co-founders right here (1 entry per member).
+ * Roles are bound permanently to their Firebase UID in RTDB on first sign-in,
+ * so they KEEP their exclusive characters even if they later change their email!
+ */
+export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
+  {
+    id: 'founder-anik',
+    label: 'Founder Exclusives · Unlocked Only For You',
+    badgeLabel: 'Founder',
+    defaultEmail: 'anikda9945@gmail.com',
+    characterIds: ['sukuna', 'gojo', 'mikey'],
+  },
+  {
+    id: 'cofounder-meghana',
+    label: 'Co-Founder Exclusives · Meghana',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'meghna6111@gmail.com',
+    displayName: 'Meghana',
+    characterIds: ['spiderman', 'ironman'],
+  },
+];
+
 export type HeadgearType =
   | 'swept'
   | 'wavy'
@@ -11,7 +43,9 @@ export type HeadgearType =
   | 'slick'
   | 'sukuna_hair'
   | 'gojo_hair'
-  | 'mikey_hair';
+  | 'mikey_hair'
+  | 'spidey_mask'
+  | 'ironman_helmet';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -23,7 +57,9 @@ export type AccessoryType =
   | 'tie'
   | 'sukuna_marks'
   | 'gojo_blindfold'
-  | 'mikey_toman';
+  | 'mikey_toman'
+  | 'spidey_suit'
+  | 'ironman_armor';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -227,6 +263,40 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     badge: '👑',
     founderOnly: true,
   },
+  {
+    id: 'spiderman',
+    name: 'Spider-Man',
+    role: 'Co-Founder Exclusive · Meghana',
+    skin: '#dc2626',
+    torso: '#dc2626',
+    torsoAccent: '#1d4ed8',
+    legs: '#1d4ed8',
+    hair: '#111827',
+    shoes: '#dc2626',
+    headgear: 'spidey_mask',
+    accessory: 'spidey_suit',
+    expression: 'cool',
+    colors: ['#dc2626', '#1d4ed8'],
+    badge: '🕷️',
+    founderOnly: true,
+  },
+  {
+    id: 'ironman',
+    name: 'Iron Man',
+    role: 'Co-Founder Exclusive · Meghana',
+    skin: '#eab308',
+    torso: '#b91c1c',
+    torsoAccent: '#eab308',
+    legs: '#b91c1c',
+    hair: '#eab308',
+    shoes: '#eab308',
+    headgear: 'ironman_helmet',
+    accessory: 'ironman_armor',
+    expression: 'cool',
+    colors: ['#b91c1c', '#eab308'],
+    badge: '⚡',
+    founderOnly: true,
+  },
 ];
 
 export const ALL_CHARACTER_PRESETS: CharacterPreset[] = [
@@ -234,14 +304,48 @@ export const ALL_CHARACTER_PRESETS: CharacterPreset[] = [
   ...CHARACTER_PRESETS,
 ];
 
-export function isFounderEmail(email?: string | null): boolean {
-  return (email || '').trim().toLowerCase() === FOUNDER_EMAIL;
+export function resolveExclusiveGroup(
+  email?: string | null,
+  roleId?: string | null
+): ExclusiveMemberGroup | null {
+  if (roleId) {
+    const byRole = EXCLUSIVE_MEMBER_GROUPS.find((g) => g.id === roleId);
+    if (byRole) return byRole;
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) return null;
+  return EXCLUSIVE_MEMBER_GROUPS.find((g) => g.defaultEmail.toLowerCase() === cleanEmail) || null;
 }
 
-export function getAvailableCharacters(email?: string | null): CharacterPreset[] {
-  return isFounderEmail(email)
-    ? [...FOUNDER_CHARACTER_PRESETS, ...CHARACTER_PRESETS]
-    : CHARACTER_PRESETS;
+export function isFounderEmail(email?: string | null): boolean {
+  return Boolean(resolveExclusiveGroup(email));
+}
+
+export function getExclusiveCharactersForUser(
+  user?: { email?: string | null; exclusive_role?: string | null } | null
+): { group: ExclusiveMemberGroup | null; presets: CharacterPreset[] } {
+  const group = resolveExclusiveGroup(user?.email, user?.exclusive_role);
+  if (!group) return { group: null, presets: [] };
+  const presets = FOUNDER_CHARACTER_PRESETS.filter((p) => group.characterIds.includes(p.id));
+  return { group, presets };
+}
+
+export function canUserUseCharacter(
+  styleId: string,
+  user?: { email?: string | null; exclusive_role?: string | null } | null
+): boolean {
+  const preset = ALL_CHARACTER_PRESETS.find((p) => p.id === styleId);
+  if (!preset?.founderOnly) return true;
+  const { group } = getExclusiveCharactersForUser(user);
+  return Boolean(group && group.characterIds.includes(styleId));
+}
+
+export function getAvailableCharacters(
+  email?: string | null,
+  roleId?: string | null
+): CharacterPreset[] {
+  const { presets } = getExclusiveCharactersForUser({ email, exclusive_role: roleId });
+  return presets.length > 0 ? [...presets, ...CHARACTER_PRESETS] : CHARACTER_PRESETS;
 }
 
 export function getCharacterPreset(styleId?: string): CharacterPreset {

@@ -5,6 +5,10 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
+  updatePassword,
+  verifyBeforeUpdateEmail,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
@@ -12,7 +16,8 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
-import { getDatabase } from 'firebase/database';
+import { getDatabase, ref as rtdbRef, get as rtdbGet, set as rtdbSet, update as rtdbUpdate } from 'firebase/database';
+import { resolveExclusiveGroup } from './characters';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyBBGPLaHp8F41-zLIzkgbo6dwQ2acX4uDI',
@@ -46,8 +51,10 @@ export interface NetWorldUserProfile {
   avatar_style: string;
   avatar_colors: string;
   profession: string;
+  headline?: string;
   bio: string;
   skills: string;
+  exclusive_role?: string;
 }
 
 function formatFirebaseError(err: any): string {
@@ -70,31 +77,92 @@ function formatFirebaseError(err: any): string {
   if (code === 'auth/weak-password') {
     return 'Password should be at least 6 characters.';
   }
+  if (code === 'auth/requires-recent-login') {
+    return 'Please enter your current password to confirm this security change.';
+  }
   return err?.message || 'Authentication failed';
+}
+
+/**
+ * Hydrates profile & permanently binds Founder / Co-Founder exclusive roles to the Firebase UID in RTDB.
+ * Even if the user changes their email later, they keep their exclusive role & characters!
+ */
+async function hydrateProfileAndRole(
+  fbUser: FirebaseUser,
+  fallbackName?: string
+): Promise<NetWorldUserProfile> {
+  const uid = fbUser.uid;
+  const email = fbUser.email || '';
+
+  let storedProfile: Partial<NetWorldUserProfile> = {};
+  let storedRole: string | undefined;
+
+  try {
+    const [pSnap, rSnap] = await withTimeout(
+      Promise.all([rtdbGet(rtdbRef(rtdb, `profiles/${uid}`)), rtdbGet(rtdbRef(rtdb, `roles/${uid}`))]),
+      1800
+    );
+    if (pSnap.exists()) storedProfile = pSnap.val() as Partial<NetWorldUserProfile>;
+    if (rSnap.exists()) storedRole = (rSnap.val()?.roleId as string) || undefined;
+  } catch {
+    // Never block login on slow RTDB read
+  }
+
+  const group = resolveExclusiveGroup(email, storedRole);
+  const exclusiveRole = group?.id || storedRole;
+
+  if (group && !storedRole) {
+    void rtdbSet(rtdbRef(rtdb, `roles/${uid}`), {
+      roleId: group.id,
+      boundAt: Date.now(),
+    }).catch(() => {});
+  }
+
+  const displayName =
+    storedProfile.display_name ||
+    group?.displayName ||
+    fallbackName ||
+    fbUser.displayName ||
+    email.split('@')[0] ||
+    'Explorer';
+
+  // Keep Firebase Auth displayName synced for named co-founders (e.g. Meghana)
+  if (group?.displayName && fbUser.displayName !== displayName && !storedProfile.display_name) {
+    void updateProfile(fbUser, { displayName }).catch(() => {});
+  }
+
+  const user: NetWorldUserProfile = {
+    id: uid,
+    email,
+    display_name: displayName,
+    avatar_style: storedProfile.avatar_style || 'architect',
+    avatar_colors: storedProfile.avatar_colors || JSON.stringify(['#283645', '#d4a373']),
+    profession: storedProfile.profession || (group?.badgeLabel || 'Explorer'),
+    headline: storedProfile.headline || '',
+    bio: storedProfile.bio || '',
+    skills: storedProfile.skills || '',
+    exclusive_role: exclusiveRole,
+  };
+
+  void rtdbUpdate(rtdbRef(rtdb, `profiles/${uid}`), {
+    display_name: user.display_name,
+    avatar_style: user.avatar_style,
+    avatar_colors: user.avatar_colors,
+    profession: user.profession,
+    headline: user.headline || '',
+    bio: user.bio || '',
+    skills: user.skills || '',
+    updated_at: Date.now(),
+  }).catch(() => {});
+
+  return user;
 }
 
 export async function firebaseSignIn(email: string, password: string): Promise<{ user: NetWorldUserProfile; token: string }> {
   try {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-    const uid = cred.user.uid;
-    let profile: Partial<NetWorldUserProfile> = {};
-    try {
-      const snap = await withTimeout(getDoc(doc(db, 'users', uid)), 1800);
-      if (snap.exists()) profile = snap.data() as Partial<NetWorldUserProfile>;
-    } catch {
-      // Never block sign-in if Firestore hangs
-    }
-    const user: NetWorldUserProfile = {
-      id: uid,
-      email: cred.user.email || email.trim(),
-      display_name: profile.display_name || cred.user.displayName || email.split('@')[0],
-      avatar_style: profile.avatar_style || 'architect',
-      avatar_colors: profile.avatar_colors || JSON.stringify(['#283645', '#d4a373']),
-      profession: profile.profession || 'Explorer',
-      bio: profile.bio || '',
-      skills: profile.skills || '',
-    };
-    return { user, token: `fb:${uid}` };
+    const user = await hydrateProfileAndRole(cred.user);
+    return { user, token: `fb:${cred.user.uid}` };
   } catch (err: any) {
     throw new Error(formatFirebaseError(err));
   }
@@ -107,29 +175,51 @@ export async function firebaseRegister(
 ): Promise<{ user: NetWorldUserProfile; token: string }> {
   try {
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-    const uid = cred.user.uid;
-    const cleanName = displayName.trim() || email.split('@')[0];
+    const group = resolveExclusiveGroup(cred.user.email || email.trim());
+    const cleanName = group?.displayName || displayName.trim() || email.split('@')[0];
     await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
-    const user: NetWorldUserProfile = {
-      id: uid,
-      email: cred.user.email || email.trim(),
-      display_name: cleanName,
-      avatar_style: 'architect',
-      avatar_colors: JSON.stringify(['#283645', '#d4a373']),
-      profession: 'Explorer',
-      bio: '',
-      skills: '',
-    };
-    void setDoc(doc(db, 'users', uid), { ...user, created_at: new Date().toISOString() }, { merge: true }).catch(() => {});
-    return { user, token: `fb:${uid}` };
+    const user = await hydrateProfileAndRole(cred.user, cleanName);
+    return { user, token: `fb:${cred.user.uid}` };
   } catch (err: any) {
     throw new Error(formatFirebaseError(err));
   }
 }
 
 export function firebaseUpdateProfile(uid: string, patch: Partial<NetWorldUserProfile>) {
-  // Fire-and-forget: NEVER block UI/character picker if Firestore isn't initialized or is slow
+  // Persist live to Realtime Database (works immediately on networld-virtual!) + Firestore best-effort
+  void rtdbUpdate(rtdbRef(rtdb, `profiles/${uid}`), { ...patch, updated_at: Date.now() }).catch(() => {});
   void setDoc(doc(db, 'users', uid), { ...patch, updated_at: new Date().toISOString() }, { merge: true }).catch(() => {});
+  if (patch.display_name && auth.currentUser) {
+    void updateProfile(auth.currentUser, { displayName: patch.display_name }).catch(() => {});
+  }
+}
+
+export async function firebaseChangePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || !fbUser.email) throw new Error('Sign in with your account first to change your password.');
+  try {
+    if (currentPassword) {
+      const cred = EmailAuthProvider.credential(fbUser.email, currentPassword);
+      await reauthenticateWithCredential(fbUser, cred);
+    }
+    await updatePassword(fbUser, newPassword);
+  } catch (err: any) {
+    throw new Error(formatFirebaseError(err));
+  }
+}
+
+export async function firebaseChangeEmail(currentPassword: string, newEmail: string): Promise<void> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || !fbUser.email) throw new Error('Sign in with your account first to change your email.');
+  try {
+    if (currentPassword) {
+      const cred = EmailAuthProvider.credential(fbUser.email, currentPassword);
+      await reauthenticateWithCredential(fbUser, cred);
+    }
+    await verifyBeforeUpdateEmail(fbUser, newEmail.trim());
+  } catch (err: any) {
+    throw new Error(formatFirebaseError(err));
+  }
 }
 
 function withTimeout<T>(p: Promise<T>, ms = 2500): Promise<T> {
@@ -140,42 +230,13 @@ function withTimeout<T>(p: Promise<T>, ms = 2500): Promise<T> {
 }
 
 export async function buildProfileFromFirebaseUser(fbUser: FirebaseUser): Promise<{ user: NetWorldUserProfile; token: string }> {
-  const uid = fbUser.uid;
-  const baseUser: NetWorldUserProfile = {
-    id: uid,
-    email: fbUser.email || '',
-    display_name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Explorer',
-    avatar_style: 'architect',
-    avatar_colors: JSON.stringify(['#283645', '#d4a373']),
-    profession: 'Explorer',
-    bio: '',
-    skills: '',
-  };
-
-  // NEVER block login forever on Firestore if DB isn't created yet — 1.8s fast timeout + background sync!
-  try {
-    const snap = await withTimeout(getDoc(doc(db, 'users', uid)), 1800);
-    if (snap.exists()) {
-      const existing = snap.data() as Partial<NetWorldUserProfile>;
-      if (existing.display_name) baseUser.display_name = existing.display_name;
-      if (existing.avatar_style) baseUser.avatar_style = existing.avatar_style;
-      if (existing.avatar_colors) baseUser.avatar_colors = existing.avatar_colors;
-      if (existing.profession) baseUser.profession = existing.profession;
-      if (existing.bio) baseUser.bio = existing.bio;
-      if (existing.skills) baseUser.skills = existing.skills;
-    }
-  } catch {
-    // Proceed immediately with Google Auth profile!
-  }
-
-  // Persist profile in background without blocking entry into The Solarium
+  const user = await hydrateProfileAndRole(fbUser);
   void setDoc(
-    doc(db, 'users', uid),
-    { ...baseUser, photo_url: fbUser.photoURL || '', updated_at: new Date().toISOString() },
+    doc(db, 'users', fbUser.uid),
+    { ...user, photo_url: fbUser.photoURL || '', updated_at: new Date().toISOString() },
     { merge: true }
   ).catch(() => {});
-
-  return { user: baseUser, token: `fb:${uid}` };
+  return { user, token: `fb:${fbUser.uid}` };
 }
 
 export async function firebaseGoogleSignIn(): Promise<{ user: NetWorldUserProfile; token: string } | null> {
