@@ -4103,6 +4103,124 @@ export function updateAvatar(
       rArmPivot.rotation.x = 0;
       lArmPivot.rotation.z = 0;
       rArmPivot.rotation.z = 0;
+    } else if (anim === 'pose_gojo_void') {
+      // Gojo Satoru: Unlimited Void — calm hovering levitation, right hand raised in Domain sign near face!
+      body.position.y = 0.24 + Math.sin(t * 2.2) * 0.05;
+      body.rotation.set(-0.04, 0.14, 0);
+      lLegPivot.rotation.x = 0.18;
+      rLegPivot.rotation.x = -0.10;
+      rArmPivot.rotation.set(-2.05, 0, -0.36);
+      lArmPivot.rotation.set(-0.22, 0, 0.18);
+      headPivot.rotation.set(-0.06, -0.14, 0.06);
+    } else if (anim === 'pose_shrine') {
+      // Sukuna: Malevolent Shrine Enmaten hand sign — BOTH hands clasped tightly forward + menacing low head tilt!
+      body.position.y = 0.10 + Math.sin(t * 3.0) * 0.03;
+      body.rotation.set(0.14, 0, 0);
+      lLegPivot.rotation.x = -0.12;
+      rLegPivot.rotation.x = 0.12;
+      lArmPivot.rotation.set(-1.38, 0, -0.44);
+      rArmPivot.rotation.set(-1.38, 0, 0.44);
+      headPivot.rotation.set(0.22, Math.sin(t * 1.6) * 0.08, 0);
+    } else if (anim === 'pose_purple') {
+      // Forward blast / aim pose (Hollow Purple, Repulsor, Donner Railgun, Gum-Gum Pistol, Action Beam!)
+      body.position.y = 0.02 + Math.sin(t * 4.5) * 0.015;
+      body.rotation.set(0.06, -0.26, 0);
+      lLegPivot.rotation.x = -0.22;
+      rLegPivot.rotation.x = 0.22;
+      rArmPivot.rotation.set(-1.58, 0, -0.04);
+      lArmPivot.rotation.set(0.45, 0, 0.32);
+      headPivot.rotation.set(-0.04, 0.24, 0);
+    } else if (anim === 'pose_arise') {
+      // Sung Jinwoo: "Arise." — calm regal hover, left arm extended outward summoning shadows from the earth!
+      body.position.y = 0.20 + Math.sin(t * 2.0) * 0.045;
+      body.rotation.set(-0.06, -0.18, 0);
+      lLegPivot.rotation.x = 0.12;
+      rLegPivot.rotation.x = -0.12;
+      lArmPivot.rotation.set(-1.82 + Math.sin(t * 2.5) * 0.05, 0, 0.34);
+      rArmPivot.rotation.set(0.28, 0, -0.18);
+      headPivot.rotation.set(-0.08, 0.16, 0);
+    } else if (anim === 'pose_slash') {
+      // Dynamic sword cleave lunge (Zoro Oni Giri, Sukuna Cleave, Toji Inverted Spear, Bug Squash!)
+      const sw = Math.min(1, (t % 1.4) / 0.35);
+      body.position.y = 0.0;
+      body.rotation.set(0.22, -0.45 + sw * 0.95, 0);
+      lLegPivot.rotation.x = -0.35;
+      rLegPivot.rotation.x = 0.35;
+      rArmPivot.rotation.set(-1.45, 0, -1.05 + sw * 2.1);
+      lArmPivot.rotation.set(-1.10, 0, 0.65 - sw * 0.9);
+      headPivot.rotation.set(-0.10, 0.25 - sw * 0.5, 0);
+    } else if (anim === 'pose_namaste') {
+      // Dignified Namaste greeting & serene Sanskrit shloka bow (Modi Ji!)
+      body.position.y = 0;
+      body.rotation.set(0.12 + Math.sin(t * 1.4) * 0.03, 0, 0);
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.set(-1.18, 0, -0.48);
+      rArmPivot.rotation.set(-1.18, 0, 0.48);
+      headPivot.rotation.set(0.16, 0, 0);
+    } else if (anim === 'pose_thunder') {
+      // Skyward weapon raise calling lightning / storm / fire (Thor, Maleficent, Elsa, Moana!)
+      body.position.y = 0.08 + Math.abs(Math.sin(t * 3.0)) * 0.05;
+      body.rotation.set(-0.12, 0.12, 0);
+      lLegPivot.rotation.x = -0.15;
+      rLegPivot.rotation.x = 0.15;
+      rArmPivot.rotation.set(-2.95 + Math.sin(t * 8) * 0.05, 0, -0.16);
+      lArmPivot.rotation.set(-0.55, 0, 0.48);
+      headPivot.rotation.set(-0.28, -0.08, 0);
+    } else if (anim === 'pose_kick') {
+      // Iconic lifted roundhouse kick stance (Mikey Nuclear Kick, Draken Street Brawl!)
+      body.position.y = 0.18;
+      body.rotation.set(-0.18, -0.35 + Math.sin(t * 5) * 0.08, 0.26);
+      rLegPivot.rotation.x = -1.65;
+      lLegPivot.rotation.x = 0.12;
+      lArmPivot.rotation.set(-1.15, 0, 0.55);
+      rArmPivot.rotation.set(-0.45, 0, -0.65);
+      headPivot.rotation.set(0.08, 0.32, -0.18);
+    } else if (anim === 'pose_hover') {
+      // Heroic mid-air Superman / Iron Man / Gear 5 / Zero-G flight hover!
+      body.position.y = 0.68 + Math.sin(t * 2.6) * 0.12;
+      body.rotation.set(0.32, 0, 0);
+      lLegPivot.rotation.x = 0.38;
+      rLegPivot.rotation.x = 0.18;
+      rArmPivot.rotation.set(-2.75, 0, -0.08);
+      lArmPivot.rotation.set(0.36, 0, 0.22);
+      headPivot.rotation.set(-0.28, 0, 0);
+    } else if (anim === 'pose_web') {
+      // Dual-arm forward cast / web-shoot stance (Spider-Man, Maleficent Mist, Wednesday Cello!)
+      body.position.y = 0;
+      body.rotation.set(0.18, 0, 0);
+      lLegPivot.rotation.x = -0.26;
+      rLegPivot.rotation.x = 0.26;
+      lArmPivot.rotation.set(-1.52, 0, 0.24);
+      rArmPivot.rotation.set(-1.52, 0, -0.24);
+      headPivot.rotation.set(-0.14, 0, 0);
+    } else if (anim === 'pose_snap') {
+      // Cool deadpan stoic / boss stance (Wednesday, Putin, Toji, Zoro Nothing Happened!)
+      body.position.y = 0;
+      body.rotation.set(0, 0, 0);
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.set(-0.95, 0, -0.45);
+      rArmPivot.rotation.set(-0.95, 0, 0.45);
+      headPivot.rotation.set(0.06, Math.sin(t * 0.9) * 0.18, 0.08);
+    } else if (anim === 'pose_money') {
+      // Triumphant arms-wide celebration (MrBeast, Messi World Cup, Funding Rain!)
+      body.position.y = Math.abs(Math.sin(t * 5.0)) * 0.08;
+      body.rotation.set(-0.10, 0, 0);
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.set(-2.25, 0, 0.58 + Math.sin(t * 6) * 0.12);
+      rArmPivot.rotation.set(-2.25, 0, -0.58 - Math.sin(t * 6) * 0.12);
+      headPivot.rotation.set(-0.22, 0, 0);
+    } else if (anim === 'pose_mic') {
+      // Iconic stand-up mic drop / keynote stance (Samay Raina, Speaker, Red Street Style!)
+      body.position.y = 0;
+      body.rotation.set(0.04, 0.10, 0);
+      lLegPivot.rotation.x = 0;
+      rLegPivot.rotation.x = 0;
+      lArmPivot.rotation.set(-1.35, 0, -0.25);
+      rArmPivot.rotation.set(0.18 + Math.sin(t * 3.0) * 0.12, 0, -0.18);
+      headPivot.rotation.set(-0.04, -0.10, 0.06);
     } else {
       body.position.y = Math.sin(t * 1.8) * 0.012;
       body.rotation.x = 0;
@@ -4120,7 +4238,7 @@ export function updateAvatar(
 
     // Dynamic floating & billowing Toman Captain Jacket animation for Mikey!
     if (mikeyCoatPivot && anim !== 'walk' && anim !== 'run') {
-      const isDance = anim.startsWith('dance') || anim === 'spin' || anim === 'cheer';
+      const isDance = anim.startsWith('dance') || anim === 'spin' || anim === 'cheer' || anim.startsWith('pose_');
       if (isDance) {
         mikeyCoatPivot.rotation.x = 0.28 + Math.abs(Math.sin(t * 7.8)) * 0.24;
         mikeyCoatPivot.rotation.z = Math.sin(t * 3.9) * 0.14;
