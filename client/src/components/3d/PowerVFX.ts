@@ -414,7 +414,66 @@ export class PowerVFXManager {
       }
 
       case 'rain': {
-        const count = 90;
+        const kind = power.rainKind || 'star';
+        const aura = new THREE.Mesh(
+          new THREE.RingGeometry(0.6, 5.2, 36),
+          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+        );
+        aura.rotation.x = -Math.PI / 2;
+        aura.position.y = 0.06;
+        group.add(aura);
+
+        if (kind === 'cash' || kind === 'petal' || kind === 'feather' || kind === 'confetti') {
+          // Real tumbling 3D flat bills / petals / feathers / confetti pieces!
+          const count = 56;
+          const pieces: Array<{ mesh: THREE.Mesh; speed: number; spinX: number; spinY: number; phase: number }> = [];
+          const pGeo =
+            kind === 'cash'
+              ? new THREE.BoxGeometry(0.46, 0.015, 0.22)
+              : kind === 'feather'
+              ? new THREE.BoxGeometry(0.14, 0.015, 0.46)
+              : new THREE.BoxGeometry(0.24, 0.018, 0.18);
+          const palette =
+            kind === 'cash'
+              ? [0x22c55e, 0x16a34a, 0x4ade80]
+              : kind === 'petal'
+              ? [0xf97316, 0xfacc15, 0xfb923c]
+              : kind === 'feather'
+              ? [0x18181b, 0x27272a, 0x581c87]
+              : [primary.getHex(), secondary.getHex(), 0xfacc15, 0xf472b6, 0x38bdf8];
+          const mats = palette.map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.94, side: THREE.DoubleSide }));
+          for (let i = 0; i < count; i++) {
+            const m = new THREE.Mesh(pGeo, mats[i % mats.length]);
+            m.position.set((Math.random() - 0.5) * 10, 2 + Math.random() * 9.5, (Math.random() - 0.5) * 10);
+            group.add(m);
+            pieces.push({
+              mesh: m,
+              speed: 1.5 + Math.random() * 1.9,
+              spinX: (Math.random() - 0.5) * 5.0,
+              spinY: (Math.random() - 0.5) * 5.0,
+              phase: Math.random() * Math.PI * 2,
+            });
+          }
+          update = (elapsed, t, dt, ownerPos) => {
+            if (ownerPos) {
+              group.position.x = THREE.MathUtils.lerp(group.position.x, ownerPos.x, Math.min(1, dt * 6));
+              group.position.z = THREE.MathUtils.lerp(group.position.z, ownerPos.z, Math.min(1, dt * 6));
+            }
+            const fade = t > 0.8 ? (1 - t) / 0.2 : 1;
+            mats.forEach((mt) => { mt.opacity = 0.94 * fade; });
+            pieces.forEach((p) => {
+              p.mesh.position.y -= p.speed * dt;
+              p.mesh.position.x += Math.sin(elapsed * 2.2 + p.phase) * dt * 0.75;
+              p.mesh.rotation.x += p.spinX * dt;
+              p.mesh.rotation.y += p.spinY * dt;
+              if (p.mesh.position.y < 0.12) p.mesh.position.y = 9.8 + Math.random() * 2;
+            });
+            (aura.material as THREE.MeshBasicMaterial).opacity = 0.38 * fade;
+          };
+          break;
+        }
+
+        const count = 95;
         const pGeo = new THREE.BufferGeometry();
         const posArr = new Float32Array(count * 3);
         const velArr = new Float32Array(count);
@@ -426,20 +485,13 @@ export class PowerVFXManager {
         }
         pGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
         const pMat = new THREE.PointsMaterial({
-          color: power.rainKind === 'cash' ? 0x22c55e : primary,
-          size: power.rainKind === 'cash' || power.rainKind === 'petal' ? 0.46 : 0.34,
+          color: kind === 'drop' ? 0x2dd4bf : kind === 'heart' ? 0xfb7185 : kind === 'snow' ? 0xe0f2fe : primary,
+          size: kind === 'snow' ? 0.38 : 0.42,
           transparent: true,
           opacity: 0.92,
         });
         const pts = new THREE.Points(pGeo, pMat);
         group.add(pts);
-        const aura = new THREE.Mesh(
-          new THREE.RingGeometry(0.6, 5.2, 36),
-          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
-        );
-        aura.rotation.x = -Math.PI / 2;
-        aura.position.y = 0.06;
-        group.add(aura);
         update = (elapsed, t, dt, ownerPos) => {
           if (ownerPos) {
             group.position.x = THREE.MathUtils.lerp(group.position.x, ownerPos.x, Math.min(1, dt * 6));
