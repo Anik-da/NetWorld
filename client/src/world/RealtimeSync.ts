@@ -545,6 +545,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
         x: Number(data.x) || 0,
         y: Number(data.y) || 0,
         z: Number(data.z) || 0,
+        yaw: Number.isFinite(Number(data.yaw)) ? Number(data.yaw) : Math.PI,
         radius: Number(data.radius) || 16,
         color: String(data.color || '#38bdf8'),
         secondaryColor: String(data.secondaryColor || '#6366f1'),

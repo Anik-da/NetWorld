@@ -4104,123 +4104,123 @@ export function updateAvatar(
       lArmPivot.rotation.z = 0;
       rArmPivot.rotation.z = 0;
     } else if (anim === 'pose_gojo_void') {
-      // Gojo Satoru: Unlimited Void — calm hovering levitation, right hand raised in Domain sign near face!
-      body.position.y = 0.24 + Math.sin(t * 2.2) * 0.05;
+      // Gojo Satoru: calm hover levitation, right arm straight up near face in Infinity sign!
+      body.position.y = 0.24 + Math.sin(t * 2.2) * 0.04;
       body.rotation.set(-0.04, 0.14, 0);
-      lLegPivot.rotation.x = 0.18;
+      lLegPivot.rotation.x = 0.16;
       rLegPivot.rotation.x = -0.10;
-      rArmPivot.rotation.set(-2.05, 0, -0.36);
-      lArmPivot.rotation.set(-0.22, 0, 0.18);
-      headPivot.rotation.set(-0.06, -0.14, 0.06);
+      rArmPivot.rotation.set(-1.95, 0, 0.28);
+      lArmPivot.rotation.set(-0.18, 0, -0.12);
+      headPivot.rotation.set(-0.06, -0.12, 0.04);
     } else if (anim === 'pose_shrine') {
-      // Sukuna: Malevolent Shrine Enmaten hand sign — BOTH hands clasped tightly forward + menacing low head tilt!
-      body.position.y = 0.10 + Math.sin(t * 3.0) * 0.03;
-      body.rotation.set(0.14, 0, 0);
-      lLegPivot.rotation.x = -0.12;
-      rLegPivot.rotation.x = 0.12;
-      lArmPivot.rotation.set(-1.38, 0, -0.44);
-      rArmPivot.rotation.set(-1.38, 0, 0.44);
-      headPivot.rotation.set(0.22, Math.sin(t * 1.6) * 0.08, 0);
+      // Sukuna: Enmaten hand sign — BOTH arms angled sharply INWARD directly in front of chest!
+      body.position.y = 0.08 + Math.sin(t * 2.8) * 0.02;
+      body.rotation.set(0.10, 0, 0);
+      lLegPivot.rotation.x = -0.10;
+      rLegPivot.rotation.x = 0.10;
+      lArmPivot.rotation.set(-1.28, 0, 0.48);
+      rArmPivot.rotation.set(-1.28, 0, -0.48);
+      headPivot.rotation.set(0.18, 0, 0);
     } else if (anim === 'pose_purple') {
-      // Forward blast / aim pose (Hollow Purple, Repulsor, Donner Railgun, Gum-Gum Pistol, Action Beam!)
-      body.position.y = 0.02 + Math.sin(t * 4.5) * 0.015;
-      body.rotation.set(0.06, -0.26, 0);
-      lLegPivot.rotation.x = -0.22;
-      rLegPivot.rotation.x = 0.22;
-      rArmPivot.rotation.set(-1.58, 0, -0.04);
-      lArmPivot.rotation.set(0.45, 0, 0.32);
-      headPivot.rotation.set(-0.04, 0.24, 0);
+      // Sharp forward blast / aim pose (Hollow Purple, Repulsor, Donner Railgun, Gum-Gum Pistol!)
+      body.position.y = 0.02;
+      body.rotation.set(0.05, -0.22, 0);
+      lLegPivot.rotation.x = -0.20;
+      rLegPivot.rotation.x = 0.20;
+      rArmPivot.rotation.set(-1.58, 0, 0.05);
+      lArmPivot.rotation.set(0.35, 0, -0.22);
+      headPivot.rotation.set(-0.04, 0.20, 0);
     } else if (anim === 'pose_arise') {
-      // Sung Jinwoo: "Arise." — calm regal hover, left arm extended outward summoning shadows from the earth!
-      body.position.y = 0.20 + Math.sin(t * 2.0) * 0.045;
-      body.rotation.set(-0.06, -0.18, 0);
+      // Sung Jinwoo: "Arise." — calm regal hover, left arm extended straight forward-upward!
+      body.position.y = 0.20 + Math.sin(t * 2.0) * 0.04;
+      body.rotation.set(-0.05, -0.16, 0);
       lLegPivot.rotation.x = 0.12;
       rLegPivot.rotation.x = -0.12;
-      lArmPivot.rotation.set(-1.82 + Math.sin(t * 2.5) * 0.05, 0, 0.34);
-      rArmPivot.rotation.set(0.28, 0, -0.18);
-      headPivot.rotation.set(-0.08, 0.16, 0);
+      lArmPivot.rotation.set(-1.78, 0, -0.14);
+      rArmPivot.rotation.set(0.18, 0, 0.14);
+      headPivot.rotation.set(-0.08, 0.14, 0);
     } else if (anim === 'pose_slash') {
-      // Dynamic sword cleave lunge (Zoro Oni Giri, Sukuna Cleave, Toji Inverted Spear, Bug Squash!)
-      const sw = Math.min(1, (t % 1.4) / 0.35);
+      // Dynamic sword cleave lunge (Zoro Oni Giri, Sukuna Cleave, Toji Inverted Spear!)
+      const sw = Math.min(1, (t % 1.35) / 0.30);
       body.position.y = 0.0;
-      body.rotation.set(0.22, -0.45 + sw * 0.95, 0);
-      lLegPivot.rotation.x = -0.35;
-      rLegPivot.rotation.x = 0.35;
-      rArmPivot.rotation.set(-1.45, 0, -1.05 + sw * 2.1);
-      lArmPivot.rotation.set(-1.10, 0, 0.65 - sw * 0.9);
-      headPivot.rotation.set(-0.10, 0.25 - sw * 0.5, 0);
+      body.rotation.set(0.18, -0.42 + sw * 0.90, 0);
+      lLegPivot.rotation.x = -0.32;
+      rLegPivot.rotation.x = 0.32;
+      rArmPivot.rotation.set(-1.42, 0, 0.95 - sw * 1.9);
+      lArmPivot.rotation.set(-0.95, 0, -0.45 + sw * 0.9);
+      headPivot.rotation.set(-0.08, 0.22 - sw * 0.44, 0);
     } else if (anim === 'pose_namaste') {
-      // Dignified Namaste greeting & serene Sanskrit shloka bow (Modi Ji!)
+      // Authentic Namaste — BOTH hands joined cleanly together at center chest + serene bow!
       body.position.y = 0;
-      body.rotation.set(0.12 + Math.sin(t * 1.4) * 0.03, 0, 0);
+      body.rotation.set(0.10 + Math.sin(t * 1.4) * 0.025, 0, 0);
       lLegPivot.rotation.x = 0;
       rLegPivot.rotation.x = 0;
-      lArmPivot.rotation.set(-1.18, 0, -0.48);
-      rArmPivot.rotation.set(-1.18, 0, 0.48);
-      headPivot.rotation.set(0.16, 0, 0);
+      lArmPivot.rotation.set(-1.12, 0, 0.56);
+      rArmPivot.rotation.set(-1.12, 0, -0.56);
+      headPivot.rotation.set(0.14, 0, 0);
     } else if (anim === 'pose_thunder') {
       // Skyward weapon raise calling lightning / storm / fire (Thor, Maleficent, Elsa, Moana!)
-      body.position.y = 0.08 + Math.abs(Math.sin(t * 3.0)) * 0.05;
-      body.rotation.set(-0.12, 0.12, 0);
-      lLegPivot.rotation.x = -0.15;
-      rLegPivot.rotation.x = 0.15;
-      rArmPivot.rotation.set(-2.95 + Math.sin(t * 8) * 0.05, 0, -0.16);
-      lArmPivot.rotation.set(-0.55, 0, 0.48);
-      headPivot.rotation.set(-0.28, -0.08, 0);
+      body.position.y = 0.06 + Math.abs(Math.sin(t * 3.0)) * 0.04;
+      body.rotation.set(-0.10, 0.10, 0);
+      lLegPivot.rotation.x = -0.14;
+      rLegPivot.rotation.x = 0.14;
+      rArmPivot.rotation.set(-2.85, 0, -0.12);
+      lArmPivot.rotation.set(-0.45, 0, -0.36);
+      headPivot.rotation.set(-0.24, -0.06, 0);
     } else if (anim === 'pose_kick') {
-      // Iconic lifted roundhouse kick stance (Mikey Nuclear Kick, Draken Street Brawl!)
-      body.position.y = 0.18;
-      body.rotation.set(-0.18, -0.35 + Math.sin(t * 5) * 0.08, 0.26);
-      rLegPivot.rotation.x = -1.65;
+      // Clean badass Mikey / Draken HIGH ROUNDHOUSE KICK (lifted straight right leg + tight fighter guard!)
+      body.position.y = 0.14;
+      body.rotation.set(-0.14, -0.28 + Math.sin(t * 3.5) * 0.06, 0.22);
+      rLegPivot.rotation.x = -1.52;
       lLegPivot.rotation.x = 0.12;
-      lArmPivot.rotation.set(-1.15, 0, 0.55);
-      rArmPivot.rotation.set(-0.45, 0, -0.65);
-      headPivot.rotation.set(0.08, 0.32, -0.18);
+      lArmPivot.rotation.set(-1.10, 0, 0.48);
+      rArmPivot.rotation.set(-0.92, 0, -0.44);
+      headPivot.rotation.set(0.06, 0.26, -0.14);
     } else if (anim === 'pose_hover') {
-      // Heroic mid-air Superman / Iron Man / Gear 5 / Zero-G flight hover!
-      body.position.y = 0.68 + Math.sin(t * 2.6) * 0.12;
-      body.rotation.set(0.32, 0, 0);
-      lLegPivot.rotation.x = 0.38;
-      rLegPivot.rotation.x = 0.18;
-      rArmPivot.rotation.set(-2.75, 0, -0.08);
-      lArmPivot.rotation.set(0.36, 0, 0.22);
-      headPivot.rotation.set(-0.28, 0, 0);
+      // Heroic mid-air Superman / Iron Man / Gear 5 flight hover!
+      body.position.y = 0.65 + Math.sin(t * 2.6) * 0.10;
+      body.rotation.set(0.28, 0, 0);
+      lLegPivot.rotation.x = 0.34;
+      rLegPivot.rotation.x = 0.16;
+      rArmPivot.rotation.set(-2.65, 0, 0.06);
+      lArmPivot.rotation.set(0.30, 0, -0.18);
+      headPivot.rotation.set(-0.24, 0, 0);
     } else if (anim === 'pose_web') {
-      // Dual-arm forward cast / web-shoot stance (Spider-Man, Maleficent Mist, Wednesday Cello!)
+      // Dual-arm forward cast / web-shoot stance (Spider-Man, Maleficent Mist, Iron Man Shield!)
       body.position.y = 0;
-      body.rotation.set(0.18, 0, 0);
-      lLegPivot.rotation.x = -0.26;
-      rLegPivot.rotation.x = 0.26;
-      lArmPivot.rotation.set(-1.52, 0, 0.24);
-      rArmPivot.rotation.set(-1.52, 0, -0.24);
-      headPivot.rotation.set(-0.14, 0, 0);
+      body.rotation.set(0.16, 0, 0);
+      lLegPivot.rotation.x = -0.22;
+      rLegPivot.rotation.x = 0.22;
+      lArmPivot.rotation.set(-1.48, 0, -0.18);
+      rArmPivot.rotation.set(-1.48, 0, 0.18);
+      headPivot.rotation.set(-0.12, 0, 0);
     } else if (anim === 'pose_snap') {
-      // Cool deadpan stoic / boss stance (Wednesday, Putin, Toji, Zoro Nothing Happened!)
+      // Cool deadpan stoic crossed-arms boss stance (Mikey Toman, Draken, Wednesday, Putin, Toji!)
       body.position.y = 0;
       body.rotation.set(0, 0, 0);
       lLegPivot.rotation.x = 0;
       rLegPivot.rotation.x = 0;
-      lArmPivot.rotation.set(-0.95, 0, -0.45);
-      rArmPivot.rotation.set(-0.95, 0, 0.45);
-      headPivot.rotation.set(0.06, Math.sin(t * 0.9) * 0.18, 0.08);
+      lArmPivot.rotation.set(-0.92, 0, 0.52);
+      rArmPivot.rotation.set(-0.92, 0, -0.52);
+      headPivot.rotation.set(0.05, Math.sin(t * 0.9) * 0.14, 0.06);
     } else if (anim === 'pose_money') {
-      // Triumphant arms-wide celebration (MrBeast, Messi World Cup, Funding Rain!)
-      body.position.y = Math.abs(Math.sin(t * 5.0)) * 0.08;
-      body.rotation.set(-0.10, 0, 0);
+      // Triumphant wide-arms celebration (MrBeast, Messi World Cup, Funding Rain!)
+      body.position.y = Math.abs(Math.sin(t * 4.5)) * 0.06;
+      body.rotation.set(-0.08, 0, 0);
       lLegPivot.rotation.x = 0;
       rLegPivot.rotation.x = 0;
-      lArmPivot.rotation.set(-2.25, 0, 0.58 + Math.sin(t * 6) * 0.12);
-      rArmPivot.rotation.set(-2.25, 0, -0.58 - Math.sin(t * 6) * 0.12);
-      headPivot.rotation.set(-0.22, 0, 0);
+      lArmPivot.rotation.set(-2.20, 0, -0.52 - Math.sin(t * 5) * 0.10);
+      rArmPivot.rotation.set(-2.20, 0, 0.52 + Math.sin(t * 5) * 0.10);
+      headPivot.rotation.set(-0.18, 0, 0);
     } else if (anim === 'pose_mic') {
       // Iconic stand-up mic drop / keynote stance (Samay Raina, Speaker, Red Street Style!)
       body.position.y = 0;
-      body.rotation.set(0.04, 0.10, 0);
+      body.rotation.set(0.04, 0.08, 0);
       lLegPivot.rotation.x = 0;
       rLegPivot.rotation.x = 0;
-      lArmPivot.rotation.set(-1.35, 0, -0.25);
-      rArmPivot.rotation.set(0.18 + Math.sin(t * 3.0) * 0.12, 0, -0.18);
-      headPivot.rotation.set(-0.04, -0.10, 0.06);
+      lArmPivot.rotation.set(-1.32, 0, 0.34);
+      rArmPivot.rotation.set(0.16 + Math.sin(t * 2.5) * 0.08, 0, 0.12);
+      headPivot.rotation.set(-0.04, -0.08, 0.05);
     } else {
       body.position.y = Math.sin(t * 1.8) * 0.012;
       body.rotation.x = 0;

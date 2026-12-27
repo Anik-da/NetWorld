@@ -437,12 +437,16 @@ export default function World() {
       dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5600, power.durationMs));
       // Persistent dimension-trapping Domain Expansion until the caster releases it!
       if (power.vfx === 'domain' || power.vfx === 'shrine') {
+        const camYaw = Number.isFinite((window as any).__nwCamForwardYaw)
+          ? Number((window as any).__nwCamForwardYaw)
+          : yaw;
         wm?.getSocket()?.emit('domain_open', {
           styleId: user?.avatar_style || '',
           powerId: power.id,
           x: pos.x,
           y: pos.y,
           z: pos.z,
+          yaw: camYaw,
           radius: 16,
           color: power.color,
           secondaryColor: power.secondaryColor || power.color,

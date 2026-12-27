@@ -1125,11 +1125,12 @@ export default function World3D({
         skyUniforms.topColor.value.copy(dayTopCol).lerp(_domSkyCol, domainMix);
         skyUniforms.midColor.value.copy(dayMidCol).lerp(_domSkyCol, domainMix);
         skyUniforms.horizonColor.value.copy(dayHorCol).lerp(_domFogCol, domainMix);
-        hemi.intensity = THREE.MathUtils.lerp(0.42, 0.16, domainMix);
-        sun.intensity = THREE.MathUtils.lerp(1.35, 0.22, domainMix);
-        coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.26, domainMix);
-        bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.42, domainMix);
-        bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.92, domainMix);
+        hemi.intensity = THREE.MathUtils.lerp(0.42, 0.34, domainMix);
+        sun.intensity = THREE.MathUtils.lerp(1.35, 0.35, domainMix);
+        coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.25, domainMix);
+        // Keep bloom crisp & subtle inside Domains so ZERO blinding white blobs appear!
+        bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.12, domainMix);
+        bloomPass.threshold = THREE.MathUtils.lerp(1.85, 1.38, domainMix);
       } else if (partyNightMix > 0.002 || targetNight === 1.0) {
         fog.color.copy(dayFogCol).lerp(nightFogCol, partyNightMix);
         fog.density = THREE.MathUtils.lerp(0.0020, 0.0046, partyNightMix);
@@ -1247,6 +1248,7 @@ export default function World3D({
       }
       camera.position.lerp(tgtCamPos, 1 - Math.exp(-8 * dt));
       camera.lookAt(tgtLook);
+      (window as any).__nwCamForwardYaw = Math.atan2(tgtLook.x - camera.position.x, tgtLook.z - camera.position.z);
 
       // Sync & smoothly interpolate avatars (with seamless local player fallback on Firebase-only hosting)
       const localFallback =
