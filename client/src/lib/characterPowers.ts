@@ -60,6 +60,10 @@ export interface CharacterPower {
   rainKind?: 'cash' | 'petal' | 'snow' | 'feather' | 'heart' | 'star' | 'confetti' | 'drop' | 'ember';
   /** Optional count for shadow soldiers / spires / beams */
   count?: number;
+  /** Optional official YouTube video/Short ID to play the real audio clip via YouTube embed */
+  youtubeId?: string;
+  /** Optional playback duration cap for YouTube audio clip (ms) */
+  youtubeDurationMs?: number;
 }
 
 export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
@@ -996,6 +1000,23 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#fef08a',
       anim: 'cheer',
       durationMs: 5200,
+    },
+    {
+      id: 'modi_superman',
+      label: 'Superman Mode',
+      icon: '🦸‍♂️',
+      dialogue: 'Jab Modi Bana Superman!',
+      lang: 'hi-IN',
+      pitch: 0.80,
+      rate: 0.90,
+      sfx: 'haki',
+      vfx: 'fire_pillar',
+      color: '#ef4444',
+      secondaryColor: '#2563eb',
+      anim: 'cheer',
+      durationMs: 14000,
+      youtubeId: 'L3WC6Rkqlf8',
+      youtubeDurationMs: 28000,
     },
   ],
 

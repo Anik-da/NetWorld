@@ -211,9 +211,58 @@ export function speakPowerDialogue(power: CharacterPower, volume = 0.9) {
   }
 }
 
+let ytPowerHost: HTMLDivElement | null = null;
+let ytPowerTimer: number | null = null;
+
+export function stopPowerYouTubeAudio() {
+  if (ytPowerTimer !== null) {
+    window.clearTimeout(ytPowerTimer);
+    ytPowerTimer = null;
+  }
+  if (ytPowerHost && ytPowerHost.parentNode) {
+    ytPowerHost.parentNode.removeChild(ytPowerHost);
+  }
+  ytPowerHost = null;
+}
+
+function playPowerYouTubeAudio(videoId: string, durationMs = 26000) {
+  if (typeof document === 'undefined' || !videoId) return;
+  stopPowerYouTubeAudio();
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.position = 'fixed';
+  host.style.left = '-9999px';
+  host.style.top = '-9999px';
+  host.style.width = '200px';
+  host.style.height = '120px';
+  host.style.opacity = '0.001';
+  host.style.pointerEvents = 'none';
+  const origin = encodeURIComponent(window.location.origin);
+  const iframe = document.createElement('iframe');
+  iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&controls=0&playsinline=1&rel=0&enablejsapi=1&origin=${origin}`;
+  iframe.width = '200';
+  iframe.height = '120';
+  iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+  iframe.style.border = '0';
+  host.appendChild(iframe);
+  document.body.appendChild(host);
+  ytPowerHost = host;
+  ytPowerTimer = window.setTimeout(() => {
+    stopPowerYouTubeAudio();
+  }, durationMs);
+}
+
 export function triggerPowerAudio(power: CharacterPower, distanceMeters = 0) {
   const attenuation = distanceMeters <= 8 ? 1 : Math.max(0.18, 1 - distanceMeters / 85);
   if (attenuation <= 0.18 && distanceMeters > 65) return;
+  if (power.youtubeId) {
+    // Play the REAL YouTube Short/video audio via official YouTube embed (cancel any synth speech so audio stays crystal clean!)
+    try { window.speechSynthesis?.cancel(); } catch {}
+    playPowerSFX('haki', attenuation * 0.45);
+    playPowerYouTubeAudio(power.youtubeId, power.youtubeDurationMs || Math.max(18000, power.durationMs));
+    return;
+  }
+  stopPowerYouTubeAudio();
   playPowerSFX(power.sfx, attenuation);
   if (distanceMeters < 48) {
     speakPowerDialogue(power, 0.9 * attenuation);
