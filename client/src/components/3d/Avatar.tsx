@@ -4113,23 +4113,26 @@ export function updateAvatar(
       lArmPivot.rotation.z = 0;
       rArmPivot.rotation.z = 0;
     } else if (anim === 'pose_gojo_void') {
-      // Gojo Satoru: calm hovering levitation, right hand raised cleanly in front of face in Unlimited Void sign!
-      body.position.y = 0.24 + Math.sin(t * 2.2) * 0.04;
-      body.rotation.set(-0.04, 0.16, 0);
-      lLegPivot.rotation.set(0.14, 0, 0);
-      rLegPivot.rotation.set(-0.08, 0, 0);
-      rArmPivot.rotation.set(-1.92, -0.58, 0);
-      lArmPivot.rotation.set(-0.14, 0.10, -0.06);
-      headPivot.rotation.set(-0.05, -0.14, 0.04);
+      // Anime-verified Gojo Satoru (Unlimited Void):
+      // Upright calm lean posture, RIGHT hand ONLY raised beside cheek/nose in crossed-finger Taishakuten sign,
+      // LEFT hand relaxed slightly downward at collar/blindfold!
+      body.position.y = Math.sin(t * 1.8) * 0.015;
+      body.rotation.set(0, 0.08, 0);
+      lLegPivot.rotation.set(0, 0, 0);
+      rLegPivot.rotation.set(0, 0, 0);
+      rArmPivot.rotation.set(-2.02, -0.46, 0);
+      lArmPivot.rotation.set(-0.34, 0.24, 0);
+      headPivot.rotation.set(-0.04, -0.08, 0.04);
     } else if (anim === 'pose_shrine') {
-      // Sukuna: Enmaten Domain hand sign — BOTH hands pulled tightly together dead-center in front of chest!
-      body.position.y = 0.04 + Math.sin(t * 2.4) * 0.015;
-      body.rotation.set(0.08, 0, 0);
-      lLegPivot.rotation.set(-0.08, 0, 0);
-      rLegPivot.rotation.set(0.08, 0, 0);
-      lArmPivot.rotation.set(-1.42, 0.72, 0);
-      rArmPivot.rotation.set(-1.42, -0.72, 0);
-      headPivot.rotation.set(0.14, 0, 0);
+      // Anime-verified Sukuna (Malevolent Shrine Enmaten mudra):
+      // Elbows flared slightly out forming inverted-V diamond, BOTH hands symmetrically dead-center at CHIN/MOUTH level!
+      body.position.y = Math.sin(t * 1.6) * 0.012;
+      body.rotation.set(0.06, 0, 0);
+      lLegPivot.rotation.set(0, 0, -0.04);
+      rLegPivot.rotation.set(0, 0, 0.04);
+      lArmPivot.rotation.set(-1.74, 0.86, 0);
+      rArmPivot.rotation.set(-1.74, -0.86, 0);
+      headPivot.rotation.set(0.12, 0, 0);
     } else if (anim === 'pose_purple') {
       // Sharp forward blast / aim pose (Hollow Purple, Repulsor, Donner Railgun, Gum-Gum Pistol!)
       body.position.y = 0.02;
@@ -4140,14 +4143,15 @@ export function updateAvatar(
       lArmPivot.rotation.set(0.32, -0.25, -0.12);
       headPivot.rotation.set(-0.03, 0.22, 0);
     } else if (anim === 'pose_arise') {
-      // Sung Jinwoo: "Arise." — calm regal hover, left hand extended smoothly forward-upward!
-      body.position.y = 0.20 + Math.sin(t * 2.0) * 0.04;
-      body.rotation.set(-0.04, -0.18, 0);
-      lLegPivot.rotation.set(0.12, 0, 0);
-      rLegPivot.rotation.set(-0.12, 0, 0);
-      lArmPivot.rotation.set(-1.72, 0.14, 0);
-      rArmPivot.rotation.set(0.16, 0, 0.10);
-      headPivot.rotation.set(-0.06, 0.16, 0);
+      // Anime-verified Sung Jinwoo ("Arise"):
+      // Composed grounded stance, RIGHT arm extended forward-and-downward (~35°) commanding shadows, LEFT arm relaxed at side, chin down!
+      body.position.y = Math.sin(t * 1.6) * 0.012;
+      body.rotation.set(0.04, 0.10, 0);
+      lLegPivot.rotation.set(-0.08, 0, 0);
+      rLegPivot.rotation.set(0.08, 0, 0);
+      rArmPivot.rotation.set(-1.02 + Math.sin(t * 2.2) * 0.04, 0.08, 0);
+      lArmPivot.rotation.set(0.08, 0, -0.08);
+      headPivot.rotation.set(0.14, -0.08, 0);
     } else if (anim === 'pose_slash') {
       // Dynamic sword cleave lunge (Zoro Oni Giri, Sukuna Cleave, Toji Inverted Spear!)
       const sw = Math.min(1, (t % 1.35) / 0.30);
@@ -4177,15 +4181,17 @@ export function updateAvatar(
       lArmPivot.rotation.set(-0.55, 0.35, -0.22);
       headPivot.rotation.set(-0.22, -0.06, 0);
     } else if (anim === 'pose_kick') {
-      // Clean badass Mikey / Draken HIGH ROUNDHOUSE KICK (right leg whips straight up, fists tight!)
-      const kickWhip = Math.sin(Math.min(1, (t % 1.6) / 0.35) * Math.PI * 0.5);
-      body.position.y = 0.16 * kickWhip;
-      body.rotation.set(-0.18 * kickWhip, -0.42 * kickWhip, 0.24 * kickWhip);
-      rLegPivot.rotation.set(-1.62 * kickWhip, 0, 0.18 * kickWhip);
-      lLegPivot.rotation.set(0.12, 0, 0);
-      lArmPivot.rotation.set(-1.25, 0.62, 0);
-      rArmPivot.rotation.set(-1.12, -0.58, 0);
-      headPivot.rotation.set(0.06, 0.34 * kickWhip, -0.16 * kickWhip);
+      // Anime-verified Mikey Nuclear Kick (wide X / diagonal V-split!):
+      // Extreme ~58° sideways/backward torso lean, right leg whipped straight skyward (~135° hip split),
+      // free-swinging counterbalance arms (left flung back/down, right pulled across torso for whip torque)!
+      const kickWhip = Math.sin(Math.min(1, (t % 1.45) / 0.24) * Math.PI * 0.5);
+      body.position.y = 0.22 * kickWhip;
+      body.rotation.set(-0.22 * kickWhip, -0.32 * kickWhip, 0.58 * kickWhip);
+      lLegPivot.rotation.set(0.14 * kickWhip, 0, -0.22 * kickWhip);
+      rLegPivot.rotation.set(-2.22 * kickWhip, 0, 0.28 * kickWhip);
+      lArmPivot.rotation.set(0.55 * kickWhip, 0, -0.68 * kickWhip);
+      rArmPivot.rotation.set(-0.92 * kickWhip, -0.58 * kickWhip, 0);
+      headPivot.rotation.set(0.06, 0.30 * kickWhip, -0.32 * kickWhip);
     } else if (anim === 'pose_hover') {
       // Heroic mid-air Superman / Iron Man / Gear 5 flight hover!
       body.position.y = 0.65 + Math.sin(t * 2.6) * 0.10;

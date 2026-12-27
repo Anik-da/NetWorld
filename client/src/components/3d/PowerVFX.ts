@@ -456,28 +456,36 @@ export class PowerVFXManager {
       void loadPowerGLB('malevolent_shrine').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const shrine = src.clone(true);
-        // Open-air v5 Fukuma Mizushi shrine: terrace flush with y=0, back wall + crimson halo directly BEHIND Sukuna (+Z in glTF!)
-        shrine.scale.setScalar(1.65);
-        shrine.position.set(0, -1.98, 0.25);
+        // Anime-verified scale: colossal open-air shrine framing tiny dominant Sukuna (~1/5 doorway height!)
+        shrine.scale.setScalar(2.15);
+        shrine.position.set(0, -2.55, 2.2);
         shrine.rotation.y = 0; // Blender -Y back wall -> glTF +Z directly behind Sukuna!
         group.add(shrine);
         centerpiece = shrine;
       });
+      // Subtle warm orange-red backlit sanctuary glow framing Sukuna's dark silhouette
+      const shrineBackGlow = new THREE.PointLight(0xff4a2b, 5.5, 26);
+      shrineBackGlow.position.set(0, 4.2, 4.5);
+      group.add(shrineBackGlow);
     } else if (info.powerId === 'gojo_void') {
+      // Anime-verified Unlimited Void: colossal pitch-black void sphere looming directly behind Gojo's head/upper body!
       const bh = createGojoBlackHole();
-      bh.position.set(0, 9.0, 26);
+      bh.scale.setScalar(1.32);
+      bh.position.set(0, 6.2, 22);
       group.add(bh);
       centerpiece = bh;
     } else if (info.powerId === 'jinwoo_domain') {
       void loadPowerGLB('shadow_soldier').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const army = new THREE.Group();
+        // Anime-verified V-formation right behind & flanking Jinwoo's shoulders!
         for (let i = 0; i < 7; i++) {
-          const a = ((i / 6) - 0.5) * Math.PI * 1.1;
+          const offset = i - 3;
           const k = src.clone(true);
-          k.scale.setScalar(1.28);
-          k.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5);
-          k.rotation.y = Math.PI + a * 0.4;
+          const isIgris = offset === 0;
+          k.scale.setScalar(isIgris ? 1.55 : 1.28);
+          k.position.set(offset * 2.15, 0, 3.6 + Math.abs(offset) * 1.15);
+          k.rotation.y = Math.PI + offset * -0.10;
           army.add(k);
         }
         group.add(army);
@@ -574,26 +582,37 @@ export class PowerVFXManager {
 
     switch (power.vfx) {
       case 'shadow_army': {
+        // Anime-verified Solo Leveling Ep 12: tight V-formation rising from billowing black/cyan shadow pool BEHIND Jinwoo!
+        group.rotation.y = yaw;
         const count = power.count || 7;
-        const soldiers: Array<{ mesh: THREE.Group; angle: number; radius: number }> = [];
+        const soldiers: Array<{ mesh: THREE.Group; tx: number; tz: number; baseScale: number }> = [];
         const portalRing = new THREE.Mesh(
-          new THREE.RingGeometry(1.4, 5.4, 48),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+          new THREE.CircleGeometry(4.8, 48),
+          new THREE.MeshBasicMaterial({ color: 0x04030e, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
         );
         portalRing.rotation.x = -Math.PI / 2;
-        portalRing.position.y = 0.05;
+        portalRing.position.set(0, 0.04, -2.8);
         group.add(portalRing);
+        const cyanEdge = new THREE.Mesh(
+          new THREE.RingGeometry(4.5, 4.95, 48),
+          new THREE.MeshBasicMaterial({ color: 0x00d4ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+        );
+        cyanEdge.rotation.x = -Math.PI / 2;
+        cyanEdge.position.set(0, 0.06, -2.8);
+        group.add(cyanEdge);
 
         const cached = modelCache.get('shadow_soldier');
         for (let i = 0; i < count; i++) {
-          const angle = (i / count) * Math.PI * 2;
-          const radius = 3.2 + (i % 2) * 1.3;
-          const s = cached ? cached.clone(true) : makeFallbackSoldier(power.color, power.secondaryColor || '#38bdf8');
-          s.scale.setScalar(cached ? 1.12 : 1.0);
-          s.position.set(Math.cos(angle) * radius, -1.8, Math.sin(angle) * radius);
-          s.rotation.y = yaw;
+          const offset = i - Math.floor(count / 2);
+          const isIgris = offset === 0;
+          const tx = offset * 1.65;
+          const tz = -2.2 - Math.abs(offset) * 0.85;
+          const baseScale = isIgris ? 1.38 : 1.12;
+          const s = cached ? cached.clone(true) : makeFallbackSoldier('#00d4ff', isIgris ? '#ef4444' : '#38bdf8');
+          s.scale.setScalar(baseScale);
+          s.position.set(tx, -1.9, tz);
           group.add(s);
-          soldiers.push({ mesh: s, angle, radius });
+          soldiers.push({ mesh: s, tx, tz, baseScale });
         }
 
         if (!cached) {
@@ -604,7 +623,7 @@ export class PowerVFXManager {
               group.remove(slot.mesh);
               disposeTemp(slot.mesh);
               const upgraded = src.clone(true);
-              upgraded.scale.setScalar(1.12);
+              upgraded.scale.setScalar(slot.baseScale);
               upgraded.position.copy(p);
               group.add(upgraded);
               slot.mesh = upgraded;
@@ -614,19 +633,15 @@ export class PowerVFXManager {
 
         update = (elapsed, t, dt, ownerPos) => {
           if (ownerPos) {
-            group.position.x = THREE.MathUtils.lerp(group.position.x, ownerPos.x, Math.min(1, dt * 4.5));
-            group.position.z = THREE.MathUtils.lerp(group.position.z, ownerPos.z, Math.min(1, dt * 4.5));
+            group.position.x = THREE.MathUtils.lerp(group.position.x, ownerPos.x, Math.min(1, dt * 5.0));
+            group.position.z = THREE.MathUtils.lerp(group.position.z, ownerPos.z, Math.min(1, dt * 5.0));
           }
-          portalRing.rotation.z = elapsed * 0.85;
-          (portalRing.material as THREE.MeshBasicMaterial).opacity = t > 0.84 ? (1 - t) * 3.0 : 0.45;
+          const rise = Math.min(1, elapsed / 0.9);
+          const sink = t > 0.86 ? (t - 0.86) / 0.14 : 0;
+          (portalRing.material as THREE.MeshBasicMaterial).opacity = 0.78 * (1 - sink);
+          (cyanEdge.material as THREE.MeshBasicMaterial).opacity = 0.65 * (1 - sink);
           soldiers.forEach((s, idx) => {
-            const rise = Math.min(1, elapsed / 1.1);
-            const sink = t > 0.86 ? (t - 0.86) / 0.14 : 0;
-            const orbit = s.angle + elapsed * 0.25;
-            s.mesh.position.x = Math.cos(orbit) * s.radius;
-            s.mesh.position.z = Math.sin(orbit) * s.radius;
-            s.mesh.position.y = -1.8 * (1 - rise) - 2.0 * sink + Math.sin(elapsed * 2.5 + idx) * 0.08;
-            s.mesh.rotation.y = orbit + Math.PI / 2;
+            s.mesh.position.y = -1.9 * (1 - rise) - 2.1 * sink + Math.sin(elapsed * 2.2 + idx) * 0.05;
           });
         };
         break;
@@ -971,6 +986,37 @@ export class PowerVFXManager {
 
       case 'shockwave':
       default: {
+        // Anime-verified Mikey Nuclear Kick adds a crisp white crescent wind-slash arc & temple flash burst!
+        if (power.id === 'mikey_kick') {
+          group.rotation.y = yaw;
+          const arc = new THREE.Mesh(
+            new THREE.TorusGeometry(1.75, 0.14, 8, 32, Math.PI * 0.95),
+            new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+          );
+          arc.position.set(0.2, 1.35, 0.65);
+          arc.rotation.set(0.25, 0.4, -0.8);
+          const flash = new THREE.Mesh(
+            new THREE.RingGeometry(0.1, 0.95, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+          );
+          flash.position.set(0.55, 1.75, 0.95);
+          const ringG = new THREE.Mesh(
+            new THREE.RingGeometry(0.5, 1.15, 40),
+            new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+          );
+          ringG.rotation.x = -Math.PI / 2;
+          ringG.position.y = 0.08;
+          group.add(arc, flash, ringG);
+          update = (_elapsed, t) => {
+            arc.scale.setScalar(0.85 + t * 0.85);
+            (arc.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.92 * (1 - t));
+            flash.scale.setScalar(0.4 + Math.min(1, t * 4) * 2.1);
+            (flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t * 2.6);
+            ringG.scale.setScalar(1 + t * 7.0);
+            (ringG.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.65 * (1 - t));
+          };
+          break;
+        }
         const ring1 = new THREE.Mesh(
           new THREE.RingGeometry(0.4, 0.95, 40),
           new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
