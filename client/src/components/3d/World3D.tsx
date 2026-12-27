@@ -21,6 +21,8 @@ import {
   type AnimatedHeroProp,
 } from './chunks/RegionChunk';
 import { PARTY_STAGE_Y } from './chunks/PartyMegaIsland';
+import { findCharacterPower } from '@/lib/characterPowers';
+import { PowerVFXManager } from './PowerVFX';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
 import { createAvatar, updateAvatar, getSongDanceProfile, getSongSyncedDanceMove } from './Avatar';
@@ -781,8 +783,56 @@ export default function World3D({
       const gy = getGroundHeight(tgt.x, tgt.z);
       manager.updatePosition({ x: tgt.x, y: gy, z: tgt.z }, { x: 0, y: Math.PI, z: 0 }, 'idle');
     };
+    const powerVFX = new PowerVFXManager(scene);
+    const _ownerPosTmp = new THREE.Vector3();
+    const onPowerActionEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        powerId: string;
+        x?: number;
+        y?: number;
+        z?: number;
+        yaw?: number;
+        socketId?: string;
+        isLocal?: boolean;
+      }>).detail;
+      if (!detail?.powerId) return;
+      const entry = findCharacterPower(detail.powerId);
+      if (!entry) return;
+      const { power } = entry;
+      const stNow = manager.getState();
+      const ox = detail.x ?? stNow.position.x;
+      const oy = detail.y ?? stNow.position.y;
+      const oz = detail.z ?? stNow.position.z;
+      const oyaw = detail.yaw ?? stNow.rotation.y;
+      powerVFX.spawn(power, new THREE.Vector3(ox, oy, oz), oyaw, detail.socketId);
+      // Real forward spatial teleport for warp powers (Gojo Limitless Warp, Jinwoo Shadow Exchange, Spider-Man Web Zip, Toji Dash, Messi Dribble!)
+      if (detail.isLocal && power.teleportMeters) {
+        const dist = power.teleportMeters;
+        let destX = ox + Math.sin(oyaw) * dist;
+        let destZ = oz + Math.cos(oyaw) * dist;
+        let foundSafe = false;
+        for (let step = 1.0; step >= 0.25; step -= 0.15) {
+          const tx = ox + Math.sin(oyaw) * dist * step;
+          const tz = oz + Math.cos(oyaw) * dist * step;
+          if (isPointOnAnyIsland(tx, tz) || isPointOnAnyBridge(tx, tz)) {
+            destX = tx;
+            destZ = tz;
+            foundSafe = true;
+            break;
+          }
+        }
+        if (foundSafe) {
+          activeSeatRef.current = null;
+          inputRef.current.walkTarget = null;
+          const gy = getGroundHeight(destX, destZ);
+          manager.updatePosition({ x: destX, y: gy, z: destZ }, { x: 0, y: oyaw, z: 0 }, power.anim);
+          powerVFX.spawn(power, new THREE.Vector3(destX, gy, destZ), oyaw, detail.socketId);
+        }
+      }
+    };
     window.addEventListener('nw-interact', onInteractEvent);
     window.addEventListener('nw-teleport', onTeleportEvent);
+    window.addEventListener('nw-power-action', onPowerActionEvent);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     renderer.domElement.addEventListener('dblclick', onDblClick);
     window.addEventListener('mouseup', onMouseUp);
@@ -1437,6 +1487,19 @@ export default function World3D({
         window.dispatchEvent(new CustomEvent('nw-prox-update', { detail: { pos: { ...pos }, others: curState.others || [] } }));
       }
 
+      // Update active character signature power 3D VFX (Shadow Army, Domains, Lightning, Spires, Rain, etc.)
+      powerVFX.update(dt, (sid) => {
+        if (!sid) return null;
+        if (sid === 'local-me' || (curState.me && sid === curState.me.socketId)) {
+          _ownerPosTmp.set(pos.x, pos.y, pos.z);
+          return _ownerPosTmp;
+        }
+        const m = avatarMeshesRef.current.get(sid);
+        if (!m) return null;
+        _ownerPosTmp.set(m.position.x, m.position.y, m.position.z);
+        return _ownerPosTmp;
+      });
+
       composer.render();
       rafRef.current = requestAnimationFrame(loop);
     }
@@ -1451,6 +1514,8 @@ export default function World3D({
       window.removeEventListener('nw-zoom', onZoomEvent);
       window.removeEventListener('nw-interact', onInteractEvent);
       window.removeEventListener('nw-teleport', onTeleportEvent);
+      window.removeEventListener('nw-power-action', onPowerActionEvent);
+      powerVFX.dispose();
       window.removeEventListener('nw-party-burst', onPartyBurst);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       renderer.domElement.removeEventListener('dblclick', onDblClick);

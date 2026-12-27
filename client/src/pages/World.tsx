@@ -22,6 +22,7 @@ import {
   Lock,
   Plus,
   Minus,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useStore } from '@/lib/store';
@@ -35,6 +36,8 @@ import CharacterPicker from '@/components/ui/CharacterPicker';
 import DJQueueModal from '@/components/ui/DJQueueModal';
 import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { canUserUseCharacter, type CharacterPreset } from '@/lib/characters';
+import { getCharacterPowers, findCharacterPower, type CharacterPower } from '@/lib/characterPowers';
+import { triggerPowerAudio } from '@/lib/powerAudio';
 import type { WorldManager } from '@/world/WorldManager';
 import type { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
@@ -83,6 +86,10 @@ export default function World() {
 
   const [activePanel, setActivePanel] = useState<PanelId>(null);
   const [showEmotes, setShowEmotes] = useState(false);
+  const [showPowers, setShowPowers] = useState(false);
+  const [activeDialogue, setActiveDialogue] = useState<{ name: string; icon: string; text: string; color: string } | null>(null);
+  const dialogueTimerRef = useRef<number | null>(null);
+  const myPowers = getCharacterPowers(user?.avatar_style);
   const [showCircleMenu, setShowCircleMenu] = useState(false);
   const [showCircleInvite, setShowCircleInvite] = useState(false);
   const [circleInviteIn, setCircleInviteIn] = useState<{ circleId: string; circleName: string; fromName: string } | null>(null);
@@ -241,6 +248,25 @@ export default function World() {
         setCircleInviteIn(data);
         toast({ title: `${data.fromName} invited you`, description: `Join "${data.circleName}" circle!`, variant: 'default' });
       });
+      sock.off('power_action');
+      sock.on('power_action', (p: { from?: string; fromName?: string; powerId: string; x: number; y: number; z: number; yaw: number }) => {
+        const entry = findCharacterPower(p.powerId);
+        if (!entry) return;
+        const { power } = entry;
+        window.dispatchEvent(
+          new CustomEvent('nw-power-action', {
+            detail: { powerId: p.powerId, x: p.x, y: p.y, z: p.z, yaw: p.yaw, socketId: p.from, isLocal: false },
+          })
+        );
+        const myPos = wmRef.current?.getState().position;
+        const dist = myPos ? Math.hypot(p.x - myPos.x, p.z - myPos.z) : 0;
+        triggerPowerAudio(power, dist);
+        if (dist < 42) {
+          setActiveDialogue({ name: p.fromName || 'Hero', icon: power.icon, text: power.dialogue, color: power.color });
+          if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
+          dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5200, power.durationMs));
+        }
+      });
       stageMgrRef.current?.destroy();
       stageMgrRef.current = new StageBroadcastManager(sock, {
         onRemoteStream: (stream, presenter) => {
@@ -365,6 +391,60 @@ export default function World() {
       }, 3600);
     }
   }
+
+  function triggerPower(power: CharacterPower) {
+    const wm = wmRef.current;
+    const st = wm?.getState();
+    const pos = st?.position || { x: 0, y: 0, z: 14 };
+    const yaw = st?.rotation?.y ?? Math.PI;
+    const mySockId = st?.me?.socketId || 'local-me';
+    setShowPowers(false);
+    setShowEmotes(false);
+    wm?.triggerGesture(power.anim);
+    setTimeout(() => {
+      if (wmRef.current?.getState().animation === power.anim) {
+        wmRef.current?.triggerGesture('idle');
+      }
+    }, Math.min(4200, power.durationMs));
+    // Spawn local 3D VFX + handle teleport
+    window.dispatchEvent(
+      new CustomEvent('nw-power-action', {
+        detail: { powerId: power.id, x: pos.x, y: pos.y, z: pos.z, yaw, socketId: mySockId, isLocal: true },
+      })
+    );
+    // Play signature SFX & spoken dialogue locally
+    triggerPowerAudio(power, 0);
+    // Floating dialogue subtitle banner
+    setActiveDialogue({ name: user?.display_name || 'You', icon: power.icon, text: power.dialogue, color: power.color });
+    if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
+    dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5200, power.durationMs));
+    // Broadcast in real time to ALL friends in the world!
+    wm?.getSocket()?.emit('power_action', {
+      styleId: user?.avatar_style || '',
+      powerId: power.id,
+      x: pos.x,
+      y: pos.y,
+      z: pos.z,
+      yaw,
+    });
+  }
+
+  // Instant hotkeys 1–4 for unique character signature powers!
+  useEffect(() => {
+    const onPowerHotkey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (!e.key || e.ctrlKey || e.metaKey || e.altKey) return;
+      const idx = ['1', '2', '3', '4'].indexOf(e.key);
+      if (idx === -1) return;
+      const list = getCharacterPowers(useStore.getState().user?.avatar_style);
+      if (list[idx]) {
+        triggerPower(list[idx]);
+      }
+    };
+    window.addEventListener('keydown', onPowerHotkey);
+    return () => window.removeEventListener('keydown', onPowerHotkey);
+  });
 
   async function handleSelectCharacter(preset: CharacterPreset) {
     if (!canUserUseCharacter(preset.id, user)) {
@@ -988,6 +1068,52 @@ export default function World() {
         </div>
       )}
 
+      {/* Live Signature Power Dialogue Subtitle Banner */}
+      {activeDialogue && (
+        <div
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-40 max-w-[90vw] px-5 py-2.5 rounded-2xl border bg-slate-950/90 backdrop-blur-xl shadow-2xl pointer-events-none flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-200"
+          style={{ borderColor: `${activeDialogue.color}88` }}
+        >
+          <span className="text-xl shrink-0">{activeDialogue.icon}</span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: activeDialogue.color }}>
+              {activeDialogue.name}
+            </div>
+            <div className="text-sm font-medium text-white italic truncate">“{activeDialogue.text}”</div>
+          </div>
+        </div>
+      )}
+
+      {/* Signature Character Powers Popover (Founder & Co-Founder Exclusives!) */}
+      {showPowers && myPowers.length > 0 && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[min(94vw,520px)] p-2.5 rounded-2xl border border-amber-400/40 bg-slate-950/92 backdrop-blur-xl shadow-2xl pointer-events-auto">
+          <div className="flex items-center justify-between px-1.5 pb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5" /> Signature Powers · Keys 1–{myPowers.length}
+            </span>
+            <button onClick={() => setShowPowers(false)} className="text-[11px] text-slate-400 hover:text-white">Close</button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-2 gap-1.5">
+            {myPowers.map((pw, idx) => (
+              <button
+                key={pw.id}
+                onClick={() => triggerPower(pw)}
+                className="group text-left px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 hover:border-amber-300/40 transition flex items-start gap-2.5"
+              >
+                <span className="text-lg leading-none mt-0.5">{pw.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-white truncate">{pw.label}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-200 font-mono shrink-0">{idx + 1}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">“{pw.dialogue}”</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Character Actions & Emotes Popover */}
       {showEmotes && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 grid grid-cols-4 gap-1.5 p-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/90 backdrop-blur-xl shadow-2xl pointer-events-auto">
@@ -1044,7 +1170,10 @@ export default function World() {
         </button>
 
         <button
-          onClick={() => setShowEmotes((v) => !v)}
+          onClick={() => {
+            setShowEmotes((v) => !v);
+            setShowPowers(false);
+          }}
           title="Character Actions & Emotes"
           className={`h-10 w-10 rounded-xl flex items-center justify-center transition ${
             showEmotes ? 'bg-[#d4a373] text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
@@ -1052,6 +1181,24 @@ export default function World() {
         >
           <Smile className="w-4 h-4" />
         </button>
+
+        {myPowers.length > 0 && (
+          <button
+            onClick={() => {
+              setShowPowers((v) => !v);
+              setShowEmotes(false);
+            }}
+            title="Unique Character Powers (Hotkeys 1–4)"
+            className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+              showPowers
+                ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/30'
+                : 'bg-amber-400/20 border border-amber-400/50 text-amber-200 hover:bg-amber-400/30'
+            }`}
+          >
+            <Zap className="w-4 h-4" />
+            <span className="hidden sm:inline">Powers</span>
+          </button>
+        )}
 
         <button
           onClick={() => setShowCharacterPicker(true)}

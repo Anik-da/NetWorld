@@ -273,6 +273,18 @@ export class RealtimeSyncSocket implements RTSocketLike {
       const info = snap.val();
       this.fire('stage_presenter', info && info.active ? info : null);
     });
+
+    // 6) Watch real-time Character Signature Power Actions (ignore stale history!)
+    const powersStartedAt = Date.now();
+    const powerRef = ref(rtdb, 'powerActions');
+    this.refs.push(powerRef);
+    onChildAdded(powerRef, (snap) => {
+      const p = snap.val();
+      if (!p || !p.powerId) return;
+      if (p.ts && p.ts < powersStartedAt - 1500) return;
+      if (p.from === this.id) return; // already played instantaneously locally
+      this.fire('power_action', p);
+    });
   }
 
   emit(event: string, data: any = {}, cb?: (res?: any) => void) {
@@ -487,6 +499,29 @@ export class RealtimeSyncSocket implements RTSocketLike {
         fromName: this.user?.display_name || 'Guest',
         ts: Date.now(),
       }).catch(() => {});
+      return;
+    }
+
+    // Real-time Character Signature Power Action broadcast to ALL nearby players!
+    if (event === 'power_action') {
+      const pRef = push(ref(rtdb, 'powerActions'));
+      const payload = {
+        id: pRef.key || `pw-${Date.now()}`,
+        from: this.id,
+        fromUserId: this.user?.id || this.id,
+        fromName: this.user?.display_name || 'Guest',
+        styleId: String(data.styleId || ''),
+        powerId: String(data.powerId || ''),
+        x: Number(data.x) || 0,
+        y: Number(data.y) || 0,
+        z: Number(data.z) || 0,
+        yaw: Number(data.yaw) || 0,
+        ts: Date.now(),
+      };
+      set(pRef, payload).catch(() => {});
+      window.setTimeout(() => {
+        remove(pRef).catch(() => {});
+      }, 9000);
       return;
     }
 
