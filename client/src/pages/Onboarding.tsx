@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { useStore } from '@/lib/store';
+import { firebaseUpdateProfile } from '@/lib/firebase';
 
 const STYLES = [
   { id: 'default', name: 'Classic', colors: ['#6366f1', '#a855f7'] },
@@ -20,23 +21,40 @@ export default function Onboarding() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { add } = useToast();
-  const { setAuth, user } = useStore();
+  const { setAuth, user, token } = useStore();
 
   async function handleSubmit() {
+    if (!user) return;
     setLoading(true);
     try {
+      const patch = {
+        headline: headline.trim(),
+        profession: profession.trim() || 'Explorer',
+        bio: bio.trim(),
+        avatar_style: style,
+        avatar_colors: JSON.stringify(STYLES.find((s) => s.id === style)?.colors ?? ['#6366f1', '#a855f7']),
+      };
+      if (token?.startsWith('fb:')) {
+        firebaseUpdateProfile(user.id, patch);
+        setAuth({ ...user, ...patch }, token);
+        add({ title: 'Profile ready', variant: 'success' });
+        navigate('/world');
+        return;
+      }
       const res = await fetch('/api/users/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          headline,
-          profession,
-          bio,
-          avatar_style: style,
-          avatar_colors: JSON.stringify(STYLES.find((s) => s.id === style)?.colors ?? ['#6366f1', '#a855f7']),
-        }),
+        body: JSON.stringify(patch),
         credentials: 'include',
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        firebaseUpdateProfile(user.id, patch);
+        setAuth({ ...user, ...patch }, token ?? '');
+        add({ title: 'Profile ready', variant: 'success' });
+        navigate('/world');
+        return;
+      }
       if (!res.ok) throw new Error('Failed to save profile');
       const data = await res.json();
       setAuth(data.user, localStorage.getItem('nw_token') ?? '');

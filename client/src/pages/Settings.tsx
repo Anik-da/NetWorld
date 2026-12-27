@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import { useStore } from '@/lib/store';
+import { firebaseUpdateProfile } from '@/lib/firebase';
 
 export default function Settings() {
   const { user, setAuth, token } = useStore();
@@ -27,14 +28,36 @@ export default function Settings() {
   }, [user]);
 
   async function save() {
+    if (!user) return;
     setSaving(true);
     try {
+      const patch = {
+        headline: headline.trim(),
+        bio: bio.trim(),
+        location: location.trim(),
+        profession: profession.trim() || 'Explorer',
+        skills: skills.trim(),
+        interests: interests.trim(),
+      };
+      if (token?.startsWith('fb:')) {
+        firebaseUpdateProfile(user.id, patch);
+        setAuth({ ...user, ...patch }, token);
+        add({ title: 'Settings saved', variant: 'success' });
+        return;
+      }
       const res = await fetch('/api/users/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ headline, bio, location, profession, skills, interests }),
+        body: JSON.stringify(patch),
         credentials: 'include',
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        firebaseUpdateProfile(user.id, patch);
+        setAuth({ ...user, ...patch }, token ?? '');
+        add({ title: 'Settings saved', variant: 'success' });
+        return;
+      }
       if (!res.ok) throw new Error('Failed to save');
       const data = await res.json();
       setAuth(data.user, token ?? '');
