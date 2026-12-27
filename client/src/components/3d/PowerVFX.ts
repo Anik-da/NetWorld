@@ -87,7 +87,7 @@ function loadPowerGLB(name: string): Promise<THREE.Group | null> {
   if (loadingModels.has(name)) return loadingModels.get(name)!;
   const p = new Promise<THREE.Group | null>((resolve) => {
     gltfLoader.load(
-      `/models/powers/${name}.glb`,
+      `/models/powers/${name}.glb?v=3`,
       (gltf) => {
         const root = gltf.scene;
         root.traverse((o) => {
@@ -456,9 +456,10 @@ export class PowerVFXManager {
       void loadPowerGLB('malevolent_shrine').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const shrine = src.clone(true);
-        shrine.scale.setScalar(1.45);
-        shrine.position.set(0, 0, 13.5);
-        shrine.rotation.y = Math.PI; // face straight toward Sukuna & the camera!
+        // Scale heroically & sink lower foundation steps flush below blood-water so Sukuna stands LITERALLY INSIDE the Shrine palace floor!
+        shrine.scale.setScalar(1.65);
+        shrine.position.set(0, -2.38, 1.6);
+        shrine.rotation.y = Math.PI; // open horned fang maw faces straight toward viewer!
         group.add(shrine);
         centerpiece = shrine;
       });
