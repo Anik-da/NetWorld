@@ -272,6 +272,11 @@ app.patch('/api/users/me', verifyToken, (req, res) => {
       luffy: '2007rohanrajesh@gmail.com',
       zoro: '2007rohanrajesh@gmail.com',
       toji: '2007rohanrajesh@gmail.com',
+      moana: 'mrudulams.1176@gmail.com',
+      elsa: 'mrudulams.1176@gmail.com',
+      wednesday: 'mrudulams.1176@gmail.com',
+      maleficent: 'mrudulams.1176@gmail.com',
+      mrudula_custom: 'mrudulams.1176@gmail.com',
     };
     const requestedStyle = b.avatar_style ?? current.avatar_style ?? 'default';
     const requiredOwner = EXCLUSIVE_OWNERS[requestedStyle];

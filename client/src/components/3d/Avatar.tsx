@@ -578,6 +578,179 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
   }
 
+  // Realistic Moana face: sun-kissed warm skin, natural sculpted brows, warm dark brown almond eyes & confident smile!
+  if (preset.accessory === 'moana_outfit') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 12, 20, cx, eyeY + 12, 132);
+    fg.addColorStop(0, 'rgba(255,212,175,0.22)'); fg.addColorStop(0.65, 'rgba(182,118,74,0.08)'); fg.addColorStop(1, 'rgba(104,58,32,0.22)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    // Soft cheek warmth & subtle nose bridge shadow
+    [-1, 1].forEach((s) => {
+      const cg = ctx.createRadialGradient(cx + s * 62, eyeY + 28, 4, cx + s * 62, eyeY + 28, 30);
+      cg.addColorStop(0, 'rgba(196,94,72,0.18)'); cg.addColorStop(1, 'rgba(196,94,72,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx + s * 62, eyeY + 28, 30, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(116,68,42,0.24)';
+    ctx.beginPath(); ctx.ellipse(cx, eyeY + 18, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,228,204,0.24)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx, eyeY - 4); ctx.lineTo(cx, eyeY + 14); ctx.stroke();
+    // Natural feathered dark brows
+    ctx.strokeStyle = '#2c1810'; ctx.lineWidth = 4.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 22); ctx.quadraticCurveTo(cx - eyeGap - 2, eyeY - 31, cx - eyeGap + 16, eyeY - 25); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 18, eyeY - 22); ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY - 31, cx + eyeGap - 16, eyeY - 25); ctx.stroke();
+    // Realistic warm espresso almond eyes with soft lashes
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f3ee'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13.5, 9.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3b2114'; ctx.beginPath(); ctx.arc(ex, eyeY, 6.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#120a06'; ctx.beginPath(); ctx.arc(ex, eyeY, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(ex + 2.2, eyeY - 2.6, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1f120c'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(ex - 13.5, eyeY - 1); ctx.quadraticCurveTo(ex, eyeY - 11, ex + 13.5, eyeY - 1); ctx.stroke();
+    });
+    // Natural warm rose-terracotta lips in gentle confident smile
+    ctx.fillStyle = '#a05248';
+    ctx.beginPath(); ctx.moveTo(cx - 21, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 50, cx + 21, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 41, cx - 21, eyeY + 38); ctx.fill();
+    ctx.strokeStyle = '#6f322a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 21, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 44, cx + 21, eyeY + 38); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // Realistic Elsa (Frozen) face: cool fair Nordic skin, icy steel-blue eyes, sculpted rose lips & regal serenity!
+  if (preset.accessory === 'elsa_gown') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 12, 20, cx, eyeY + 12, 132);
+    fg.addColorStop(0, 'rgba(255,248,244,0.28)'); fg.addColorStop(1, 'rgba(176,144,136,0.20)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    [-1, 1].forEach((s) => {
+      const cg = ctx.createRadialGradient(cx + s * 60, eyeY + 26, 4, cx + s * 60, eyeY + 26, 28);
+      cg.addColorStop(0, 'rgba(225,134,152,0.20)'); cg.addColorStop(1, 'rgba(225,134,152,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx + s * 60, eyeY + 26, 28, 0, Math.PI * 2); ctx.fill();
+      // Subtle cool lavender-frost eyeshadow
+      const es = ctx.createRadialGradient(cx + s * eyeGap, eyeY - 7, 3, cx + s * eyeGap, eyeY - 7, 19);
+      es.addColorStop(0, 'rgba(147,120,175,0.26)'); es.addColorStop(1, 'rgba(147,120,175,0)');
+      ctx.fillStyle = es; ctx.beginPath(); ctx.arc(cx + s * eyeGap, eyeY - 7, 19, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(154,116,104,0.18)';
+    ctx.beginPath(); ctx.ellipse(cx, eyeY + 17, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#9c8662'; ctx.lineWidth = 3.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 17, eyeY - 22); ctx.quadraticCurveTo(cx - eyeGap - 2, eyeY - 31, cx - eyeGap + 15, eyeY - 25); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 17, eyeY - 22); ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY - 31, cx + eyeGap - 15, eyeY - 25); ctx.stroke();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8fbff'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13.5, 9.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(ex, eyeY, 6.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0c4a6e'; ctx.beginPath(); ctx.arc(ex, eyeY, 4.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#082f49'; ctx.beginPath(); ctx.arc(ex, eyeY, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(ex + 2.2, eyeY - 2.6, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3f2e28'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(ex - 13.5, eyeY - 1); ctx.quadraticCurveTo(ex, eyeY - 11, ex + 13.5, eyeY - 1); ctx.stroke();
+    });
+    ctx.fillStyle = '#c06c84';
+    ctx.beginPath(); ctx.moveTo(cx - 19, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 48, cx + 19, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 40, cx - 19, eyeY + 38); ctx.fill();
+    ctx.strokeStyle = '#8b4258'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 42, cx + 18, eyeY + 38); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // Realistic Wednesday Addams face: alabaster porcelain skin, dark gothic shadow, piercing espresso eyes & deadpan poise!
+  if (preset.accessory === 'wednesday_dress') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 12, 18, cx, eyeY + 12, 132);
+    fg.addColorStop(0, 'rgba(255,250,248,0.28)'); fg.addColorStop(1, 'rgba(136,120,124,0.20)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    // Subtle sculpted smoky grey-plum eyeshadow & cheek contour
+    [-1, 1].forEach((s) => {
+      const es = ctx.createRadialGradient(cx + s * eyeGap, eyeY - 3, 4, cx + s * eyeGap, eyeY - 3, 21);
+      es.addColorStop(0, 'rgba(42,34,42,0.34)'); es.addColorStop(1, 'rgba(42,34,42,0)');
+      ctx.fillStyle = es; ctx.beginPath(); ctx.arc(cx + s * eyeGap, eyeY - 3, 21, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(124,104,106,0.18)';
+    ctx.beginPath(); ctx.ellipse(cx, eyeY + 17, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#141316'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 22); ctx.lineTo(cx - eyeGap + 15, eyeY - 21); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 18, eyeY - 22); ctx.lineTo(cx + eyeGap - 15, eyeY - 21); ctx.stroke();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f5f2f0'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13, 8.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1c1512'; ctx.beginPath(); ctx.arc(ex, eyeY, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#090707'; ctx.beginPath(); ctx.arc(ex, eyeY, 3.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.beginPath(); ctx.arc(ex + 1.8, eyeY - 2.2, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0e0c0d'; ctx.lineWidth = 3.0;
+      ctx.beginPath(); ctx.moveTo(ex - 13.5, eyeY - 2); ctx.quadraticCurveTo(ex, eyeY - 10.5, ex + 13.5, eyeY - 2); ctx.stroke();
+    });
+    // Calm poised deadpan matte plum-berry lips
+    ctx.fillStyle = '#6d454c';
+    ctx.beginPath(); ctx.ellipse(cx, eyeY + 38, 17, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#382024'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 38); ctx.lineTo(cx + 18, eyeY + 38); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // Realistic Maleficent face: sharp contoured cheekbones, fierce emerald-green eyes & deep matte crimson lips!
+  if (preset.accessory === 'maleficent_gown') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 12, 18, cx, eyeY + 12, 134);
+    fg.addColorStop(0, 'rgba(255,248,244,0.28)'); fg.addColorStop(1, 'rgba(116,96,104,0.26)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    // Razor-sharp sculpted cheekbone hollows
+    [-1, 1].forEach((s) => {
+      ctx.fillStyle = 'rgba(84,64,72,0.26)';
+      ctx.beginPath(); ctx.moveTo(cx + s * 42, eyeY + 34); ctx.quadraticCurveTo(cx + s * 76, eyeY + 28, cx + s * 102, eyeY + 8); ctx.lineTo(cx + s * 102, eyeY + 28); ctx.quadraticCurveTo(cx + s * 72, eyeY + 42, cx + s * 42, eyeY + 34); ctx.fill();
+      const es = ctx.createRadialGradient(cx + s * eyeGap, eyeY - 6, 3, cx + s * eyeGap, eyeY - 6, 20);
+      es.addColorStop(0, 'rgba(32,20,44,0.40)'); es.addColorStop(1, 'rgba(32,20,44,0)');
+      ctx.fillStyle = es; ctx.beginPath(); ctx.arc(cx + s * eyeGap, eyeY - 6, 20, 0, Math.PI * 2); ctx.fill();
+    });
+    // High dramatic dark arched brows
+    ctx.strokeStyle = '#111014'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 21); ctx.quadraticCurveTo(cx - eyeGap - 2, eyeY - 36, cx - eyeGap + 15, eyeY - 25); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 18, eyeY - 21); ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY - 36, cx + eyeGap - 15, eyeY - 25); ctx.stroke();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f8f5'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13.5, 7.6, s * -0.10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(ex, eyeY, 5.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.arc(ex, eyeY, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(ex, eyeY, 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(ex + 1.8, eyeY - 2.1, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#09080b'; ctx.lineWidth = 3.0;
+      ctx.beginPath(); ctx.moveTo(ex - 14, eyeY - 1); ctx.quadraticCurveTo(ex, eyeY - 10, ex + 14, eyeY - 2); ctx.stroke();
+    });
+    // Iconic deep velvet crimson lips
+    ctx.fillStyle = '#881337';
+    ctx.beginPath(); ctx.moveTo(cx - 21, eyeY + 38); ctx.quadraticCurveTo(cx - 6, eyeY + 31, cx, eyeY + 35); ctx.quadraticCurveTo(cx + 6, eyeY + 31, cx + 21, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 49, cx - 21, eyeY + 38); ctx.fill();
+    ctx.strokeStyle = '#4c0519'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx - 20, eyeY + 38); ctx.quadraticCurveTo(cx, eyeY + 41, cx + 20, eyeY + 38); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // Realistic Custom Red Street Style face: warm natural skin, expressive dark eyes, soft brows & confident smirk!
+  if (preset.accessory === 'red_street_fit') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 12, 20, cx, eyeY + 12, 130);
+    fg.addColorStop(0, 'rgba(255,222,196,0.22)'); fg.addColorStop(1, 'rgba(116,74,48,0.20)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    [-1, 1].forEach((s) => {
+      const cg = ctx.createRadialGradient(cx + s * 60, eyeY + 27, 4, cx + s * 60, eyeY + 27, 26);
+      cg.addColorStop(0, 'rgba(202,102,86,0.18)'); cg.addColorStop(1, 'rgba(202,102,86,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx + s * 60, eyeY + 27, 26, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(116,74,48,0.22)';
+    ctx.beginPath(); ctx.ellipse(cx, eyeY + 17, 8, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1f1612'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 22); ctx.quadraticCurveTo(cx - eyeGap - 2, eyeY - 30, cx - eyeGap + 15, eyeY - 25); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 18, eyeY - 22); ctx.quadraticCurveTo(cx + eyeGap + 2, eyeY - 30, cx + eyeGap - 15, eyeY - 25); ctx.stroke();
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f2'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13.5, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2d1c14'; ctx.beginPath(); ctx.arc(ex, eyeY, 6.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#110a07'; ctx.beginPath(); ctx.arc(ex, eyeY, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(ex + 2, eyeY - 2.4, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#17110e'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(ex - 13.5, eyeY - 1); ctx.quadraticCurveTo(ex, eyeY - 11, ex + 13.5, eyeY - 1); ctx.stroke();
+    });
+    // Relaxed cool rose-brown smirk where lollipop stick sits naturally at viewer's right corner
+    ctx.fillStyle = '#9e504a';
+    ctx.beginPath(); ctx.moveTo(cx - 19, eyeY + 38); ctx.quadraticCurveTo(cx + 2, eyeY + 46, cx + 21, eyeY + 34); ctx.quadraticCurveTo(cx, eyeY + 39, cx - 19, eyeY + 38); ctx.fill();
+    ctx.strokeStyle = '#682c28'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 19, eyeY + 38); ctx.quadraticCurveTo(cx + 2, eyeY + 42, cx + 21, eyeY + 34); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -1362,6 +1535,117 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(0, 214, 256, 18);
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 228, 256, 28);
+  } else if (preset.accessory === 'moana_outfit') {
+    // Realistic sun-kissed shoulders + woven crimson pandanus crop top + Heart of Te Fiti necklace + tapa skirt waist!
+    ctx.fillStyle = preset.skin;
+    ctx.fillRect(0, 0, 256, 256);
+    // Braided cord & glowing Heart of Te Fiti stone pendant
+    ctx.strokeStyle = '#3b2416'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.quadraticCurveTo(128, 52, 170, 0); ctx.stroke();
+    ctx.fillStyle = '#14b8a6';
+    ctx.beginPath(); ctx.ellipse(128, 34, 10, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#99f6e4'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(128, 34, 5, 0, Math.PI * 1.6); ctx.stroke();
+    // Woven crimson-coral tube top with cream Polynesian geometric band
+    ctx.fillStyle = '#b9382c';
+    ctx.fillRect(0, 62, 256, 86);
+    ctx.fillStyle = '#e7d5b5';
+    ctx.fillRect(0, 82, 256, 18);
+    ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 3;
+    for (let x = 0; x < 256; x += 24) {
+      ctx.beginPath(); ctx.moveTo(x, 82); ctx.lineTo(x + 12, 100); ctx.lineTo(x + 24, 82); ctx.stroke();
+    }
+    // Exposed sculpted midriff + layered crimson waist sash + cream woven tapa skirt top
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(0, 194, 256, 24);
+    ctx.fillStyle = '#d8c3a2';
+    ctx.fillRect(0, 218, 256, 38);
+    ctx.strokeStyle = '#5c4028'; ctx.lineWidth = 2;
+    for (let x = 0; x < 256; x += 18) { ctx.beginPath(); ctx.moveTo(x, 218); ctx.lineTo(x, 256); ctx.stroke(); }
+  } else if (preset.accessory === 'elsa_gown') {
+    // Shimmering realistic frost-blue silk gown bodice with sweetheart neckline & crystal-snowflake embroidery!
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, '#bae6fd'); bg.addColorStop(0.5, '#7cc6e8'); bg.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+    // Translucent frost mesh illusion yoke & delicate skin hint
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.moveTo(64, 0); ctx.lineTo(192, 0); ctx.lineTo(168, 52); ctx.quadraticCurveTo(128, 72, 88, 52); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(224,242,254,0.46)';
+    ctx.beginPath(); ctx.moveTo(64, 0); ctx.lineTo(192, 0); ctx.lineTo(168, 52); ctx.quadraticCurveTo(128, 72, 88, 52); ctx.closePath(); ctx.fill();
+    // Crisp crystalline sweetheart bodice edge + faceted frost shimmer lines
+    ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(42, 68); ctx.quadraticCurveTo(92, 46, 128, 76); ctx.quadraticCurveTo(164, 46, 214, 68); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    [[128, 126], [84, 168], [172, 168], [128, 212]].forEach(([sx, sy]) => {
+      for (let a = 0; a < 6; a++) {
+        const ang = (a / 6) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(ang) * 14, sy + Math.sin(ang) * 14); ctx.stroke();
+      }
+    });
+  } else if (preset.accessory === 'wednesday_dress') {
+    // Matte tailored charcoal-black Nevermore dress/blazer over crisp white pointed collar & black ribbon tie!
+    ctx.fillStyle = '#15161a';
+    ctx.fillRect(0, 0, 256, 256);
+    // Crisp subtle pinstripe wool texture
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let x = 8; x < 256; x += 22) ctx.fillRect(x, 0, 2, 256);
+    // Crisp white pointed academy shirt collar + black ribbon tie
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.moveTo(74, 0); ctx.lineTo(128, 42); ctx.lineTo(86, 56); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(182, 0); ctx.lineTo(128, 42); ctx.lineTo(170, 56); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath(); ctx.moveTo(118, 34); ctx.lineTo(138, 34); ctx.lineTo(134, 108); ctx.lineTo(128, 120); ctx.lineTo(122, 108); ctx.closePath(); ctx.fill();
+    // Subtle matte black buttons & tailored waist seam
+    ctx.fillStyle = '#3f3f46';
+    [142, 174].forEach((by) => { ctx.beginPath(); ctx.arc(128, by, 5, 0, Math.PI * 2); ctx.fill(); });
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 204); ctx.lineTo(256, 204); ctx.stroke();
+  } else if (preset.accessory === 'maleficent_gown') {
+    // High-collared obsidian velvet gown with deep plum sheen, leather cross-straps & silver brooch clasp!
+    ctx.fillStyle = '#141118';
+    ctx.fillRect(0, 0, 256, 256);
+    const vg = ctx.createLinearGradient(88, 0, 168, 256);
+    vg.addColorStop(0, '#3b0764'); vg.addColorStop(0.6, '#581c87'); vg.addColorStop(1, '#141118');
+    ctx.fillStyle = vg;
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(170, 0); ctx.lineTo(148, 256); ctx.lineTo(108, 256); ctx.closePath(); ctx.fill();
+    // Crisp dark feather/leather overlapping chevron texture
+    ctx.strokeStyle = 'rgba(192,132,252,0.18)'; ctx.lineWidth = 2.5;
+    for (let y = 48; y < 240; y += 28) {
+      ctx.beginPath(); ctx.moveTo(0, y - 16); ctx.lineTo(128, y + 18); ctx.lineTo(256, y - 16); ctx.stroke();
+    }
+    // Antique silver brooch clasp at throat
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath(); ctx.arc(128, 36, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath(); ctx.arc(128, 36, 4.5, 0, Math.PI * 2); ctx.fill();
+  } else if (preset.accessory === 'red_street_fit') {
+    // Matte crimson relaxed oversized button-up shirt with realistic creases, collar, pocket & dark cargo waistband!
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(0, 0, 256, 224);
+    // Subtle cotton weave & soft fabric fold shadows
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    for (let y = 0; y < 224; y += 4) ctx.fillRect(0, y, 256, 1);
+    ctx.strokeStyle = 'rgba(69,10,10,0.38)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(48, 72); ctx.quadraticCurveTo(64, 134, 42, 200); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(208, 72); ctx.quadraticCurveTo(192, 134, 214, 200); ctx.stroke();
+    // Relaxed open camp collar with tiny skin V-neck
+    ctx.fillStyle = preset.skin;
+    ctx.beginPath(); ctx.moveTo(92, 0); ctx.lineTo(164, 0); ctx.lineTo(128, 56); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(128, 58); ctx.lineTo(170, 0); ctx.stroke();
+    // Front button placket + matte dark-pearl buttons + chest pocket
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(120, 56, 16, 168);
+    ctx.fillStyle = '#fef2f2';
+    [82, 122, 162, 200].forEach((by) => { ctx.beginPath(); ctx.arc(128, by, 4, 0, Math.PI * 2); ctx.fill(); });
+    ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(160, 82, 52, 48);
+    ctx.beginPath(); ctx.moveTo(160, 96); ctx.lineTo(212, 96); ctx.stroke();
+    // Baggy slate-charcoal cargo trouser waistband + belt loops
+    ctx.fillStyle = '#272b33';
+    ctx.fillRect(0, 224, 256, 16);
+    ctx.fillStyle = '#3f4552';
+    ctx.fillRect(0, 240, 256, 16);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -1718,6 +2002,163 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), tSkin);
       ear.position.set(sx, 0.18, -0.018); ear.scale.set(0.55, 1.0, 0.80); headGroup.add(ear);
     });
+    return;
+  }
+
+  if (preset.headgear === 'moana_hair') {
+    // Voluminous realistic dark chestnut wavy hair flowing behind shoulders + coral hibiscus flower!
+    const mHair = new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 0.78 });
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.258, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), mHair);
+    crown.position.set(0, 0.285, -0.012); crown.scale.set(1.06, 0.90, 1.08); crown.castShadow = true; headGroup.add(crown);
+    const backMass = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.30, 0.48, 20, 1, false, Math.PI * 0.42, Math.PI * 1.16), mHair);
+    backMass.position.set(0, 0.08, -0.055); backMass.castShadow = true; headGroup.add(backMass);
+    // Natural loose wavy side curls framing cheeks
+    [-0.22, 0.22].forEach((sx, i) => {
+      const w = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.30, 6, 12), mHair);
+      w.position.set(sx, 0.09, -0.02); w.rotation.z = i === 0 ? 0.10 : -0.10; headGroup.add(w);
+    });
+    // Coral-pink hibiscus flower tucked above left ear (viewer's right)
+    const petalMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.58 });
+    const fl = new THREE.Group(); fl.position.set(0.225, 0.26, 0.09); fl.rotation.y = 0.85;
+    for (let i = 0; i < 5; i++) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), petalMat);
+      const a = (i / 5) * Math.PI * 2; p.position.set(Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0); p.scale.set(1.1, 0.85, 0.4); fl.add(p);
+    }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+    core.position.z = 0.012; fl.add(core);
+    headGroup.add(fl);
+    return;
+  }
+
+  if (preset.headgear === 'elsa_braid') {
+    // Realistic platinum-blonde sculpted swept crown + thick iconic side-braid draping over left shoulder!
+    const eHair = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.68 });
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), eHair);
+    crown.position.set(0, 0.285, -0.01); crown.scale.set(1.06, 0.90, 1.09); crown.castShadow = true; headGroup.add(crown);
+    const sweep = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), eHair);
+    sweep.position.set(-0.08, 0.365, 0.12); sweep.scale.set(1.35, 0.60, 0.88); sweep.rotation.z = -0.22; headGroup.add(sweep);
+    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.222, 0.24, 22, 1, false, Math.PI * 0.52, Math.PI * 0.96), eHair);
+    back.position.set(0, 0.22, -0.02); headGroup.add(back);
+    // Thick woven platinum braid flowing down over left shoulder (viewer's right)
+    const icePinMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.22 });
+    [[0.21, 0.12, 0.04], [0.225, 0.02, 0.11], [0.20, -0.09, 0.17], [0.18, -0.20, 0.21], [0.17, -0.31, 0.23], [0.165, -0.41, 0.24]].forEach(([bx, by, bz], i) => {
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(0.068 - i * 0.006, 12, 10), eHair);
+      seg.position.set(bx, by, bz); seg.scale.set(0.95, 1.15, 0.90); seg.castShadow = true; headGroup.add(seg);
+      if (i === 1 || i === 3) {
+        const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.018), icePinMat);
+        pin.position.set(bx + 0.035, by, bz + 0.045); headGroup.add(pin);
+      }
+    });
+    return;
+  }
+
+  if (preset.headgear === 'wednesday_braids') {
+    // Sleek matte jet-black center-parted hair with soft parted bangs + twin thick braids down front!
+    const wHair = new THREE.MeshStandardMaterial({ color: 0x0f1014, roughness: 0.72 });
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.254, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), wHair);
+    crown.position.set(0, 0.285, -0.01); crown.scale.set(1.04, 0.88, 1.06); crown.castShadow = true; headGroup.add(crown);
+    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.234, 0.224, 0.22, 22, 1, false, Math.PI * 0.52, Math.PI * 0.96), wHair);
+    back.position.set(0, 0.225, -0.016); headGroup.add(back);
+    // Wispy parted forehead bangs
+    [-0.10, 0.10].forEach((bx, i) => {
+      const bang = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.085, 0.04), wHair);
+      bang.position.set(bx, 0.30, 0.195); bang.rotation.set(0.18, 0, i === 0 ? 0.14 : -0.14); headGroup.add(bang);
+    });
+    // Twin sleek braided pigtails hanging straight forward over both shoulders with neat tie bands
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.65 });
+    [-0.225, 0.225].forEach((sx) => {
+      for (let i = 0; i < 6; i++) {
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(0.052 - i * 0.003, 10, 8), wHair);
+        seg.position.set(sx * (1 - i * 0.03), 0.14 - i * 0.088, 0.08 + i * 0.018);
+        seg.scale.set(0.95, 1.15, 0.90); seg.castShadow = true; headGroup.add(seg);
+      }
+      const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.025, 12), bandMat);
+      tie.position.set(sx * 0.85, -0.34, 0.17); headGroup.add(tie);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'maleficent_horns') {
+    // Iconic sculpted obsidian leather cowl + tall sweeping graceful curved Maleficent HORNS!
+    const cowlMat = new THREE.MeshStandardMaterial({ color: 0x0c0b0f, roughness: 0.62, metalness: 0.08 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0x16141b, roughness: 0.38, metalness: 0.18 });
+    const cowl = new THREE.Mesh(new THREE.SphereGeometry(0.256, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), cowlMat);
+    cowl.position.set(0, 0.28, -0.012); cowl.scale.set(1.06, 0.90, 1.09); cowl.castShadow = true; headGroup.add(cowl);
+    const backCowl = new THREE.Mesh(new THREE.CylinderGeometry(0.242, 0.250, 0.30, 22, 1, false, Math.PI * 0.48, Math.PI * 1.04), cowlMat);
+    backCowl.position.set(0, 0.17, -0.018); headGroup.add(backCowl);
+    // Tall sweeping sculpted curving horns on both sides using TubeGeometry!
+    [-1, 1].forEach((side) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.16, 0.34, 0.02),
+        new THREE.Vector3(side * 0.31, 0.46, 0.03),
+        new THREE.Vector3(side * 0.36, 0.62, 0.06),
+        new THREE.Vector3(side * 0.28, 0.78, 0.12),
+        new THREE.Vector3(side * 0.21, 0.87, 0.15),
+      ]);
+      const horn = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, 0.062, 10, false), hornMat);
+      // Taper horn smoothly toward tip
+      const posAttr = horn.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const py = posAttr.getY(i);
+        const t = Math.max(0, Math.min(1, (py - 0.34) / 0.53));
+        const cPt = curve.getPoint(t);
+        const scale = 1 - t * 0.78;
+        posAttr.setXYZ(
+          i,
+          cPt.x + (posAttr.getX(i) - cPt.x) * scale,
+          cPt.y + (posAttr.getY(i) - cPt.y) * scale,
+          cPt.z + (posAttr.getZ(i) - cPt.z) * scale
+        );
+      }
+      horn.geometry.computeVertexNormals();
+      horn.castShadow = true;
+      headGroup.add(horn);
+    });
+    return;
+  }
+
+  if (preset.headgear === 'mrudula_hair') {
+    // Natural wavy dark espresso shoulder-length hair + exposed ears + WHITE WIRED EARBUDS + red/white SWIRL LOLLIPOP!
+    const hMat = new THREE.MeshStandardMaterial({ color: 0x221713, roughness: 0.78 });
+    const sMat = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.68 });
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.254, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), hMat);
+    crown.position.set(0, 0.285, -0.01); crown.scale.set(1.05, 0.89, 1.07); crown.castShadow = true; headGroup.add(crown);
+    const backMass = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.278, 0.42, 20, 1, false, Math.PI * 0.48, Math.PI * 1.04), hMat);
+    backMass.position.set(0, 0.11, -0.048); backMass.castShadow = true; headGroup.add(backMass);
+    [-0.12, 0.12].forEach((bx, i) => {
+      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.16, 6, 10), hMat);
+      f.position.set(bx, 0.29, 0.185); f.rotation.set(0.32, 0, i === 0 ? 0.35 : -0.35); headGroup.add(f);
+    });
+    // Natural exposed ears + crisp white wired EARBUDS tucked directly in both ears!
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), sMat);
+      ear.position.set(side * 0.218, 0.18, -0.012); ear.scale.set(0.55, 1.0, 0.80); headGroup.add(ear);
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), wireMat);
+      bud.position.set(side * 0.228, 0.175, 0.018); headGroup.add(bud);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.068, 8), wireMat);
+      stem.position.set(side * 0.232, 0.14, 0.022); stem.rotation.z = side * -0.14; headGroup.add(stem);
+    });
+    // Iconic red-and-white swirl LOLLIPOP angled out naturally from EXACT right mouth corner (y ≈ 0.186)!
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.21, 8), wireMat);
+    stick.position.set(0.145, 0.171, 0.238);
+    stick.rotation.set(0.24, -0.28, -1.38);
+    headGroup.add(stick);
+    const lolliC = document.createElement('canvas'); lolliC.width = 128; lolliC.height = 128;
+    const lctx = lolliC.getContext('2d')!;
+    lctx.fillStyle = '#e11d48'; lctx.fillRect(0, 0, 128, 128);
+    lctx.strokeStyle = '#ffffff'; lctx.lineWidth = 10; lctx.beginPath();
+    for (let t = 0; t < Math.PI * 5; t += 0.12) {
+      const r = t * 4.0; const lx = 64 + Math.cos(t) * r; const ly = 64 + Math.sin(t) * r;
+      if (t === 0) lctx.moveTo(lx, ly); else lctx.lineTo(lx, ly);
+    }
+    lctx.stroke();
+    const lolliTex = new THREE.CanvasTexture(lolliC); lolliTex.colorSpace = THREE.SRGBColorSpace;
+    const lolliMat = new THREE.MeshPhysicalMaterial({ map: lolliTex, roughness: 0.14, clearcoat: 0.85, clearcoatRoughness: 0.1 });
+    const lolli = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.022, 24), lolliMat);
+    lolli.position.set(0.252, 0.150, 0.268);
+    lolli.rotation.set(Math.PI / 2, 0, -0.22);
+    headGroup.add(lolli);
     return;
   }
 
@@ -2285,7 +2726,18 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   const skinMat = absPlastic(preset.skin, 0.24);
   const legMat = absPlastic(preset.legs, 0.22);
   const shoeMat = absPlastic(preset.shoes, 0.22);
-  const armMat = preset.accessory === 'mikey_toman' ? skinMat : absPlastic(preset.torso, 0.22);
+  const armMat =
+    preset.accessory === 'mikey_toman' || preset.accessory === 'moana_outfit'
+      ? skinMat
+      : preset.accessory === 'red_street_fit'
+      ? new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.84 })
+      : preset.accessory === 'elsa_gown'
+      ? new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.42, metalness: 0.08 })
+      : preset.accessory === 'wednesday_dress'
+      ? new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.82 })
+      : preset.accessory === 'maleficent_gown'
+      ? new THREE.MeshStandardMaterial({ color: 0x141118, roughness: 0.78 })
+      : absPlastic(preset.torso, 0.22);
 
   // Subtle classic rounded trapezoid torso geometry (wider at waist, tapered shoulders)
   const torsoFrontTex = makeTorsoTexture(preset);
@@ -2346,6 +2798,26 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const tFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.76 });
     const tBack = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.80 });
     torsoMats = [tBack, tBack, tBack, tBack, tFront, tBack];
+  } else if (preset.accessory === 'moana_outfit') {
+    const mFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.74 });
+    const mSide = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.70 });
+    torsoMats = [mSide, mSide, mSide, mSide, mFront, mFront];
+  } else if (preset.accessory === 'elsa_gown') {
+    const eFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.36, metalness: 0.14 });
+    const eBack = new THREE.MeshStandardMaterial({ color: 0x7cc6e8, roughness: 0.40, metalness: 0.12 });
+    torsoMats = [eBack, eBack, eBack, eBack, eFront, eBack];
+  } else if (preset.accessory === 'wednesday_dress') {
+    const wFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.82 });
+    const wBack = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.86 });
+    torsoMats = [wBack, wBack, wBack, wBack, wFront, wBack];
+  } else if (preset.accessory === 'maleficent_gown') {
+    const malFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.76 });
+    const malBack = new THREE.MeshStandardMaterial({ color: 0x141118, roughness: 0.80 });
+    torsoMats = [malBack, malBack, malBack, malBack, malFront, malBack];
+  } else if (preset.accessory === 'red_street_fit') {
+    const rFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.86 });
+    const rBack = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.88 });
+    torsoMats = [rBack, rBack, rBack, rBack, rFront, rBack];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---
@@ -2378,6 +2850,12 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const lSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.26, 0.246), absPlastic('#38bdf8', 0.32));
     lSock.position.set(0, -0.37, 0);
     lLegPivot.add(lSock);
+  } else if (preset.accessory === 'red_street_fit') {
+    // Wide-leg relaxed BAGGY cargo pants + 3D side pocket flap!
+    lLeg.scale.set(1.22, 1.0, 1.24);
+    const lPkt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, 0.18), new THREE.MeshStandardMaterial({ color: 0x323742, roughness: 0.88 }));
+    lPkt.position.set(-0.155, -0.24, 0.01);
+    lLegPivot.add(lPkt);
   }
   body.add(lLegPivot);
 
@@ -2401,6 +2879,11 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const rSock = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.26, 0.246), absPlastic('#38bdf8', 0.32));
     rSock.position.set(0, -0.37, 0);
     rLegPivot.add(rSock);
+  } else if (preset.accessory === 'red_street_fit') {
+    rLeg.scale.set(1.22, 1.0, 1.24);
+    const rPkt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, 0.18), new THREE.MeshStandardMaterial({ color: 0x323742, roughness: 0.88 }));
+    rPkt.position.set(0.155, -0.24, 0.01);
+    rLegPivot.add(rPkt);
   }
   body.add(rLegPivot);
 
@@ -2635,16 +3118,139 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     });
   }
 
+  // Moana: layered 3D woven cream tapa & raffia wrap skirt with crimson waist sash!
+  if (preset.accessory === 'moana_outfit') {
+    const skirtMat = new THREE.MeshStandardMaterial({ color: 0xd8c3a2, roughness: 0.88 });
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.42, 20), skirtMat);
+    skirt.position.set(0, 0.46, 0);
+    skirt.scale.set(1.06, 1.0, 0.80);
+    skirt.castShadow = true;
+    body.add(skirt);
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.292, 0.10, 20), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78 }));
+    sash.position.set(0, 0.65, 0);
+    sash.scale.set(1.06, 1.0, 0.80);
+    body.add(sash);
+  }
+
+  // Elsa: shimmering sheer translucent sweeping crystal ICE CAPE + frosted gown skirt!
+  if (preset.accessory === 'elsa_gown') {
+    const gownSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.40, 0.56, 22),
+      new THREE.MeshStandardMaterial({ color: 0x7cc6e8, roughness: 0.36, metalness: 0.12 })
+    );
+    gownSkirt.position.set(0, 0.38, 0);
+    gownSkirt.scale.set(1.06, 1.0, 0.82);
+    gownSkirt.castShadow = true;
+    body.add(gownSkirt);
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 1.24, -0.14);
+    const capeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.16,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.18,
+      side: THREE.DoubleSide,
+    });
+    const iceCape = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.48, 8, 8), capeMat);
+    iceCape.position.set(0, -0.68, -0.16);
+    iceCape.rotation.x = 0.22;
+    mikeyCoatPivot.add(iceCape);
+    body.add(mikeyCoatPivot);
+  }
+
+  // Wednesday Addams: crisp matte pleated dark Nevermore skirt flare!
+  if (preset.accessory === 'wednesday_dress') {
+    const wSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.275, 0.39, 0.44, 20),
+      new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.86 })
+    );
+    wSkirt.position.set(0, 0.45, 0);
+    wSkirt.scale.set(1.05, 1.0, 0.80);
+    wSkirt.castShadow = true;
+    body.add(wSkirt);
+  }
+
+  // Maleficent: dramatic high gothic collar + MASSIVE sculpted articulated obsidian WINGS!
+  if (preset.accessory === 'maleficent_gown') {
+    const gMat = new THREE.MeshStandardMaterial({ color: 0x141118, roughness: 0.72, side: THREE.DoubleSide });
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.18, 0.28, 18, 1, true, Math.PI * 0.28, Math.PI * 1.44),
+      gMat
+    );
+    collar.position.set(0, 1.38, -0.02);
+    collar.rotation.y = Math.PI;
+    body.add(collar);
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 1.12, -0.16);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x191520, roughness: 0.56, metalness: 0.10, side: THREE.DoubleSide });
+    [-1, 1].forEach((side) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.quadraticCurveTo(0.45, 0.65, 1.05, 0.72);
+      shape.quadraticCurveTo(0.88, 0.12, 0.96, -0.18);
+      shape.quadraticCurveTo(0.60, -0.06, 0.52, -0.46);
+      shape.quadraticCurveTo(0.28, -0.22, 0, -0.34);
+      shape.closePath();
+      const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2 }), wingMat);
+      wing.scale.x = side;
+      wing.position.set(side * 0.10, 0.02, -0.06);
+      wing.rotation.y = side * -0.28;
+      wing.castShadow = true;
+      mikeyCoatPivot!.add(wing);
+    });
+    body.add(mikeyCoatPivot);
+  }
+
+  // Red Street Style: real 3D crisp white WIRED EARPHONE cables draped down red shirt to pants pocket!
+  if (preset.accessory === 'red_street_fit') {
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    [-1, 1].forEach((side) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.21, 1.38, 0.06),
+        new THREE.Vector3(side * 0.16, 1.24, 0.18),
+        new THREE.Vector3(side * 0.08, 1.06, 0.205),
+        new THREE.Vector3(side * 0.01, 0.94, 0.208),
+      ]);
+      const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.0085, 6, false), cableMat);
+      body.add(wire);
+    });
+    // Inline Y-splitter mic + lower main cord dropping into baggy cargo pocket
+    const mic = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.056, 0.022), cableMat);
+    mic.position.set(0.01, 0.94, 0.21);
+    body.add(mic);
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.01, 0.92, 0.208),
+      new THREE.Vector3(0.07, 0.78, 0.21),
+      new THREE.Vector3(0.18, 0.62, 0.17),
+    ]);
+    body.add(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.0085, 6, false), cableMat));
+  }
+
   // --- Arms + Iconic C-Clamp Minifigure Hands ---
   function makeArm(side: -1 | 1) {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.355, 1.22, 0);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.095, 0.42, 14), armMat);
+    const isShortSleeve = preset.accessory === 'red_street_fit';
+    const upper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.088, isShortSleeve ? 0.082 : 0.095, 0.42, 14),
+      isShortSleeve ? new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.68 }) : armMat
+    );
     upper.position.set(side * 0.03, -0.19, 0.02);
     upper.rotation.z = side * 0.14;
     upper.rotation.x = -0.12;
     upper.castShadow = true;
     pivot.add(upper);
+    if (isShortSleeve) {
+      // Relaxed rolled crimson short sleeve cuff over upper arm
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.108, 0.20, 14), armMat);
+      sleeve.position.set(side * 0.018, -0.09, 0.008);
+      sleeve.rotation.z = side * 0.14;
+      sleeve.rotation.x = -0.12;
+      sleeve.castShadow = true;
+      pivot.add(sleeve);
+    }
 
     // Classic yellow C-clamp hand (torus arc!)
     const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.08, 12), skinMat);
@@ -2900,6 +3506,65 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     rArmPivot.add(spear);
   }
 
+  // Moana: carved wooden Polynesian voyager oar held in right hand!
+  if (preset.accessory === 'moana_outfit') {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.72 });
+    const oar = new THREE.Group();
+    oar.position.set(0.06, -0.46, 0.14);
+    oar.rotation.x = Math.PI / 2 - 0.18;
+    oar.add(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.32, 8), wood));
+    const blade = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), wood);
+    blade.position.y = 0.72; blade.scale.set(0.95, 2.2, 0.18); oar.add(blade);
+    rArmPivot.add(oar);
+  }
+
+  // Elsa: shimmering crystalline ice orb glowing softly above right palm!
+  if (preset.accessory === 'elsa_gown') {
+    const iceOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.11, 1),
+      new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.85, transparent: true, opacity: 0.88, roughness: 0.12 })
+    );
+    iceOrb.position.set(0.06, -0.52, 0.18);
+    rArmPivot.add(iceOrb);
+  }
+
+  // Wednesday Addams: matte dark leather hardcover book/journal held in right hand!
+  if (preset.accessory === 'wednesday_dress') {
+    const book = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.28, 0.20),
+      new THREE.MeshStandardMaterial({ color: 0x1e1f24, roughness: 0.82 })
+    );
+    book.position.set(0.07, -0.44, 0.12);
+    book.castShadow = true;
+    rArmPivot.add(book);
+  }
+
+  // Maleficent: tall dark twisted gnarled staff topped with glowing emerald-green orb!
+  if (preset.accessory === 'maleficent_gown') {
+    const staff = new THREE.Group();
+    staff.position.set(0.07, -0.46, 0.14);
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.018, 1.65, 10),
+      new THREE.MeshStandardMaterial({ color: 0x1f1b24, roughness: 0.56 })
+    );
+    pole.position.y = 0.36;
+    pole.castShadow = true;
+    staff.add(pole);
+    const emerald = new THREE.Mesh(
+      new THREE.SphereGeometry(0.088, 16, 14),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.25, roughness: 0.16 })
+    );
+    emerald.position.y = 1.24;
+    staff.add(emerald);
+    const claw = new THREE.Mesh(
+      new THREE.TorusGeometry(0.095, 0.014, 8, 16, Math.PI * 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.45 })
+    );
+    claw.position.y = 1.18; claw.rotation.z = -0.7;
+    staff.add(claw);
+    rArmPivot.add(staff);
+  }
+
   body.add(lArmPivot);
   body.add(rArmPivot);
 
@@ -2909,12 +3574,22 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   body.add(headPivot);
 
   const faceTex = makeFaceTexture(preset);
+  const isRealisticMatteFace =
+    preset.accessory === 'moana_outfit' ||
+    preset.accessory === 'elsa_gown' ||
+    preset.accessory === 'wednesday_dress' ||
+    preset.accessory === 'maleficent_gown' ||
+    preset.accessory === 'red_street_fit' ||
+    preset.accessory === 'samay_flannel' ||
+    preset.accessory === 'jethalal_shirt' ||
+    preset.accessory === 'mrbeast_hoodie' ||
+    preset.accessory === 'putin_suit';
   const faceMat = new THREE.MeshPhysicalMaterial({
     map: faceTex,
-    roughness: 0.20,
-    metalness: 0.02,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.14,
+    roughness: isRealisticMatteFace ? 0.64 : 0.20,
+    metalness: 0.0,
+    clearcoat: isRealisticMatteFace ? 0.04 : 0.65,
+    clearcoatRoughness: isRealisticMatteFace ? 0.48 : 0.14,
   });
 
   // Main head cylinder (u=0.5 faces +Z forward when rotated by Math.PI!)

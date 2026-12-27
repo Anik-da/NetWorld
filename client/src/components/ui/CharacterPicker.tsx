@@ -104,6 +104,44 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
       {preset.headgear === 'toji_hair' && (
         <path d="M36 38 L35 20 Q50 11 66 13 L85 22 L84 38 L74 28 L63 35 L56 28 L46 35 Z" fill="#14151c" />
       )}
+      {preset.headgear === 'moana_hair' && (
+        <>
+          <path d="M33 56 Q28 24 44 13 Q60 6 76 13 Q92 24 87 56 L80 54 Q82 28 60 24 Q38 28 40 54 Z" fill="#2a1a14" />
+          <circle cx="80" cy="27" r="5" fill="#fb7185" />
+          <circle cx="80" cy="27" r="2" fill="#facc15" />
+        </>
+      )}
+      {preset.headgear === 'elsa_braid' && (
+        <>
+          <path d="M35 38 Q35 12 60 12 Q85 12 85 38 Q74 24 60 25 Q46 24 35 38 Z" fill="#e8dcc0" />
+          <path d="M77 36 Q84 48 80 62 Q76 74 79 84" stroke="#d8c8a2" strokeWidth="8" strokeLinecap="round" fill="none" />
+          <circle cx="77" cy="40" r="2" fill="#e0f2fe" />
+        </>
+      )}
+      {preset.headgear === 'wednesday_braids' && (
+        <>
+          <path d="M36 38 Q36 13 60 13 Q84 13 84 38 Q72 22 60 24 Q48 22 36 38 Z" fill="#0f1014" />
+          <path d="M40 36 L37 78" stroke="#0f1014" strokeWidth="7" strokeLinecap="round" />
+          <path d="M80 36 L83 78" stroke="#0f1014" strokeWidth="7" strokeLinecap="round" />
+          <circle cx="37" cy="70" r="2" fill="#475569" />
+          <circle cx="83" cy="70" r="2" fill="#475569" />
+        </>
+      )}
+      {preset.headgear === 'maleficent_horns' && (
+        <>
+          <path d="M36 42 Q34 15 60 15 Q86 15 84 42 Q76 23 60 23 Q44 23 36 42 Z" fill="#0c0b0f" />
+          <path d="M43 22 Q24 14 26 2 Q34 12 48 16 Z" fill="#18161d" stroke="#3f3f46" strokeWidth="1" />
+          <path d="M77 22 Q96 14 94 2 Q86 12 72 16 Z" fill="#18161d" stroke="#3f3f46" strokeWidth="1" />
+        </>
+      )}
+      {preset.headgear === 'mrudula_hair' && (
+        <>
+          <path d="M34 52 Q30 19 60 13 Q90 19 86 52 L80 48 Q80 26 60 24 Q40 26 40 48 Z" fill="#221713" />
+          <path d="M41 44 L51 68 M79 44 L69 68" stroke="#f8fafc" strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="66" y1="49" x2="80" y2="53" stroke="#f8fafc" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="81" cy="53" r="4.2" fill="#e11d48" stroke="#fecdd3" strokeWidth="1" />
+        </>
+      )}
       {preset.headgear === 'putin_hair' && (
         <path d="M40 31 Q44 17 60 18 Q76 17 80 31 L81 36 Q74 22 60 22 Q46 22 39 36 Z" fill="#b8aa92" />
       )}
@@ -371,6 +409,52 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <rect x="35" y="57" width="50" height="40" fill="#121318" />
           <rect x="35" y="96" width="50" height="5" fill="#f1f5f9" />
           <polygon points="86,44 92,76 80,76" fill="#cbd5e1" />
+        </>
+      )}
+      {preset.accessory === 'moana_outfit' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill={preset.skin} />
+          <rect x="35" y="64" width="50" height="17" fill="#b9382c" />
+          <rect x="35" y="70" width="50" height="4" fill="#e7d5b5" />
+          <rect x="35" y="88" width="50" height="13" fill="#d8c3a2" />
+          <circle cx="60" cy="61" r="4" fill="#14b8a6" stroke="#0f172a" strokeWidth="0.8" />
+          <line x1="90" y1="42" x2="90" y2="96" stroke="#6b4226" strokeWidth="3.5" strokeLinecap="round" />
+        </>
+      )}
+      {preset.accessory === 'elsa_gown' && (
+        <>
+          <path d="M26 57 L94 57 L100 101 L20 101 Z" fill="#bae6fd" opacity="0.55" />
+          <rect x="35" y="57" width="50" height="44" fill="#7cc6e8" />
+          <path d="M35 57 Q60 72 85 57" fill="#e0f2fe" />
+          <path d="M60 68 L60 98 M46 78 L74 78" stroke="#e0f2fe" strokeWidth="1.8" opacity="0.85" />
+          <circle cx="91" cy="70" r="6" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="1.2" />
+        </>
+      )}
+      {preset.accessory === 'wednesday_dress' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill="#15161a" />
+          <polygon points="47,57 60,67 51,69" fill="#f8fafc" />
+          <polygon points="73,57 60,67 69,69" fill="#f8fafc" />
+          <line x1="60" y1="67" x2="60" y2="101" stroke="#3f3f46" strokeWidth="1.6" />
+          <rect x="82" y="70" width="12" height="16" rx="1" fill="#27272a" stroke="#52525b" strokeWidth="0.8" />
+        </>
+      )}
+      {preset.accessory === 'maleficent_gown' && (
+        <>
+          <path d="M10 46 L42 64 L42 94 L16 88 Z M110 46 L78 64 L78 94 L104 88 Z" fill="#18141e" />
+          <rect x="35" y="57" width="50" height="44" fill="#141118" />
+          <polygon points="50,57 70,57 60,88" fill="#4c1d95" />
+          <circle cx="60" cy="63" r="3" fill="#cbd5e1" />
+          <line x1="92" y1="36" x2="92" y2="98" stroke="#27272a" strokeWidth="3" />
+          <circle cx="92" cy="34" r="5" fill="#10b981" stroke="#6ee7b7" strokeWidth="1" />
+        </>
+      )}
+      {preset.accessory === 'red_street_fit' && (
+        <>
+          <rect x="35" y="57" width="50" height="33" fill="#b91c1c" />
+          <rect x="35" y="90" width="50" height="12" fill="#3f4552" />
+          <path d="M46 57 L60 76 L74 57" fill="none" stroke="#f8fafc" strokeWidth="1.8" />
+          <line x1="60" y1="76" x2="60" y2="96" stroke="#f8fafc" strokeWidth="1.8" />
         </>
       )}
       {preset.accessory === 'putin_suit' && (

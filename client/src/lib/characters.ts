@@ -86,6 +86,13 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     defaultEmail: '2007rohanrajesh@gmail.com',
     characterIds: ['luffy', 'zoro', 'toji'],
   },
+  {
+    id: 'cofounder-mrudula',
+    label: 'Co-Founder Exclusives · Mrudula',
+    badgeLabel: 'Co-Founder',
+    defaultEmail: 'mrudulams.1176@gmail.com',
+    characterIds: ['moana', 'elsa', 'wednesday', 'maleficent', 'mrudula_custom'],
+  },
 ];
 
 export type HeadgearType =
@@ -114,7 +121,12 @@ export type HeadgearType =
   | 'putin_hair'
   | 'luffy_hat'
   | 'zoro_hair'
-  | 'toji_hair';
+  | 'toji_hair'
+  | 'moana_hair'
+  | 'elsa_braid'
+  | 'wednesday_braids'
+  | 'maleficent_horns'
+  | 'mrudula_hair';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -141,7 +153,12 @@ export type AccessoryType =
   | 'putin_suit'
   | 'luffy_outfit'
   | 'zoro_coat'
-  | 'toji_fit';
+  | 'toji_fit'
+  | 'moana_outfit'
+  | 'elsa_gown'
+  | 'wednesday_dress'
+  | 'maleficent_gown'
+  | 'red_street_fit';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -598,6 +615,91 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'cool',
     colors: ['#121318', '#f1f5f9'],
     badge: '🗡️',
+    founderOnly: true,
+  },
+  {
+    id: 'moana',
+    name: 'Moana',
+    role: 'Co-Founder Exclusive · Mrudula',
+    skin: '#c68a5e',
+    torso: '#b9382c',
+    torsoAccent: '#e7d5b5',
+    legs: '#d8c3a2',
+    hair: '#2a1a14',
+    shoes: '#b67b50',
+    headgear: 'moana_hair',
+    accessory: 'moana_outfit',
+    expression: 'smile',
+    colors: ['#b9382c', '#14b8a6'],
+    badge: '🌊',
+    founderOnly: true,
+  },
+  {
+    id: 'elsa',
+    name: 'Elsa',
+    role: 'Co-Founder Exclusive · Mrudula',
+    skin: '#f1ded2',
+    torso: '#7cc6e8',
+    torsoAccent: '#e0f2fe',
+    legs: '#9bd5ee',
+    hair: '#e8dcc0',
+    shoes: '#cbd5e1',
+    headgear: 'elsa_braid',
+    accessory: 'elsa_gown',
+    expression: 'calm',
+    colors: ['#7cc6e8', '#e0f2fe'],
+    badge: '❄️',
+    founderOnly: true,
+  },
+  {
+    id: 'wednesday',
+    name: 'Wednesday Addams',
+    role: 'Co-Founder Exclusive · Mrudula',
+    skin: '#ebd8ce',
+    torso: '#15161a',
+    torsoAccent: '#f8fafc',
+    legs: '#111216',
+    hair: '#0f1014',
+    shoes: '#0a0b0e',
+    headgear: 'wednesday_braids',
+    accessory: 'wednesday_dress',
+    expression: 'cool',
+    colors: ['#15161a', '#f8fafc'],
+    badge: '🖤',
+    founderOnly: true,
+  },
+  {
+    id: 'maleficent',
+    name: 'Maleficent',
+    role: 'Co-Founder Exclusive · Mrudula',
+    skin: '#ead7cd',
+    torso: '#141118',
+    torsoAccent: '#4c1d95',
+    legs: '#120f16',
+    hair: '#0c0b0f',
+    shoes: '#0b0a0e',
+    headgear: 'maleficent_horns',
+    accessory: 'maleficent_gown',
+    expression: 'cool',
+    colors: ['#141118', '#10b981'],
+    badge: '🐉',
+    founderOnly: true,
+  },
+  {
+    id: 'mrudula_custom',
+    name: 'Red Street Style',
+    role: 'Co-Founder Exclusive · Mrudula',
+    skin: '#d9a47e',
+    torso: '#b91c1c',
+    torsoAccent: '#f8fafc',
+    legs: '#3f4552',
+    hair: '#221713',
+    shoes: '#e5e7eb',
+    headgear: 'mrudula_hair',
+    accessory: 'red_street_fit',
+    expression: 'cool',
+    colors: ['#b91c1c', '#3f4552'],
+    badge: '🍭',
     founderOnly: true,
   },
 ];
