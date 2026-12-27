@@ -569,6 +569,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#6366f1',
       anim: 'cheer',
       durationMs: 7500,
+      youtubeId: 'Xf-ym2jOYKU',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'gojo_purple',
@@ -583,6 +585,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#38bdf8',
       anim: 'wave',
       durationMs: 4200,
+      youtubeId: 'gp5ITLePQ4c',
+      youtubeDurationMs: 14000,
     },
     {
       id: 'gojo_tp',
@@ -597,6 +601,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#e0f2fe',
       anim: 'spin',
       durationMs: 2600,
+      youtubeId: 'mljrS8nMEog',
+      youtubeDurationMs: 12000,
       teleportMeters: 14,
     },
     {
@@ -629,6 +635,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#18181b',
       anim: 'cheer',
       durationMs: 7800,
+      youtubeId: 'jJKJ0dfyqcE',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'sukuna_cleave',
@@ -643,6 +651,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#7f1d1d',
       anim: 'spin',
       durationMs: 3200,
+      youtubeId: '9jjRqr2xABg',
+      youtubeDurationMs: 14000,
       count: 6,
     },
     {
@@ -658,6 +668,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#ef4444',
       anim: 'cheer',
       durationMs: 4800,
+      youtubeId: 'MSfmxoL7XTo',
+      youtubeDurationMs: 16000,
     },
     {
       id: 'sukuna_aura',
@@ -689,6 +701,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#18181b',
       anim: 'spin',
       durationMs: 3000,
+      youtubeId: 'zOxjKqwNzbk',
+      youtubeDurationMs: 16000,
     },
     {
       id: 'mikey_toman',
@@ -750,6 +764,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#94a3b8',
       anim: 'wave',
       durationMs: 2800,
+      youtubeId: '7TBe5ot__d8',
+      youtubeDurationMs: 10000,
     },
     {
       id: 'spidey_sense',
@@ -781,6 +797,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'wave',
       durationMs: 3200,
+      youtubeId: 'xxSRBSkG_Q8',
+      youtubeDurationMs: 10000,
     },
     {
       id: 'iron_unibeam',
@@ -795,6 +813,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#ffffff',
       anim: 'cheer',
       durationMs: 4200,
+      youtubeId: 'EAtnuTqfwn8',
+      youtubeDurationMs: 14000,
     },
     {
       id: 'iron_shield',
@@ -827,6 +847,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#e0f2fe',
       anim: 'cheer',
       durationMs: 4200,
+      youtubeId: 'E8k7P_6-joY',
+      youtubeDurationMs: 18000,
       count: 3,
     },
     {
@@ -873,6 +895,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#18181b',
       anim: 'cheer',
       durationMs: 4500,
+      youtubeId: 'rehgBIxhSCY',
+      youtubeDurationMs: 16000,
     },
     {
       id: 'draken_kick',
@@ -950,6 +974,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'dance',
       durationMs: 4200,
+      youtubeId: 'oer6esMFon8',
+      youtubeDurationMs: 12000,
     },
   ],
 
@@ -970,6 +996,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'bow',
       durationMs: 7500,
+      youtubeId: 'j4oxBz-ftUc',
+      youtubeDurationMs: 22000,
     },
     {
       id: 'modi_mitron',
@@ -985,6 +1013,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#16a34a',
       anim: 'wave',
       durationMs: 5800,
+      youtubeId: '55ymzx5AmAQ',
+      youtubeDurationMs: 12000,
     },
     {
       id: 'modi_yoga',
@@ -1037,6 +1067,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'cheer',
       durationMs: 5500,
+      youtubeId: 'uRvEAKdOlJo',
+      youtubeDurationMs: 16000,
     },
     {
       id: 'messi_cup',
@@ -1066,6 +1098,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#ffffff',
       anim: 'spin',
       durationMs: 2800,
+      youtubeId: 'GgvE_k1xyEM',
+      youtubeDurationMs: 14000,
       teleportMeters: 12,
     },
   ],
@@ -1087,6 +1121,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'cheer',
       durationMs: 4200,
+      youtubeId: 'VD1JpD9dgQg',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'samay_chess',
@@ -1135,6 +1171,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#0284c7',
       anim: 'cheer',
       durationMs: 4200,
+      youtubeId: 'muzzx72NfXU',
+      youtubeDurationMs: 14000,
     },
     {
       id: 'jetha_garba',
@@ -1150,6 +1188,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'dance',
       durationMs: 5200,
+      youtubeId: 'wvc-13gthzs',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'jetha_babita',
@@ -1184,6 +1224,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#38bdf8',
       anim: 'cheer',
       durationMs: 6200,
+      youtubeId: 'bDbptcz9mUU',
+      youtubeDurationMs: 12000,
     },
     {
       id: 'beast_circle',
@@ -1231,6 +1273,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#38bdf8',
       anim: 'cheer',
       durationMs: 14000,
+      youtubeId: '_YG8-xIm-iM',
+      youtubeDurationMs: 16000,
       count: 7,
     },
     {
@@ -1260,6 +1304,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#1e1b4b',
       anim: 'spin',
       durationMs: 2800,
+      youtubeId: 'u_a1o_GKxLY',
+      youtubeDurationMs: 14000,
       teleportMeters: 15,
     },
     {
@@ -1292,6 +1338,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#f97316',
       anim: 'wave',
       durationMs: 3400,
+      youtubeId: 'uKl5L4XxsPg',
+      youtubeDurationMs: 16000,
     },
     {
       id: 'hajime_transmute',
@@ -1337,6 +1385,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#1e3a8a',
       anim: 'nod',
       durationMs: 4800,
+      youtubeId: 'nFwkpwujAwM',
+      youtubeDurationMs: 16000,
     },
     {
       id: 'putin_frost',
@@ -1383,6 +1433,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'dance',
       durationMs: 5800,
+      youtubeId: 'nhr0igKYIMQ',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'luffy_haki',
@@ -1397,6 +1449,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#18181b',
       anim: 'cheer',
       durationMs: 4600,
+      youtubeId: '4DqT5BjaQ5w',
+      youtubeDurationMs: 14000,
     },
     {
       id: 'luffy_pistol',
@@ -1411,6 +1465,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#facc15',
       anim: 'wave',
       durationMs: 3000,
+      youtubeId: 'B_IUpyL50eY',
+      youtubeDurationMs: 10000,
     },
   ],
 
@@ -1428,6 +1484,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#14532d',
       anim: 'spin',
       durationMs: 3400,
+      youtubeId: 'rT1Pl1Fhueo',
+      youtubeDurationMs: 16000,
       count: 6,
     },
     {
@@ -1457,6 +1515,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#7e22ce',
       anim: 'nod',
       durationMs: 4800,
+      youtubeId: 'Rj1tb59JiYg',
+      youtubeDurationMs: 18000,
     },
   ],
 
@@ -1489,6 +1549,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#1e293b',
       anim: 'wave',
       durationMs: 3200,
+      youtubeId: 'ulhrWu93Lm0',
+      youtubeDurationMs: 14000,
       count: 4,
     },
     {
@@ -1523,6 +1585,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#38bdf8',
       anim: 'wave',
       durationMs: 5200,
+      youtubeId: 'SgXpsZa8_i4',
+      youtubeDurationMs: 22000,
     },
     {
       id: 'moana_heart',
@@ -1569,6 +1633,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#38bdf8',
       anim: 'cheer',
       durationMs: 6500,
+      youtubeId: 'bKNYWx9lSlw',
+      youtubeDurationMs: 20000,
       count: 8,
     },
     {
@@ -1617,6 +1683,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#18181b',
       anim: 'dance',
       durationMs: 6000,
+      youtubeId: 'MsXdUtlDVhk',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'wed_ravens',
@@ -1662,6 +1730,8 @@ export const CHARACTER_POWERS: Record<string, CharacterPower[]> = {
       secondaryColor: '#059669',
       anim: 'cheer',
       durationMs: 5800,
+      youtubeId: 'QdE84QHoHTA',
+      youtubeDurationMs: 18000,
     },
     {
       id: 'mal_thorns',

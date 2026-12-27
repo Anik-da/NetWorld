@@ -255,16 +255,14 @@ function playPowerYouTubeAudio(videoId: string, durationMs = 26000) {
 export function triggerPowerAudio(power: CharacterPower, distanceMeters = 0) {
   const attenuation = distanceMeters <= 8 ? 1 : Math.max(0.18, 1 - distanceMeters / 85);
   if (attenuation <= 0.18 && distanceMeters > 65) return;
+  try { window.speechSynthesis?.cancel(); } catch {}
   if (power.youtubeId) {
-    // Play the REAL YouTube Short/video audio via official YouTube embed (cancel any synth speech so audio stays crystal clean!)
-    try { window.speechSynthesis?.cancel(); } catch {}
-    playPowerSFX('haki', attenuation * 0.45);
-    playPowerYouTubeAudio(power.youtubeId, power.youtubeDurationMs || Math.max(18000, power.durationMs));
+    // Play the REAL human / anime / movie voice directly from YouTube (ZERO AI speechSynthesis!)
+    playPowerSFX(power.sfx, attenuation * 0.25);
+    playPowerYouTubeAudio(power.youtubeId, power.youtubeDurationMs || Math.max(12000, Math.min(24000, power.durationMs + 6000)));
     return;
   }
   stopPowerYouTubeAudio();
+  // Clean cinematic SFX only — no robotic AI voice!
   playPowerSFX(power.sfx, attenuation);
-  if (distanceMeters < 48) {
-    speakPowerDialogue(power, 0.9 * attenuation);
-  }
 }
