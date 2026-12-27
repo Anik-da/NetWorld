@@ -4231,6 +4231,147 @@ export function updateAvatar(
       lArmPivot.rotation.set(-1.38, 0.56, 0);
       rArmPivot.rotation.set(0.16 + Math.sin(t * 2.5) * 0.08, 0, 0.10);
       headPivot.rotation.set(-0.04, -0.08, 0.04);
+    } else if (anim === 'pose_hammer_slam') {
+      // Thor Mjölnir Slam: raises hammer high skyward then crashes straight down!
+      const p = (t % 1.4) / 1.4;
+      const slam = p < 0.45 ? -p / 0.45 : Math.min(1, (p - 0.45) / 0.22);
+      body.position.y = p < 0.45 ? (p / 0.45) * 0.22 : Math.max(0, 0.22 * (1 - slam));
+      body.rotation.set(p < 0.45 ? -0.18 : 0.34 * slam, 0, 0);
+      rArmPivot.rotation.set(p < 0.45 ? -2.95 : -0.75 * slam, 0, 0);
+      lArmPivot.rotation.set(-0.65, 0.25, 0);
+      lLegPivot.rotation.set(-0.22 * (p < 0.45 ? 0 : slam), 0, 0);
+      rLegPivot.rotation.set(0.22 * (p < 0.45 ? 0 : slam), 0, 0);
+      headPivot.rotation.set(p < 0.45 ? -0.22 : 0.20, 0, 0);
+    } else if (anim === 'pose_dark_impulse') {
+      // Mikey Dark Impulse: hunched menacing low head stance, chilling stillness!
+      body.position.y = -0.04 + Math.sin(t * 2.2) * 0.015;
+      body.rotation.set(0.26, 0, 0);
+      lLegPivot.rotation.set(-0.18, 0, 0);
+      rLegPivot.rotation.set(0.18, 0, 0);
+      lArmPivot.rotation.set(-0.15, 0, -0.22);
+      rArmPivot.rotation.set(-0.15, 0, 0.22);
+      headPivot.rotation.set(0.32, Math.sin(t * 0.8) * 0.12, 0.08);
+    } else if (anim === 'pose_sprint') {
+      // Agile athletic forward sprint / Messi Ankara Dribble!
+      const s = Math.sin(t * 14.0);
+      body.position.y = Math.abs(s) * 0.09;
+      body.rotation.set(0.28, 0, 0);
+      lLegPivot.rotation.set(s * 0.85, 0, 0);
+      rLegPivot.rotation.set(-s * 0.85, 0, 0);
+      lArmPivot.rotation.set(-s * 0.72, 0, -0.14);
+      rArmPivot.rotation.set(s * 0.72, 0, 0.14);
+      headPivot.rotation.set(-0.18, 0, 0);
+    } else if (anim === 'pose_brawl') {
+      // Draken heavy street-fighter hook punch + tight guard!
+      const punch = Math.sin(Math.min(1, (t % 0.9) / 0.25) * Math.PI);
+      body.position.y = 0;
+      body.rotation.set(0.14, -0.35 + punch * 0.72, 0);
+      lLegPivot.rotation.set(-0.24, 0, 0);
+      rLegPivot.rotation.set(0.24, 0, 0);
+      rArmPivot.rotation.set(-1.52, -0.25 + punch * 0.55, 0);
+      lArmPivot.rotation.set(-1.35, 0.65, 0);
+      headPivot.rotation.set(0.06, -punch * 0.22, 0);
+    } else if (anim === 'pose_bow_draw') {
+      // Sukuna Fuga Divine Flame Arrow — classic archer draw across chest!
+      body.position.y = 0.06;
+      body.rotation.set(0.04, -0.45, 0);
+      lLegPivot.rotation.set(-0.16, 0, 0);
+      rLegPivot.rotation.set(0.16, 0, 0);
+      lArmPivot.rotation.set(-1.58, 0.10, 0);
+      rArmPivot.rotation.set(-1.55, -0.95, 0);
+      headPivot.rotation.set(-0.04, 0.42, 0);
+    } else if (anim === 'pose_unibeam') {
+      // Iron Man Arc Unibeam: chest thrust forward, BOTH arms swept back blazing!
+      body.position.y = 0.22 + Math.sin(t * 3.0) * 0.04;
+      body.rotation.set(-0.18, 0, 0);
+      lLegPivot.rotation.set(0.12, 0, 0);
+      rLegPivot.rotation.set(-0.08, 0, 0);
+      lArmPivot.rotation.set(0.45, -0.35, -0.58);
+      rArmPivot.rotation.set(0.45, 0.35, 0.58);
+      headPivot.rotation.set(0.12, 0, 0);
+    } else if (anim === 'pose_kneel_cast') {
+      // Hajime Alchemy Transmute: crouches low slamming right palm straight onto earth!
+      body.position.y = -0.22;
+      body.rotation.set(0.42, 0.10, 0);
+      lLegPivot.rotation.set(-0.75, 0, 0);
+      rLegPivot.rotation.set(0.45, 0, 0);
+      rArmPivot.rotation.set(-0.92, 0, 0.12);
+      lArmPivot.rotation.set(-0.45, 0, -0.28);
+      headPivot.rotation.set(-0.22, 0, 0);
+    } else if (anim === 'pose_speech_wave') {
+      // Modi Ji warm iconic crowd-greeting raised hand wave!
+      body.position.y = 0;
+      body.rotation.set(0, Math.sin(t * 0.9) * 0.12, 0);
+      lLegPivot.rotation.set(0, 0, 0);
+      rLegPivot.rotation.set(0, 0, 0);
+      rArmPivot.rotation.set(-2.25, -0.18, 0.18 + Math.sin(t * 5.2) * 0.22);
+      lArmPivot.rotation.set(-0.12, 0, -0.12);
+      headPivot.rotation.set(-0.04, Math.sin(t * 1.1) * 0.14, 0);
+    } else if (anim === 'pose_yoga_tree') {
+      // Serene Surya Namaskar tall hands raised straight overhead joined!
+      body.position.y = 0;
+      body.rotation.set(-0.06, 0, 0);
+      lLegPivot.rotation.set(0, 0, 0);
+      rLegPivot.rotation.set(0, 0, 0);
+      lArmPivot.rotation.set(-2.95, 0.35, 0);
+      rArmPivot.rotation.set(-2.95, -0.35, 0);
+      headPivot.rotation.set(-0.18, 0, 0);
+    } else if (anim === 'pose_head_shock') {
+      // Jethalal "Hey Maa Mataji!" — both hands slapped up to cheeks/head in shock!
+      body.position.y = Math.abs(Math.sin(t * 7.5)) * 0.04;
+      body.rotation.set(-0.08, 0, Math.sin(t * 10) * 0.05);
+      lArmPivot.rotation.set(-2.35, 0.58, 0);
+      rArmPivot.rotation.set(-2.35, -0.58, 0);
+      headPivot.rotation.set(-0.08, Math.sin(t * 11) * 0.12, 0);
+    } else if (anim === 'pose_letitgo') {
+      // Elsa "Let It Go!" — sweeping arms wide upward in regal crystalline swirl!
+      body.position.y = 0.08 + Math.sin(t * 2.8) * 0.04;
+      body.rotation.set(-0.12, Math.sin(t * 1.4) * 0.28, 0);
+      lArmPivot.rotation.set(-1.95, -0.45, -0.35);
+      rArmPivot.rotation.set(-1.95, 0.45, 0.35);
+      headPivot.rotation.set(-0.18, 0, 0);
+    } else if (anim === 'pose_cello') {
+      // Wednesday Addams Cello Storm: left hand holding neck, right arm bowing rhythmically!
+      body.position.y = 0;
+      body.rotation.set(0.08, 0.14, 0.04);
+      lArmPivot.rotation.set(-1.45, 0.42, 0);
+      rArmPivot.rotation.set(-1.12, -0.45 + Math.sin(t * 4.5) * 0.42, 0);
+      headPivot.rotation.set(0.14, -0.14, 0.10);
+    } else if (anim === 'pose_asura') {
+      // Zoro Asura: wide fierce low warrior stance flaring demonic energy!
+      body.position.y = -0.06;
+      body.rotation.set(0.14, 0, 0);
+      lLegPivot.rotation.set(-0.26, 0, -0.18);
+      rLegPivot.rotation.set(0.26, 0, 0.18);
+      lArmPivot.rotation.set(-0.85, -0.42, -0.58);
+      rArmPivot.rotation.set(-0.85, 0.42, 0.58);
+      headPivot.rotation.set(0.08, 0, 0);
+    } else if (anim === 'pose_point_down') {
+      // MrBeast Last-To-Leave Circle: pointing right arm sharply down at the ring!
+      body.position.y = Math.abs(Math.sin(t * 4)) * 0.04;
+      body.rotation.set(0.14, 0.10, 0);
+      rArmPivot.rotation.set(-0.82, -0.12, 0.22);
+      lArmPivot.rotation.set(-0.35, 0, -0.45);
+      headPivot.rotation.set(0.16, 0, 0);
+    } else if (anim === 'pose_wide_walk') {
+      // Putin iconic deadpan broad-shoulder swagger walk!
+      const s = Math.sin(t * 5.2);
+      body.position.y = Math.abs(s) * 0.035;
+      body.rotation.set(0.02, s * 0.06, s * 0.03);
+      lLegPivot.rotation.set(s * 0.34, 0, 0);
+      rLegPivot.rotation.set(-s * 0.34, 0, 0);
+      lArmPivot.rotation.set(-s * 0.18, 0, -0.26);
+      rArmPivot.rotation.set(s * 0.04, 0, 0.24);
+      headPivot.rotation.set(0.02, 0, 0);
+    } else if (anim === 'pose_oar_part') {
+      // Moana Ocean's Call: holding carved wooden oar forward parting the waves!
+      body.position.y = 0;
+      body.rotation.set(0.10, 0.18, 0);
+      lLegPivot.rotation.set(-0.18, 0, 0);
+      rLegPivot.rotation.set(0.18, 0, 0);
+      rArmPivot.rotation.set(-1.62, -0.22, 0);
+      lArmPivot.rotation.set(-1.25, 0.42, 0);
+      headPivot.rotation.set(-0.10, -0.16, 0);
     } else {
       body.position.y = Math.sin(t * 1.8) * 0.012;
       body.rotation.x = 0;

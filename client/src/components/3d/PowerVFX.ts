@@ -87,7 +87,7 @@ function loadPowerGLB(name: string): Promise<THREE.Group | null> {
   if (loadingModels.has(name)) return loadingModels.get(name)!;
   const p = new Promise<THREE.Group | null>((resolve) => {
     gltfLoader.load(
-      `/models/powers/${name}.glb?v=3`,
+      `/models/powers/${name}.glb?v=4`,
       (gltf) => {
         const root = gltf.scene;
         root.traverse((o) => {
@@ -115,7 +115,7 @@ function loadPowerGLB(name: string): Promise<THREE.Group | null> {
 }
 
 export function preloadAllPowerModels() {
-  ['malevolent_shrine', 'shadow_soldier', 'ice_spire', 'dark_thorn', 'infinity_core'].forEach((n) => {
+  ['malevolent_shrine', 'shadow_soldier', 'ice_spire', 'dark_thorn', 'infinity_core', 'world_cup_trophy', 'toman_crest'].forEach((n) => {
     void loadPowerGLB(n);
   });
 }
@@ -822,10 +822,26 @@ export class PowerVFXManager {
       }
 
       case 'orbit': {
+        // Real Blender 5.3 sculpted centerpiece GLBs for Messi (World Cup Trophy) & Mikey/Draken (Golden Toman Crest)!
+        const specialGLB =
+          power.id === 'messi_cup' || power.id === 'messi_goal'
+            ? 'world_cup_trophy'
+            : power.id === 'mikey_toman' || power.id === 'draken_dragon'
+            ? 'toman_crest'
+            : null;
+        const cachedSpecial = specialGLB ? modelCache.get(specialGLB) : null;
+        let heroMesh: THREE.Object3D | null = null;
+        if (cachedSpecial) {
+          heroMesh = cachedSpecial.clone(true);
+          heroMesh.scale.setScalar(specialGLB === 'world_cup_trophy' ? 1.15 : 1.05);
+          heroMesh.position.set(0, specialGLB === 'world_cup_trophy' ? 2.15 : 0.25, 0);
+          group.add(heroMesh);
+        }
         const orbs: THREE.Mesh[] = [];
-        for (let i = 0; i < 6; i++) {
+        const orbCount = cachedSpecial ? 4 : 6;
+        for (let i = 0; i < orbCount; i++) {
           const m = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.24, 0),
+            new THREE.OctahedronGeometry(0.22, 0),
             new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? primary : secondary, transparent: true, opacity: 0.85 })
           );
           group.add(m);
@@ -844,6 +860,10 @@ export class PowerVFXManager {
             group.position.z = THREE.MathUtils.lerp(group.position.z, ownerPos.z, Math.min(1, dt * 8));
           }
           const fade = t > 0.8 ? (1 - t) / 0.2 : 1;
+          if (heroMesh) {
+            heroMesh.rotation.y = elapsed * (specialGLB === 'world_cup_trophy' ? 1.4 : 0.85);
+            heroMesh.scale.setScalar((specialGLB === 'world_cup_trophy' ? 1.15 : 1.05) * fade);
+          }
           orbs.forEach((o, i) => {
             const a = elapsed * 2.6 + (i / orbs.length) * Math.PI * 2;
             o.position.set(Math.cos(a) * 2.1, 1.4 + Math.sin(elapsed * 3.5 + i) * 0.45, Math.sin(a) * 2.1);
