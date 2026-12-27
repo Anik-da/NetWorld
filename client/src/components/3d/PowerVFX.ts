@@ -87,7 +87,7 @@ function loadPowerGLB(name: string): Promise<THREE.Group | null> {
   if (loadingModels.has(name)) return loadingModels.get(name)!;
   const p = new Promise<THREE.Group | null>((resolve) => {
     gltfLoader.load(
-      `/models/powers/${name}.glb?v=4`,
+      `/models/powers/${name}.glb?v=5`,
       (gltf) => {
         const root = gltf.scene;
         root.traverse((o) => {
@@ -456,10 +456,10 @@ export class PowerVFXManager {
       void loadPowerGLB('malevolent_shrine').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const shrine = src.clone(true);
-        // Scale heroically & sink lower foundation steps flush below blood-water so Sukuna stands LITERALLY INSIDE the Shrine palace floor!
+        // Open-air v5 Fukuma Mizushi shrine: terrace flush with y=0, back wall + crimson halo directly BEHIND Sukuna (+Z in glTF!)
         shrine.scale.setScalar(1.65);
-        shrine.position.set(0, -2.38, 1.6);
-        shrine.rotation.y = Math.PI; // open horned fang maw faces straight toward viewer!
+        shrine.position.set(0, -1.98, 0.25);
+        shrine.rotation.y = 0; // Blender -Y back wall -> glTF +Z directly behind Sukuna!
         group.add(shrine);
         centerpiece = shrine;
       });
