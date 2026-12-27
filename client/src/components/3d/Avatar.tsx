@@ -751,6 +751,46 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
   }
 
+  // Realistic Draken (Ken Ryuguji - Tokyo Revengers): sharp calm gaze, shaved-side buzz & iconic coiled black DRAGON TATTOO on left temple!
+  if (preset.accessory === 'draken_coat') {
+    const fg = ctx.createRadialGradient(cx, eyeY + 12, 20, cx, eyeY + 12, 132);
+    fg.addColorStop(0, 'rgba(255,228,204,0.20)'); fg.addColorStop(1, 'rgba(116,78,52,0.22)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 512, 256);
+    // Subtle shaved-buzz fade on both temples
+    ctx.fillStyle = 'rgba(24,22,20,0.18)';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(384, 0, 128, 128);
+    // Iconic coiled BLACK DRAGON TATTOO on left temple (viewer's right, cx + 98..156)!
+    ctx.strokeStyle = '#111318'; ctx.lineWidth = 5.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + 102, eyeY - 22);
+    ctx.bezierCurveTo(cx + 132, eyeY - 40, cx + 150, eyeY - 8, cx + 122, eyeY + 4);
+    ctx.bezierCurveTo(cx + 96, eyeY + 14, cx + 142, eyeY + 36, cx + 114, eyeY + 54);
+    ctx.stroke();
+    ctx.fillStyle = '#111318';
+    ctx.beginPath(); ctx.moveTo(cx + 102, eyeY - 22); ctx.lineTo(cx + 92, eyeY - 32); ctx.lineTo(cx + 112, eyeY - 29); ctx.closePath(); ctx.fill();
+    [-10, 8, 28].forEach((oy) => {
+      ctx.beginPath(); ctx.moveTo(cx + 126, eyeY + oy); ctx.lineTo(cx + 140, eyeY + oy - 8); ctx.stroke();
+    });
+    // Sharp determined golden-blonde/dark brows
+    ctx.strokeStyle = '#785e2a'; ctx.lineWidth = 4.6;
+    ctx.beginPath(); ctx.moveTo(cx - eyeGap - 18, eyeY - 22); ctx.lineTo(cx - eyeGap + 15, eyeY - 27); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + eyeGap + 18, eyeY - 22); ctx.lineTo(cx + eyeGap - 15, eyeY - 27); ctx.stroke();
+    // Fierce narrow dark eyes
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeGap;
+      ctx.fillStyle = '#f8f5f0'; ctx.beginPath(); ctx.ellipse(ex, eyeY, 13.5, 7.6, s * -0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#18181b'; ctx.beginPath(); ctx.arc(ex, eyeY, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); ctx.arc(ex + 2, eyeY - 2.1, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#141210'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(ex - 13.5, eyeY - 1); ctx.quadraticCurveTo(ex, eyeY - 9.5, ex + 13.5, eyeY - 1); ctx.stroke();
+    });
+    // Calm stoic badass smirk
+    ctx.strokeStyle = '#38221a'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(cx - 18, eyeY + 37); ctx.quadraticCurveTo(cx + 4, eyeY + 41, cx + 22, eyeY + 32); ctx.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
   // Expressive eyebrows
   ctx.strokeStyle =
     preset.accessory === 'thor_armor'
@@ -1646,6 +1686,32 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(0, 224, 256, 16);
     ctx.fillStyle = '#3f4552';
     ctx.fillRect(0, 240, 256, 16);
+  } else if (preset.accessory === 'draken_coat') {
+    // Tokyo Manji Gang (Toman) Vice-President long black jacket with golden embroidery & crisp white inner tee!
+    ctx.fillStyle = '#15161b';
+    ctx.fillRect(0, 0, 256, 256);
+    // Open jacket revealing crisp white crewneck shirt underneath
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.moveTo(86, 0); ctx.lineTo(170, 0); ctx.lineTo(148, 200); ctx.lineTo(108, 200); ctx.closePath(); ctx.fill();
+    // Subtle gold buttons & iconic vertical Toman gold kanji embroidery on lapels
+    ctx.fillStyle = '#eab308';
+    [54, 102, 150].forEach((by) => {
+      ctx.beginPath(); ctx.arc(68, by, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(188, by, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ['東', '京', '卍', '會'].forEach((k, i) => ctx.fillText(k, 40, 48 + i * 32));
+    ['副', '隊', '長'].forEach((k, i) => ctx.fillText(k, 216, 56 + i * 34));
+    // Crisp white belt & brushed silver buckle over black Toman trousers
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 206, 256, 22);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(104, 202, 48, 30);
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3;
+    ctx.strokeRect(104, 202, 48, 30);
+    ctx.fillStyle = '#14151a';
+    ctx.fillRect(0, 228, 256, 28);
   } else {
     // Artist cardigan + teal inner tee + pin badge
     ctx.fillStyle = preset.torsoAccent;
@@ -2159,6 +2225,38 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
     lolli.position.set(0.252, 0.150, 0.268);
     lolli.rotation.set(Math.PI / 2, 0, -0.22);
     headGroup.add(lolli);
+    return;
+  }
+
+  if (preset.headgear === 'draken_braid') {
+    // Iconic Draken hairstyle: shaved dark-buzz sides + swept golden-blonde top braid flowing down back!
+    const dGold = new THREE.MeshStandardMaterial({ color: 0xe6c15c, roughness: 0.62 });
+    const dSkin = new THREE.MeshStandardMaterial({ color: preset.skin, roughness: 0.68 });
+    const topStrip = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.24, 8, 14), dGold);
+    topStrip.position.set(0, 0.365, 0.01);
+    topStrip.rotation.x = Math.PI / 2;
+    topStrip.scale.set(1.06, 0.84, 0.88);
+    topStrip.castShadow = true;
+    headGroup.add(topStrip);
+    // Textured flowing golden braid hanging down back of neck/shoulders
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(0.064 - i * 0.006, 10, 8), dGold);
+      seg.position.set(0, 0.27 - i * 0.092, -0.225 - i * 0.016);
+      seg.scale.set(1.0, 1.15, 0.86);
+      seg.castShadow = true;
+      headGroup.add(seg);
+    }
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 12), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7 }));
+    band.position.set(0, -0.24, -0.31);
+    headGroup.add(band);
+    // Exposed sculpted ears + subtle gold stud on left ear
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), dSkin);
+      ear.position.set(side * 0.218, 0.18, -0.015); ear.scale.set(0.55, 1.0, 0.80); headGroup.add(ear);
+    });
+    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.92, roughness: 0.2 }));
+    stud.position.set(0.232, 0.155, 0.01);
+    headGroup.add(stud);
     return;
   }
 
@@ -2818,6 +2916,22 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     const rFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.86 });
     const rBack = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.88 });
     torsoMats = [rBack, rBack, rBack, rBack, rFront, rBack];
+  } else if (preset.accessory === 'draken_coat') {
+    const dBackC = document.createElement('canvas'); dBackC.width = 256; dBackC.height = 256;
+    const dbctx = dBackC.getContext('2d')!;
+    dbctx.fillStyle = '#15161b'; dbctx.fillRect(0, 0, 256, 256);
+    dbctx.fillStyle = '#eab308'; dbctx.textAlign = 'center';
+    dbctx.font = 'bold 28px sans-serif';
+    dbctx.fillText('東京卍會', 128, 82);
+    dbctx.font = 'bold 22px sans-serif';
+    dbctx.fillText('副隊長', 128, 124);
+    dbctx.font = 'bold 16px sans-serif';
+    dbctx.fillText('DRAKEN', 128, 168);
+    const dBackTex = new THREE.CanvasTexture(dBackC); dBackTex.colorSpace = THREE.SRGBColorSpace;
+    const dFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.78 });
+    const dBack = new THREE.MeshStandardMaterial({ map: dBackTex, roughness: 0.82 });
+    const dSide = new THREE.MeshStandardMaterial({ color: 0x15161b, roughness: 0.82 });
+    torsoMats = [dSide, dSide, dSide, dSide, dFront, dBack];
   }
 
   // --- Body Root (hops lightly when walking/running!) ---
@@ -3228,6 +3342,28 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     body.add(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.0085, 6, false), cableMat));
   }
 
+  // Draken: long flowing black Toman Vice-President coat tail with golden hem trim!
+  if (preset.accessory === 'draken_coat') {
+    mikeyCoatPivot = new THREE.Group();
+    mikeyCoatPivot.position.set(0, 0.84, -0.06);
+    const dTail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.74, 0.055),
+      new THREE.MeshStandardMaterial({ color: 0x15161b, roughness: 0.80 })
+    );
+    dTail.position.set(0, -0.34, -0.15);
+    dTail.rotation.x = 0.14;
+    dTail.castShadow = true;
+    mikeyCoatPivot.add(dTail);
+    const gHem = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.036, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 })
+    );
+    gHem.position.set(0, -0.69, -0.20);
+    gHem.rotation.x = 0.14;
+    mikeyCoatPivot.add(gHem);
+    body.add(mikeyCoatPivot);
+  }
+
   // --- Arms + Iconic C-Clamp Minifigure Hands ---
   function makeArm(side: -1 | 1) {
     const pivot = new THREE.Group();
@@ -3580,6 +3716,7 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     preset.accessory === 'wednesday_dress' ||
     preset.accessory === 'maleficent_gown' ||
     preset.accessory === 'red_street_fit' ||
+    preset.accessory === 'draken_coat' ||
     preset.accessory === 'samay_flannel' ||
     preset.accessory === 'jethalal_shirt' ||
     preset.accessory === 'mrbeast_hoodie' ||
@@ -3626,6 +3763,9 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
   } else if (preset.accessory === 'jethalal_shirt') {
     // Iconic friendly Jethalal proportions
     fig.scale.set(1.06, 0.96, 1.12);
+  } else if (preset.accessory === 'draken_coat') {
+    // Tall badass Tokyo Manji Vice-President silhouette!
+    fig.scale.set(1.02, 1.07, 1.02);
   }
   // Raised tailored mandarin collar around neck for Modi Ji's saffron Nehru jacket
   if (preset.accessory === 'modi_jacket') {

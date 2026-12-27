@@ -142,6 +142,15 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <circle cx="81" cy="53" r="4.2" fill="#e11d48" stroke="#fecdd3" strokeWidth="1" />
         </>
       )}
+      {preset.headgear === 'draken_braid' && (
+        <>
+          {/* Shaved sides + swept golden-blonde top braid */}
+          <path d="M39 30 Q43 13 60 12 Q77 13 81 30 Q70 22 60 22 Q50 22 39 30 Z" fill="#e6c15c" />
+          <path d="M46 15 Q60 6 74 15" stroke="#ca8a04" strokeWidth="2.5" fill="none" />
+          {/* Iconic black dragon tattoo on left temple (viewer's right) */}
+          <path d="M75 30 Q81 34 76 41 Q82 44 77 50" stroke="#111318" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </>
+      )}
       {preset.headgear === 'putin_hair' && (
         <path d="M40 31 Q44 17 60 18 Q76 17 80 31 L81 36 Q74 22 60 22 Q46 22 39 36 Z" fill="#b8aa92" />
       )}
@@ -455,6 +464,16 @@ function MinifigPortrait({ preset }: { preset: CharacterPreset }) {
           <rect x="35" y="90" width="50" height="12" fill="#3f4552" />
           <path d="M46 57 L60 76 L74 57" fill="none" stroke="#f8fafc" strokeWidth="1.8" />
           <line x1="60" y1="76" x2="60" y2="96" stroke="#f8fafc" strokeWidth="1.8" />
+        </>
+      )}
+      {preset.accessory === 'draken_coat' && (
+        <>
+          <rect x="35" y="57" width="50" height="44" fill="#15161b" />
+          <polygon points="48,57 72,57 60,82" fill="#f8fafc" />
+          <line x1="42" y1="62" x2="42" y2="96" stroke="#facc15" strokeWidth="2.4" strokeDasharray="3 2" />
+          <line x1="78" y1="62" x2="78" y2="96" stroke="#facc15" strokeWidth="2.4" strokeDasharray="3 2" />
+          <rect x="35" y="92" width="50" height="5" fill="#f8fafc" />
+          <rect x="55" y="91" width="10" height="7" fill="#cbd5e1" />
         </>
       )}
       {preset.accessory === 'putin_suit' && (

@@ -35,7 +35,7 @@ export const EXCLUSIVE_MEMBER_GROUPS: ExclusiveMemberGroup[] = [
     label: 'Co-Founder Exclusives · Koushik',
     badgeLabel: 'Co-Founder',
     defaultEmail: 'witkoushik@gmail.com',
-    characterIds: ['thor', 'samay'],
+    characterIds: ['thor', 'draken'],
   },
   {
     id: 'cofounder-yash',
@@ -126,7 +126,8 @@ export type HeadgearType =
   | 'elsa_braid'
   | 'wednesday_braids'
   | 'maleficent_horns'
-  | 'mrudula_hair';
+  | 'mrudula_hair'
+  | 'draken_braid';
 export type AccessoryType =
   | 'glasses'
   | 'sunglasses'
@@ -158,7 +159,8 @@ export type AccessoryType =
   | 'elsa_gown'
   | 'wednesday_dress'
   | 'maleficent_gown'
-  | 'red_street_fit';
+  | 'red_street_fit'
+  | 'draken_coat';
 export type ExpressionType = 'smile' | 'grin' | 'calm' | 'wink' | 'cool';
 
 export interface CharacterPreset {
@@ -700,6 +702,23 @@ export const FOUNDER_CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'cool',
     colors: ['#b91c1c', '#3f4552'],
     badge: '🍭',
+    founderOnly: true,
+  },
+  {
+    id: 'draken',
+    name: 'Draken',
+    role: 'Co-Founder Exclusive · Koushik',
+    skin: '#e9c4a3',
+    torso: '#15161b',
+    torsoAccent: '#facc15',
+    legs: '#14151a',
+    hair: '#e6c15c',
+    shoes: '#0f1014',
+    headgear: 'draken_braid',
+    accessory: 'draken_coat',
+    expression: 'cool',
+    colors: ['#15161b', '#facc15'],
+    badge: '🐉',
     founderOnly: true,
   },
 ];
