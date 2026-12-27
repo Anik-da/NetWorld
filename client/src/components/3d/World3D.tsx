@@ -339,7 +339,8 @@ export default function World3D({
     let partyNightMix = 0;
     const mistLayer = createVolumetricMistLayer(uTime);
     scene.add(mistLayer);
-    scene.add(createDistantHorizon());
+    const horizonGroup = createDistantHorizon();
+    scene.add(horizonGroup);
     const gpuParticles = createGPUParticles(uTime, 1800);
     scene.add(gpuParticles);
 
@@ -1106,6 +1107,16 @@ export default function World3D({
       domainMix = THREE.MathUtils.lerp(domainMix, targetDomain, 1 - Math.exp(-3.6 * dt));
       const targetNight = activeIsl.type === 'party' ? 1.0 : 0.0;
       partyNightMix = THREE.MathUtils.lerp(partyNightMix, targetNight, 1 - Math.exp(-2.4 * dt));
+      // REAL anime other-dimension transport: hide outside world chunks, ocean, pavilion & plants while inside a Domain!
+      const inDomainNow = Boolean(activeDomAtmo);
+      if (skyDome.visible === inDomainNow) {
+        skyDome.visible = !inDomainNow;
+        oceanMesh.visible = !inDomainNow;
+        mistLayer.visible = !inDomainNow;
+        horizonGroup.visible = !inDomainNow;
+        gpuParticles.visible = !inDomainNow;
+        chunkGroupsRef.current.forEach((g) => { g.visible = !inDomainNow; });
+      }
       if (domainMix > 0.005 && activeDomAtmo) {
         _domSkyCol.setHex(activeDomAtmo.skyHex);
         _domFogCol.setHex(activeDomAtmo.fogHex);

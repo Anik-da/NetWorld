@@ -42,6 +42,25 @@ interface PersistentDomain {
   update: (elapsed: number) => void;
 }
 
+// Smooth circular radial glow sprite texture — KILLS ALL UGLY SQUARE PIXELS!
+let _softDotTex: THREE.CanvasTexture | null = null;
+function getSoftDotTexture(): THREE.CanvasTexture {
+  if (_softDotTex) return _softDotTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.28, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  _softDotTex = new THREE.CanvasTexture(c);
+  return _softDotTex;
+}
+
 function disposeTemp(obj: THREE.Object3D) {
   obj.traverse((child) => {
     const m = child as THREE.Mesh;
@@ -102,33 +121,187 @@ export function preloadAllPowerModels() {
 }
 
 function getDomainTheme(powerId: string, colorHex: string): { skyHex: number; fogHex: number; fogDensity: number } {
-  if (powerId === 'gojo_void') return { skyHex: 0x020617, fogHex: 0x081330, fogDensity: 0.016 };
-  if (powerId === 'sukuna_shrine') return { skyHex: 0x240307, fogHex: 0x3b070e, fogDensity: 0.019 };
-  if (powerId === 'jinwoo_domain') return { skyHex: 0x040314, fogHex: 0x0c0a28, fogDensity: 0.018 };
-  if (powerId === 'elsa_aurora') return { skyHex: 0x041e32, fogHex: 0x0b3a54, fogDensity: 0.016 };
-  if (powerId === 'mal_curse') return { skyHex: 0x0b0714, fogHex: 0x092418, fogDensity: 0.018 };
-  if (powerId === 'beast_circle') return { skyHex: 0x09061a, fogHex: 0x160a2a, fogDensity: 0.012 };
+  if (powerId === 'gojo_void') return { skyHex: 0x000105, fogHex: 0x020612, fogDensity: 0.008 };
+  if (powerId === 'sukuna_shrine') return { skyHex: 0x120103, fogHex: 0x2a0307, fogDensity: 0.015 };
+  if (powerId === 'jinwoo_domain') return { skyHex: 0x02020d, fogHex: 0x070620, fogDensity: 0.014 };
+  if (powerId === 'elsa_aurora') return { skyHex: 0x021220, fogHex: 0x062c42, fogDensity: 0.013 };
+  if (powerId === 'mal_curse') return { skyHex: 0x07040e, fogHex: 0x061a12, fogDensity: 0.015 };
+  if (powerId === 'beast_circle') return { skyHex: 0x070516, fogHex: 0x140a2a, fogDensity: 0.011 };
   const c = new THREE.Color(colorHex);
-  const dark = c.clone().multiplyScalar(0.14);
-  return { skyHex: dark.getHex(), fogHex: dark.getHex(), fogDensity: 0.014 };
+  const dark = c.clone().multiplyScalar(0.10);
+  return { skyHex: dark.getHex(), fogHex: dark.getHex(), fogDensity: 0.012 };
 }
 
-function makeStarfield(count: number, radius: number, colorHex: number, size = 0.32): THREE.Points {
+/** Custom GLSL anime dimension sky dome — NO wireframes, NO flat colors! */
+function createDimensionSkyShader(powerId: string, primaryHex: string, secondaryHex: string): THREE.ShaderMaterial {
+  const mode =
+    powerId === 'gojo_void'
+      ? 1.0
+      : powerId === 'sukuna_shrine'
+      ? 2.0
+      : powerId === 'elsa_aurora'
+      ? 3.0
+      : powerId === 'mal_curse'
+      ? 4.0
+      : powerId === 'jinwoo_domain'
+      ? 5.0
+      : 0.0;
+
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uMode: { value: mode },
+      uColA: { value: new THREE.Color(primaryHex) },
+      uColB: { value: new THREE.Color(secondaryHex) },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uMode;
+      uniform vec3 uColA;
+      uniform vec3 uColB;
+      varying vec3 vDir;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+        float ang = atan(d.x, d.z);
+
+        if (uMode > 0.5 && uMode < 1.5) {
+          // GOJO — UNLIMITED VOID: pitch black cosmic abyss + rushing radial white/cyan/indigo light streaks + galaxy glow!
+          vec3 col = vec3(0.002, 0.004, 0.015);
+          // Focus straight ahead behind Gojo (-Z)
+          float focus = max(0.0, -d.z);
+          float streak = sin(ang * 44.0 + uTime * 1.4) * 0.5 + 0.5;
+          float streak2 = sin(ang * 88.0 - uTime * 2.2) * 0.5 + 0.5;
+          float ringDist = length(vec2(d.x, d.y - 0.16));
+          float radial = pow(streak, 7.0) * smoothstep(0.18, 0.95, ringDist) * 0.55;
+          float radial2 = pow(streak2, 10.0) * smoothstep(0.25, 0.95, ringDist) * 0.35;
+          float neb = noise(vec2(ang * 3.0 + uTime * 0.08, d.y * 4.5));
+          col += vec3(0.14, 0.32, 0.85) * neb * (0.35 + focus * 0.45);
+          col += vec3(0.75, 0.92, 1.0) * radial * (0.3 + focus * 0.7);
+          col += vec3(0.50, 0.35, 1.0) * radial2 * 0.65;
+          // Crisp luminous horizon band
+          float band = exp(-abs(d.y - 0.02) * 14.0);
+          col += vec3(0.25, 0.58, 1.0) * band * 0.48;
+          gl_FragColor = vec4(col, 1.0);
+        } else if (uMode > 1.5 && uMode < 2.5) {
+          // SUKUNA — MALEVOLENT SHRINE: stormy crimson-black abyss + rolling dark blood clouds!
+          float n1 = noise(vec2(ang * 4.0 + uTime * 0.06, d.y * 5.0 - uTime * 0.04));
+          float n2 = noise(vec2(ang * 8.0 - uTime * 0.08, d.y * 9.0));
+          float cloud = n1 * 0.65 + n2 * 0.35;
+          vec3 skyTop = vec3(0.03, 0.002, 0.004);
+          vec3 skyHor = vec3(0.38, 0.025, 0.02);
+          vec3 col = mix(skyHor, skyTop, smoothstep(-0.05, 0.62, d.y));
+          col += vec3(0.42, 0.025, 0.015) * pow(cloud, 2.2) * smoothstep(0.0, 0.6, 1.0 - d.y);
+          float flash = pow(max(0.0, sin(uTime * 0.9) * sin(uTime * 3.7)), 14.0);
+          col += vec3(0.75, 0.12, 0.08) * flash * 0.25;
+          gl_FragColor = vec4(col, 1.0);
+        } else if (uMode > 2.5 && uMode < 3.5) {
+          // ELSA — ARCTIC AURORA NIGHT SKY
+          float aur = sin(ang * 5.0 + sin(d.y * 6.0 + uTime * 0.4) * 1.4) * 0.5 + 0.5;
+          vec3 col = mix(vec3(0.02, 0.12, 0.22), vec3(0.005, 0.02, 0.06), smoothstep(0.0, 0.7, d.y));
+          col += mix(vec3(0.10, 0.85, 0.72), vec3(0.35, 0.45, 0.98), aur) * pow(aur, 3.0) * smoothstep(0.08, 0.55, d.y) * smoothstep(0.92, 0.45, d.y) * 0.62;
+          gl_FragColor = vec4(col, 1.0);
+        } else if (uMode > 3.5 && uMode < 4.5) {
+          // MALEFICENT — DARK CURSED EMERALD-VIOLET FOREST SKY
+          float n = noise(vec2(ang * 5.0 + uTime * 0.04, d.y * 6.0));
+          vec3 col = mix(vec3(0.02, 0.12, 0.07), vec3(0.04, 0.01, 0.08), smoothstep(-0.05, 0.65, d.y));
+          col += vec3(0.04, 0.48, 0.24) * pow(n, 2.5) * smoothstep(0.0, 0.5, 1.0 - d.y) * 0.65;
+          gl_FragColor = vec4(col, 1.0);
+        } else if (uMode > 4.5 && uMode < 5.5) {
+          // SUNG JINWOO — SHADOW MONARCH REALM
+          float n = noise(vec2(ang * 4.5 - uTime * 0.06, d.y * 5.5));
+          vec3 col = mix(vec3(0.04, 0.03, 0.16), vec3(0.006, 0.006, 0.025), smoothstep(-0.05, 0.6, d.y));
+          col += vec3(0.14, 0.35, 0.88) * pow(n, 2.4) * smoothstep(0.0, 0.55, 1.0 - d.y) * 0.55;
+          gl_FragColor = vec4(col, 1.0);
+        } else {
+          vec3 col = mix(uColA * 0.22, vec3(0.01, 0.01, 0.03), smoothstep(0.0, 0.7, d.y));
+          col += uColB * 0.18 * exp(-abs(d.y) * 10.0);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      }
+    `,
+  });
+}
+
+function makeSoftStarfield(count: number, radius: number, colorHex: number, size = 0.75): THREE.Points {
   const geo = new THREE.BufferGeometry();
   const arr = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.52;
-    const r = radius * (0.45 + Math.random() * 0.52);
+    const phi = Math.random() * Math.PI * 0.48;
+    const r = radius * (0.55 + Math.random() * 0.42);
     arr[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
-    arr[i * 3 + 1] = Math.max(0.8, Math.cos(phi) * r);
+    arr[i * 3 + 1] = Math.max(1.2, Math.cos(phi) * r);
     arr[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
   }
   geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   return new THREE.Points(
     geo,
-    new THREE.PointsMaterial({ color: colorHex, size, transparent: true, opacity: 0.92 })
+    new THREE.PointsMaterial({
+      color: colorHex,
+      size,
+      map: getSoftDotTexture(),
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
   );
+}
+
+/** Iconic anime Gojo Unlimited Void glowing black-hole singularity + razor accretion halo! */
+function createGojoBlackHole(): THREE.Group {
+  const bh = new THREE.Group();
+  // Pure light-eating obsidian sphere
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 36, 36),
+    new THREE.MeshBasicMaterial({ color: 0x000000 })
+  );
+  bh.add(core);
+  // Blazing razor-thin white-cyan inner event horizon ring
+  const innerRing = new THREE.Mesh(
+    new THREE.RingGeometry(4.2, 4.95, 64),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.95 })
+  );
+  bh.add(innerRing);
+  // Wide soft glowing indigo-violet outer corona
+  const corona = new THREE.Mesh(
+    new THREE.RingGeometry(4.6, 8.8, 64),
+    new THREE.MeshBasicMaterial({ color: 0x3b82f6, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.34, depthWrite: false })
+  );
+  bh.add(corona);
+  // Tilted luminous accretion disc slashing diagonally across the black hole!
+  const disc = new THREE.Mesh(
+    new THREE.RingGeometry(4.6, 13.5, 72),
+    new THREE.MeshBasicMaterial({ color: 0x93c5fd, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.38, depthWrite: false })
+  );
+  disc.rotation.set(1.28, 0.25, 0.18);
+  bh.add(disc);
+  return bh;
 }
 
 function makeFallbackSoldier(primaryHex: string, eyeHex: string): THREE.Group {
@@ -190,80 +363,81 @@ export class PowerVFXManager {
     const group = new THREE.Group();
     group.position.set(info.x, info.y, info.z);
     const primary = new THREE.Color(info.color);
-    const secondary = new THREE.Color(info.secondaryColor || info.color);
     const r = info.radius || 16;
 
-    // Tall enclosing other-dimension sky hemisphere (dark cosmos / crimson storm / emerald forest / aurora!)
-    const outerDome = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      new THREE.MeshBasicMaterial({ color: theme.skyHex, transparent: true, opacity: 0.90, side: THREE.BackSide, depthWrite: false })
-    );
-    const barrierRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(r - 0.15, r - 0.15, 3.8, 48, 1, true),
-      new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
-    );
-    barrierRing.position.y = 1.9;
-    const wire = new THREE.Mesh(
-      new THREE.SphereGeometry(r - 0.25, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      new THREE.MeshBasicMaterial({ color: secondary, wireframe: true, transparent: true, opacity: 0.24 })
-    );
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(r, 48),
-      new THREE.MeshBasicMaterial({ color: theme.fogHex, transparent: true, opacity: 0.62, side: THREE.DoubleSide })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0.05;
+    // HUGE full-enclosing custom GLSL cosmic/storm/aurora dimension sky dome (NO wireframe!)
+    const skyMat = createDimensionSkyShader(info.powerId, info.color, info.secondaryColor || info.color);
+    const skySphere = new THREE.Mesh(new THREE.SphereGeometry(52, 48, 32), skyMat);
+    group.add(skySphere);
+
+    // Endless dark glassy mirror dimension floor stretching out past the barrier!
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: info.powerId === 'sukuna_shrine' ? 0x1a0204 : info.powerId === 'elsa_aurora' ? 0x0c3b56 : 0x04050a,
+      roughness: info.powerId === 'gojo_void' || info.powerId === 'sukuna_shrine' ? 0.08 : 0.22,
+      metalness: info.powerId === 'gojo_void' || info.powerId === 'sukuna_shrine' ? 0.85 : 0.55,
+    });
+    const endlessFloor = new THREE.Mesh(new THREE.CircleGeometry(54, 64), floorMat);
+    endlessFloor.rotation.x = -Math.PI / 2;
+    endlessFloor.position.y = 0.01;
+    endlessFloor.receiveShadow = true;
+    group.add(endlessFloor);
+
+    // Crisp subtle containment boundary ring at exact trap radius (`r = 16m`)
     const floorEdge = new THREE.Mesh(
-      new THREE.RingGeometry(r - 0.45, r + 0.1, 48),
-      new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+      new THREE.RingGeometry(r - 0.16, r + 0.08, 72),
+      new THREE.MeshBasicMaterial({
+        color: primary,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      })
     );
     floorEdge.rotation.x = -Math.PI / 2;
-    floorEdge.position.y = 0.08;
-    const stars = makeStarfield(info.powerId === 'gojo_void' ? 950 : 420, r - 0.8, primary.getHex(), info.powerId === 'gojo_void' ? 0.36 : 0.28);
-    group.add(outerDome, barrierRing, wire, floor, floorEdge, stars);
+    floorEdge.position.y = 0.05;
+    group.add(floorEdge);
 
-    // Dynamic ambient dramatic light inside the Domain!
-    const dLight = new THREE.PointLight(primary.getHex(), 14, r * 2.2);
-    dLight.position.set(0, 8, 0);
+    // Silky soft circular glowing particles (ZERO square pixels!)
+    const stars = makeSoftStarfield(
+      info.powerId === 'gojo_void' ? 850 : 280,
+      46,
+      info.powerId === 'gojo_void' ? 0xe0f2fe : info.powerId === 'sukuna_shrine' ? 0xef4444 : primary.getHex(),
+      info.powerId === 'gojo_void' ? 0.72 : 0.58
+    );
+    group.add(stars);
+
+    // Subtle atmospheric lighting inside the dimension (NOT blinding!)
+    const dLight = new THREE.PointLight(primary.getHex(), info.powerId === 'sukuna_shrine' ? 5.5 : 4.2, 42);
+    dLight.position.set(0, 10, -8);
     group.add(dLight);
 
-    // Real Blender 5.3 sculpted centerpiece inside each Domain Expansion!
+    // Iconic anime-accurate centerpiece!
     let centerpiece: THREE.Object3D | null = null;
     if (info.powerId === 'sukuna_shrine') {
+      // Positioned 17m BEHIND Sukuna so he stands completely clear & badass in front — NEVER buried inside steps!!
       void loadPowerGLB('malevolent_shrine').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const shrine = src.clone(true);
-        shrine.scale.setScalar(1.35);
-        shrine.position.set(0, 0, -5.5);
+        shrine.scale.setScalar(1.55);
+        shrine.position.set(0, 0, -17.5);
         group.add(shrine);
         centerpiece = shrine;
       });
     } else if (info.powerId === 'gojo_void') {
-      void loadPowerGLB('infinity_core').then((src) => {
-        if (!src || !this.domains.has(info.casterId)) return;
-        const core = src.clone(true);
-        core.scale.setScalar(2.4);
-        core.position.set(0, 7.6, -2.5);
-        group.add(core);
-        centerpiece = core;
-      });
-      // Giant glowing cosmic infinity galaxy rings around the sky!
-      const g1 = new THREE.Mesh(
-        new THREE.TorusGeometry(r * 0.62, 0.22, 10, 48),
-        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78 })
-      );
-      g1.position.y = 7.2;
-      g1.rotation.x = 1.15;
-      group.add(g1);
+      // Giant iconic anime BLACK HOLE singularity + blazing event horizon halo directly behind Gojo!
+      const bh = createGojoBlackHole();
+      bh.position.set(0, 9.5, -24);
+      group.add(bh);
+      centerpiece = bh;
     } else if (info.powerId === 'jinwoo_domain') {
       void loadPowerGLB('shadow_soldier').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const army = new THREE.Group();
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI + ((i / 6) - 0.5) * Math.PI * 1.15;
           const k = src.clone(true);
-          k.scale.setScalar(1.25);
-          k.position.set(Math.cos(a) * 6.8, 0, Math.sin(a) * 6.8);
+          k.scale.setScalar(1.32);
+          k.position.set(Math.cos(a) * 10.5, 0, Math.sin(a) * 10.5);
           k.rotation.y = -a + Math.PI / 2;
           army.add(k);
         }
@@ -274,11 +448,11 @@ export class PowerVFXManager {
       void loadPowerGLB('ice_spire').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const ring = new THREE.Group();
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
           const sp = src.clone(true);
-          sp.scale.setScalar(1.25 + (i % 2) * 0.35);
-          sp.position.set(Math.cos(a) * 9.5, 0, Math.sin(a) * 9.5);
+          sp.scale.setScalar(1.4 + (i % 2) * 0.45);
+          sp.position.set(Math.cos(a) * 18.5, 0, Math.sin(a) * 18.5);
           ring.add(sp);
         }
         group.add(ring);
@@ -288,11 +462,11 @@ export class PowerVFXManager {
       void loadPowerGLB('dark_thorn').then((src) => {
         if (!src || !this.domains.has(info.casterId)) return;
         const ring = new THREE.Group();
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
           const th = src.clone(true);
-          th.scale.setScalar(1.3 + (i % 3) * 0.25);
-          th.position.set(Math.cos(a) * 9.2, 0, Math.sin(a) * 9.2);
+          th.scale.setScalar(1.5 + (i % 3) * 0.35);
+          th.position.set(Math.cos(a) * 18.0, 0, Math.sin(a) * 18.0);
           th.rotation.y = a;
           ring.add(th);
         }
@@ -310,17 +484,11 @@ export class PowerVFXManager {
       fogHex: theme.fogHex,
       fogDensity: theme.fogDensity,
       update: (elapsed) => {
-        const expand = Math.min(1, elapsed * 2.2);
-        outerDome.scale.setScalar(0.15 + expand * 0.85);
-        wire.scale.setScalar(0.15 + expand * 0.85);
-        wire.rotation.y = elapsed * 0.16;
-        stars.rotation.y = elapsed * 0.08;
-        floorEdge.rotation.z = elapsed * 0.25;
+        skyMat.uniforms.uTime.value = elapsed;
+        stars.rotation.y = elapsed * (info.powerId === 'gojo_void' ? 0.06 : 0.03);
+        floorEdge.rotation.z = elapsed * 0.2;
         if (centerpiece && info.powerId === 'gojo_void') {
-          centerpiece.rotation.y = elapsed * 0.7;
-          centerpiece.rotation.x = Math.sin(elapsed * 0.9) * 0.2;
-        } else if (centerpiece && info.powerId === 'jinwoo_domain') {
-          centerpiece.rotation.y = elapsed * 0.14;
+          centerpiece.rotation.z = elapsed * 0.14;
         }
       },
     });
@@ -370,8 +538,8 @@ export class PowerVFXManager {
         const count = power.count || 7;
         const soldiers: Array<{ mesh: THREE.Group; angle: number; radius: number }> = [];
         const portalRing = new THREE.Mesh(
-          new THREE.RingGeometry(1.2, 5.4, 40),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.70, side: THREE.DoubleSide })
+          new THREE.RingGeometry(1.4, 5.4, 48),
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         portalRing.rotation.x = -Math.PI / 2;
         portalRing.position.y = 0.05;
@@ -380,26 +548,25 @@ export class PowerVFXManager {
         const cached = modelCache.get('shadow_soldier');
         for (let i = 0; i < count; i++) {
           const angle = (i / count) * Math.PI * 2;
-          const radius = 2.8 + (i % 2) * 1.25;
+          const radius = 3.2 + (i % 2) * 1.3;
           const s = cached ? cached.clone(true) : makeFallbackSoldier(power.color, power.secondaryColor || '#38bdf8');
-          s.scale.setScalar(cached ? 1.05 : 1.0);
+          s.scale.setScalar(cached ? 1.12 : 1.0);
           s.position.set(Math.cos(angle) * radius, -1.8, Math.sin(angle) * radius);
           s.rotation.y = yaw;
           group.add(s);
           soldiers.push({ mesh: s, angle, radius });
         }
 
-        // If Blender GLB finishes loading right after spawn, seamlessly upgrade any fallback soldier!
         if (!cached) {
           void loadPowerGLB('shadow_soldier').then((src) => {
             if (!src) return;
             soldiers.forEach((slot) => {
-              const pos = slot.mesh.position.clone();
+              const p = slot.mesh.position.clone();
               group.remove(slot.mesh);
               disposeTemp(slot.mesh);
               const upgraded = src.clone(true);
-              upgraded.scale.setScalar(1.05);
-              upgraded.position.copy(pos);
+              upgraded.scale.setScalar(1.12);
+              upgraded.position.copy(p);
               group.add(upgraded);
               slot.mesh = upgraded;
             });
@@ -412,7 +579,7 @@ export class PowerVFXManager {
             group.position.z = THREE.MathUtils.lerp(group.position.z, ownerPos.z, Math.min(1, dt * 4.5));
           }
           portalRing.rotation.z = elapsed * 0.85;
-          (portalRing.material as THREE.MeshBasicMaterial).opacity = t > 0.84 ? (1 - t) * 4.0 : 0.68;
+          (portalRing.material as THREE.MeshBasicMaterial).opacity = t > 0.84 ? (1 - t) * 4.0 : 0.65;
           soldiers.forEach((s, idx) => {
             const rise = Math.min(1, elapsed / 1.1);
             const sink = t > 0.86 ? (t - 0.86) / 0.14 : 0;
@@ -426,33 +593,18 @@ export class PowerVFXManager {
         break;
       }
 
-      case 'shrine': {
-        // Real Blender 5.3 Malevolent Shrine summon burst (persistent shrine lives inside Domain!)
-        const floor = new THREE.Mesh(
-          new THREE.RingGeometry(0.4, 11.5, 48),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.62, side: THREE.DoubleSide })
-        );
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = 0.06;
-        group.add(floor);
-        update = (_elapsed, t) => {
-          const fade = t > 0.72 ? (1 - t) / 0.28 : 1;
-          (floor.material as THREE.MeshBasicMaterial).opacity = 0.62 * fade;
-        };
-        break;
-      }
-
+      case 'shrine':
       case 'domain': {
-        // Opening shockwave ring only — persistent dimension sky/containment runs via syncDomains!
+        // Opening shockwave ring only — full dimension world handles the rest!
         const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.5, 2.2, 48),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+          new THREE.RingGeometry(0.5, 2.0, 56),
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.12;
         group.add(ring);
         update = (_elapsed, t) => {
-          ring.scale.setScalar(1 + t * 9.5);
+          ring.scale.setScalar(1 + t * 10.5);
           (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t);
         };
         break;
@@ -460,13 +612,13 @@ export class PowerVFXManager {
 
       case 'teleport': {
         const r1 = new THREE.Mesh(
-          new THREE.TorusGeometry(1.1, 0.12, 10, 28),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.92 })
+          new THREE.TorusGeometry(1.1, 0.1, 10, 32),
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
         );
         r1.position.y = 1.1;
         const r2 = new THREE.Mesh(
-          new THREE.RingGeometry(0.2, 2.4, 28),
-          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+          new THREE.RingGeometry(0.2, 2.2, 32),
+          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         r2.rotation.x = -Math.PI / 2;
         r2.position.y = 0.08;
@@ -500,12 +652,12 @@ export class PowerVFXManager {
         }
         const shock = new THREE.Mesh(
           new THREE.RingGeometry(0.4, 1.4, 32),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         shock.rotation.x = -Math.PI / 2;
         shock.position.y = 0.08;
         group.add(shock);
-        const flash = new THREE.PointLight(primary.getHex(), 18, 36);
+        const flash = new THREE.PointLight(primary.getHex(), 14, 32);
         flash.position.y = 4;
         group.add(flash);
         update = (_elapsed, t) => {
@@ -513,7 +665,7 @@ export class PowerVFXManager {
           bolts.forEach((b) => { (b.material as THREE.MeshBasicMaterial).opacity = f * (0.7 + 0.3 * Math.random()); });
           shock.scale.setScalar(1 + t * 8.5);
           (shock.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t);
-          flash.intensity = 18 * f;
+          flash.intensity = 14 * f;
         };
         break;
       }
@@ -522,7 +674,7 @@ export class PowerVFXManager {
         group.rotation.y = yaw;
         const beam = new THREE.Mesh(
           new THREE.CylinderGeometry(0.32, 0.65, 18, 16, 1, true),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         beam.rotation.x = Math.PI / 2;
         beam.position.set(0, 1.25, 9.2);
@@ -556,7 +708,7 @@ export class PowerVFXManager {
         const spires: THREE.Object3D[] = [];
         for (let i = 0; i < count; i++) {
           const a = (i / count) * Math.PI * 2;
-          const r = 3.2 + (i % 2) * 1.9;
+          const r = 4.2 + (i % 2) * 2.1;
           const s: THREE.Object3D = cached
             ? cached.clone(true)
             : new THREE.Mesh(
@@ -586,7 +738,7 @@ export class PowerVFXManager {
         for (let i = 0; i < count; i++) {
           const arc = new THREE.Mesh(
             new THREE.TorusGeometry(2.6 + i * 0.55, 0.08, 6, 28, Math.PI * 0.9),
-            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? primary : secondary, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? primary : secondary, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
           );
           arc.position.y = 1.2 + (i - 2) * 0.35;
           arc.rotation.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2.0);
@@ -606,17 +758,17 @@ export class PowerVFXManager {
       case 'fire_pillar': {
         const col = new THREE.Mesh(
           new THREE.CylinderGeometry(2.4, 3.6, 12, 18, 1, true),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         col.position.y = 6;
         const core = new THREE.Mesh(
           new THREE.CylinderGeometry(1.1, 2.2, 14, 16, 1, true),
-          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         core.position.y = 7;
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(1.2, 5.2, 32),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.08;
@@ -630,8 +782,8 @@ export class PowerVFXManager {
           core.scale.set(pulse, fade, pulse);
           ring.scale.setScalar(1 + t * 1.8);
           (col.material as THREE.MeshBasicMaterial).opacity = 0.62 * fade;
-          (core.material as THREE.MeshBasicMaterial).opacity = 0.78 * fade;
-          (ring.material as THREE.MeshBasicMaterial).opacity = 0.75 * fade;
+          (core.material as THREE.MeshBasicMaterial).opacity = 0.72 * fade;
+          (ring.material as THREE.MeshBasicMaterial).opacity = 0.72 * fade;
         };
         break;
       }
@@ -648,7 +800,7 @@ export class PowerVFXManager {
         }
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(1.8, 2.25, 36),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.08;
@@ -675,7 +827,7 @@ export class PowerVFXManager {
         const kind = power.rainKind || 'star';
         const aura = new THREE.Mesh(
           new THREE.RingGeometry(0.6, 5.2, 36),
-          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         aura.rotation.x = -Math.PI / 2;
         aura.position.y = 0.06;
@@ -719,11 +871,12 @@ export class PowerVFXManager {
               p.mesh.rotation.y += p.spinY * dt;
               if (p.mesh.position.y < 0.12) p.mesh.position.y = 9.8 + Math.random() * 2;
             });
-            (aura.material as THREE.MeshBasicMaterial).opacity = 0.38 * fade;
+            (aura.material as THREE.MeshBasicMaterial).opacity = 0.36 * fade;
           };
           break;
         }
 
+        // Smooth circular soft-glow points (NO squares!)
         const count = 95;
         const pGeo = new THREE.BufferGeometry();
         const posArr = new Float32Array(count * 3);
@@ -737,9 +890,12 @@ export class PowerVFXManager {
         pGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
         const pMat = new THREE.PointsMaterial({
           color: kind === 'drop' ? 0x2dd4bf : kind === 'heart' ? 0xfb7185 : kind === 'snow' ? 0xe0f2fe : primary,
-          size: kind === 'snow' ? 0.38 : 0.42,
+          size: kind === 'snow' ? 0.55 : 0.62,
+          map: getSoftDotTexture(),
           transparent: true,
           opacity: 0.92,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
         });
         group.add(new THREE.Points(pGeo, pMat));
         update = (elapsed, t, dt, ownerPos) => {
@@ -757,7 +913,7 @@ export class PowerVFXManager {
           attr.needsUpdate = true;
           const fade = t > 0.8 ? (1 - t) / 0.2 : 1;
           pMat.opacity = 0.92 * fade;
-          (aura.material as THREE.MeshBasicMaterial).opacity = 0.38 * fade;
+          (aura.material as THREE.MeshBasicMaterial).opacity = 0.36 * fade;
         };
         break;
       }
@@ -766,13 +922,13 @@ export class PowerVFXManager {
       default: {
         const ring1 = new THREE.Mesh(
           new THREE.RingGeometry(0.4, 1.0, 40),
-          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: primary, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
         );
         ring1.rotation.x = -Math.PI / 2;
         ring1.position.y = 0.12;
         const ring2 = new THREE.Mesh(
           new THREE.TorusGeometry(1.1, 0.12, 8, 36),
-          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.82 })
+          new THREE.MeshBasicMaterial({ color: secondary, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending })
         );
         ring2.rotation.x = Math.PI / 2;
         ring2.position.y = 0.9;
