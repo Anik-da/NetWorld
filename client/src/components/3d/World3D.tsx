@@ -22,7 +22,7 @@ import {
 } from './chunks/RegionChunk';
 import { PARTY_STAGE_Y } from './chunks/PartyMegaIsland';
 import { findCharacterPower } from '@/lib/characterPowers';
-import { PowerVFXManager } from './PowerVFX';
+import { PowerVFXManager, type ActiveDomainInfo } from './PowerVFX';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
 import { createAvatar, updateAvatar, getSongDanceProfile, getSongSyncedDanceMove } from './Avatar';
@@ -785,6 +785,14 @@ export default function World3D({
     };
     const powerVFX = new PowerVFXManager(scene);
     const _ownerPosTmp = new THREE.Vector3();
+    const _domSkyCol = new THREE.Color();
+    const _domFogCol = new THREE.Color();
+    let domainMix = 0.0;
+    const onDomainsUpdated = (e: Event) => {
+      const list = (e as CustomEvent<ActiveDomainInfo[]>).detail || [];
+      powerVFX.syncDomains(Array.isArray(list) ? list : []);
+    };
+    window.addEventListener('nw-domains-updated', onDomainsUpdated);
     const onPowerActionEvent = (e: Event) => {
       const detail = (e as CustomEvent<{
         powerId: string;
@@ -960,9 +968,18 @@ export default function World3D({
       let movingNow = false;
       const speed = (running ? RUN_SPEED : MOVE_SPEED) * dt;
       const limit = 210;
-      const canStepTo = (x: number, z: number) =>
-        (isPointOnAnyIsland(x, z, 0.35) || isPointOnAnyBridge(x, z, 0.3)) &&
-        !collides(x, z, allCollidersRef.current);
+      const trappedDomain = powerVFX.getAtmosphereForPosition(pos);
+      const canStepTo = (x: number, z: number) => {
+        // Real anime Domain Expansion barrier: trapped players CANNOT leave until caster releases!
+        if (trappedDomain) {
+          const dd = Math.hypot(x - trappedDomain.center.x, z - trappedDomain.center.z);
+          if (dd > trappedDomain.radius - 1.1) return false;
+        }
+        return (
+          (isPointOnAnyIsland(x, z, 0.35) || isPointOnAnyBridge(x, z, 0.3)) &&
+          !collides(x, z, allCollidersRef.current)
+        );
+      };
 
       if (manualInput) {
         if (turnIn !== 0) {
@@ -1084,9 +1101,25 @@ export default function World3D({
       const activeIsl = detectCurrentIsland(pos.x, pos.z);
 
       // Smooth Night Concert atmosphere ONLY on Solaris Party Arena (all other 12 islands stay golden-hour day!)
+      const activeDomAtmo = powerVFX.getAtmosphereForPosition(pos);
+      const targetDomain = activeDomAtmo ? 1.0 : 0.0;
+      domainMix = THREE.MathUtils.lerp(domainMix, targetDomain, 1 - Math.exp(-3.6 * dt));
       const targetNight = activeIsl.type === 'party' ? 1.0 : 0.0;
       partyNightMix = THREE.MathUtils.lerp(partyNightMix, targetNight, 1 - Math.exp(-2.4 * dt));
-      if (partyNightMix > 0.002 || targetNight === 1.0) {
+      if (domainMix > 0.005 && activeDomAtmo) {
+        _domSkyCol.setHex(activeDomAtmo.skyHex);
+        _domFogCol.setHex(activeDomAtmo.fogHex);
+        fog.color.copy(dayFogCol).lerp(_domFogCol, domainMix);
+        fog.density = THREE.MathUtils.lerp(0.0020, activeDomAtmo.fogDensity, domainMix);
+        skyUniforms.topColor.value.copy(dayTopCol).lerp(_domSkyCol, domainMix);
+        skyUniforms.midColor.value.copy(dayMidCol).lerp(_domSkyCol, domainMix);
+        skyUniforms.horizonColor.value.copy(dayHorCol).lerp(_domFogCol, domainMix);
+        hemi.intensity = THREE.MathUtils.lerp(0.42, 0.16, domainMix);
+        sun.intensity = THREE.MathUtils.lerp(1.35, 0.22, domainMix);
+        coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.26, domainMix);
+        bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.42, domainMix);
+        bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.92, domainMix);
+      } else if (partyNightMix > 0.002 || targetNight === 1.0) {
         fog.color.copy(dayFogCol).lerp(nightFogCol, partyNightMix);
         fog.density = THREE.MathUtils.lerp(0.0020, 0.0046, partyNightMix);
         skyUniforms.topColor.value.copy(dayTopCol).lerp(nightTopCol, partyNightMix);
@@ -1100,6 +1133,17 @@ export default function World3D({
         scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.14, partyNightMix);
         bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.36, partyNightMix);
         bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.98, partyNightMix);
+      } else {
+        fog.color.copy(dayFogCol);
+        fog.density = 0.0020;
+        skyUniforms.topColor.value.copy(dayTopCol);
+        skyUniforms.midColor.value.copy(dayMidCol);
+        skyUniforms.horizonColor.value.copy(dayHorCol);
+        hemi.intensity = 0.42;
+        sun.intensity = 1.35;
+        coolFill.intensity = 0.38;
+        bloomPass.strength = 0.06;
+        bloomPass.threshold = 1.85;
       }
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
@@ -1515,6 +1559,7 @@ export default function World3D({
       window.removeEventListener('nw-interact', onInteractEvent);
       window.removeEventListener('nw-teleport', onTeleportEvent);
       window.removeEventListener('nw-power-action', onPowerActionEvent);
+      window.removeEventListener('nw-domains-updated', onDomainsUpdated);
       powerVFX.dispose();
       window.removeEventListener('nw-party-burst', onPartyBurst);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);

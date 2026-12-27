@@ -72,197 +72,276 @@ export function playPowerSFX(sfx: PowerSFXType, attenuation = 1) {
 
   switch (sfx) {
     case 'domain_void':
-      playTone(ctx, 'sine', 95, 36, 0, 2.2, 0.26 * vol);
-      playTone(ctx, 'triangle', 520, 440, 0.08, 1.8, 0.12 * vol);
-      playTone(ctx, 'sine', 1040, 880, 0.12, 1.4, 0.07 * vol);
+      playTone(ctx, 'sine', 95, 36, 0, 2.2, 0.24 * vol);
+      playTone(ctx, 'triangle', 520, 440, 0.08, 1.8, 0.11 * vol);
       playNoise(ctx, 0.0, 1.4, 900, 0.09 * vol, 'lowpass');
       break;
     case 'domain_shrine':
-      playTone(ctx, 'sawtooth', 75, 32, 0, 2.2, 0.20 * vol);
-      playTone(ctx, 'sine', 196, 185, 0.05, 2.0, 0.16 * vol);
-      playNoise(ctx, 0, 1.2, 320, 0.14 * vol, 'lowpass');
+      playTone(ctx, 'sawtooth', 75, 32, 0, 2.2, 0.18 * vol);
+      playTone(ctx, 'sine', 196, 185, 0.05, 2.0, 0.15 * vol);
+      playNoise(ctx, 0, 1.2, 320, 0.12 * vol, 'lowpass');
       break;
     case 'arise':
-      playTone(ctx, 'sawtooth', 62, 28, 0, 2.8, 0.22 * vol);
-      playTone(ctx, 'sine', 148, 220, 0.15, 1.6, 0.14 * vol);
-      playTone(ctx, 'triangle', 296, 180, 0.4, 1.8, 0.09 * vol);
-      playNoise(ctx, 0.1, 2.2, 420, 0.12 * vol, 'bandpass');
+      playTone(ctx, 'sawtooth', 62, 28, 0, 2.8, 0.20 * vol);
+      playTone(ctx, 'sine', 148, 220, 0.15, 1.6, 0.13 * vol);
+      playNoise(ctx, 0.1, 2.2, 420, 0.11 * vol, 'bandpass');
       break;
     case 'hollow_purple':
-      playTone(ctx, 'sine', 180, 680, 0, 0.65, 0.14 * vol);
-      playTone(ctx, 'sawtooth', 120, 42, 0.62, 1.2, 0.24 * vol);
-      playNoise(ctx, 0.6, 1.0, 650, 0.18 * vol, 'lowpass');
+      playTone(ctx, 'sine', 180, 680, 0, 0.65, 0.12 * vol);
+      playTone(ctx, 'sawtooth', 120, 42, 0.62, 1.2, 0.22 * vol);
       break;
     case 'teleport':
-      playTone(ctx, 'sine', 280, 1320, 0, 0.22, 0.18 * vol);
-      playTone(ctx, 'triangle', 1100, 180, 0.18, 0.28, 0.14 * vol);
-      playNoise(ctx, 0.04, 0.25, 2400, 0.10 * vol, 'highpass');
+      playTone(ctx, 'sine', 280, 1320, 0, 0.22, 0.16 * vol);
+      playTone(ctx, 'triangle', 1100, 180, 0.18, 0.28, 0.13 * vol);
       break;
     case 'thunder':
-      playNoise(ctx, 0, 0.22, 2800, 0.24 * vol, 'highpass');
-      playNoise(ctx, 0.08, 1.6, 220, 0.28 * vol, 'lowpass');
-      playTone(ctx, 'sawtooth', 90, 28, 0.04, 1.4, 0.22 * vol);
+      playNoise(ctx, 0, 0.22, 2800, 0.22 * vol, 'highpass');
+      playNoise(ctx, 0.08, 1.6, 220, 0.24 * vol, 'lowpass');
       break;
     case 'katana':
-      playTone(ctx, 'sine', 2400, 1650, 0, 0.35, 0.12 * vol);
-      playNoise(ctx, 0.02, 0.28, 3200, 0.18 * vol, 'bandpass');
-      playTone(ctx, 'triangle', 640, 140, 0.08, 0.32, 0.16 * vol);
+      playTone(ctx, 'sine', 2400, 1650, 0, 0.35, 0.11 * vol);
+      playNoise(ctx, 0.02, 0.28, 3200, 0.16 * vol, 'bandpass');
       break;
     case 'repulsor':
-      playTone(ctx, 'sine', 420, 1480, 0, 0.28, 0.12 * vol);
-      playTone(ctx, 'sawtooth', 920, 180, 0.24, 0.45, 0.18 * vol);
-      playNoise(ctx, 0.22, 0.35, 1600, 0.12 * vol, 'bandpass');
+      playTone(ctx, 'sine', 420, 1480, 0, 0.28, 0.11 * vol);
+      playTone(ctx, 'sawtooth', 920, 180, 0.24, 0.45, 0.16 * vol);
       break;
     case 'railgun':
-      playNoise(ctx, 0, 0.32, 1800, 0.22 * vol, 'bandpass');
-      playTone(ctx, 'sawtooth', 880, 62, 0, 0.65, 0.24 * vol);
+      playNoise(ctx, 0, 0.32, 1800, 0.20 * vol, 'bandpass');
+      playTone(ctx, 'sawtooth', 880, 62, 0, 0.65, 0.22 * vol);
       break;
     case 'web':
-      playNoise(ctx, 0, 0.14, 3800, 0.16 * vol, 'highpass');
+      playNoise(ctx, 0, 0.14, 3800, 0.15 * vol, 'highpass');
       playTone(ctx, 'sine', 1600, 520, 0, 0.16, 0.10 * vol);
       break;
     case 'kick':
     case 'bass_drop':
-      playTone(ctx, 'sine', 165, 38, 0, 0.52, 0.28 * vol);
-      playNoise(ctx, 0, 0.18, 460, 0.16 * vol, 'lowpass');
+      playTone(ctx, 'sine', 165, 38, 0, 0.52, 0.25 * vol);
       break;
     case 'haki':
-      playTone(ctx, 'sawtooth', 110, 42, 0, 1.4, 0.22 * vol);
-      playTone(ctx, 'sine', 220, 198, 0.05, 1.4, 0.14 * vol);
-      playNoise(ctx, 0, 0.85, 900, 0.14 * vol, 'bandpass');
+      playTone(ctx, 'sawtooth', 110, 42, 0, 1.4, 0.20 * vol);
+      playNoise(ctx, 0, 0.85, 900, 0.12 * vol, 'bandpass');
       break;
     case 'shloka':
-      // Resonant sacred temple bell & warm tanpura/Om drone!
-      playTone(ctx, 'sine', 130.81, 130.81, 0, 4.2, 0.14 * vol);
-      playTone(ctx, 'sine', 196.0, 196.0, 0, 4.0, 0.09 * vol);
-      playTone(ctx, 'sine', 523.25, 520, 0, 2.6, 0.14 * vol);
-      playTone(ctx, 'triangle', 1046.5, 1030, 0, 1.6, 0.06 * vol);
+      playTone(ctx, 'sine', 130.81, 130.81, 0, 4.0, 0.12 * vol);
+      playTone(ctx, 'sine', 523.25, 520, 0, 2.4, 0.12 * vol);
       break;
     case 'bell':
-      playTone(ctx, 'sine', 587.33, 585, 0, 2.2, 0.16 * vol);
-      playTone(ctx, 'triangle', 1174.66, 1170, 0, 1.4, 0.07 * vol);
+      playTone(ctx, 'sine', 587.33, 585, 0, 2.0, 0.14 * vol);
       break;
     case 'crowd_goal':
-      playNoise(ctx, 0, 2.4, 1100, 0.20 * vol, 'bandpass');
+      playNoise(ctx, 0, 2.0, 1100, 0.18 * vol, 'bandpass');
       playTone(ctx, 'triangle', 523, 784, 0.05, 0.28, 0.12 * vol);
-      playTone(ctx, 'triangle', 659, 987, 0.28, 0.36, 0.14 * vol);
       break;
     case 'money':
-      playTone(ctx, 'sine', 1046.5, 1046.5, 0, 0.16, 0.14 * vol);
-      playTone(ctx, 'sine', 1567.98, 1567.98, 0.1, 0.42, 0.16 * vol);
+      playTone(ctx, 'sine', 1046.5, 1046.5, 0, 0.16, 0.13 * vol);
+      playTone(ctx, 'sine', 1567.98, 1567.98, 0.1, 0.42, 0.15 * vol);
       break;
     case 'garba':
       [0, 0.22, 0.44, 0.66].forEach((t, i) => {
-        playTone(ctx, 'triangle', i % 2 === 0 ? 180 : 260, 120, t, 0.16, 0.18 * vol);
-        playNoise(ctx, t, 0.08, 1600, 0.08 * vol, 'bandpass');
+        playTone(ctx, 'triangle', i % 2 === 0 ? 180 : 260, 120, t, 0.16, 0.16 * vol);
       });
       break;
     case 'mic_drop':
-      playTone(ctx, 'sine', 190, 48, 0.1, 0.38, 0.24 * vol);
-      playTone(ctx, 'triangle', 2200, 880, 0, 0.08, 0.09 * vol);
+      playTone(ctx, 'sine', 190, 48, 0.1, 0.38, 0.22 * vol);
       break;
     case 'playful':
-      playTone(ctx, 'sine', 480, 960, 0, 0.16, 0.12 * vol);
-      playTone(ctx, 'sine', 640, 1280, 0.12, 0.18, 0.12 * vol);
+      playTone(ctx, 'sine', 480, 960, 0, 0.16, 0.11 * vol);
       break;
     case 'ocean':
-      playNoise(ctx, 0, 2.4, 520, 0.18 * vol, 'lowpass');
-      playTone(ctx, 'sine', 330, 440, 0.15, 1.4, 0.08 * vol);
+      playNoise(ctx, 0, 2.2, 520, 0.16 * vol, 'lowpass');
       break;
     case 'ice':
-      [880, 1174, 1318, 1760].forEach((f, i) => {
-        playTone(ctx, 'sine', f, f * 1.02, i * 0.08, 0.9, 0.09 * vol);
+      [880, 1174, 1318].forEach((f, i) => {
+        playTone(ctx, 'sine', f, f * 1.02, i * 0.08, 0.85, 0.08 * vol);
       });
-      playNoise(ctx, 0, 1.8, 2200, 0.10 * vol, 'highpass');
       break;
     case 'cello':
-      playTone(ctx, 'sawtooth', 110, 98, 0, 1.8, 0.14 * vol);
-      playTone(ctx, 'sawtooth', 164.81, 146.83, 0.12, 1.8, 0.10 * vol);
+      playTone(ctx, 'sawtooth', 110, 98, 0, 1.8, 0.13 * vol);
       break;
     case 'dragonfire':
-      playNoise(ctx, 0, 2.0, 380, 0.24 * vol, 'lowpass');
-      playTone(ctx, 'sawtooth', 95, 36, 0, 1.5, 0.18 * vol);
+      playNoise(ctx, 0, 2.0, 380, 0.22 * vol, 'lowpass');
+      playTone(ctx, 'sawtooth', 95, 36, 0, 1.5, 0.16 * vol);
       break;
   }
 }
 
-export function speakPowerDialogue(power: CharacterPower, volume = 0.9) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(power.dialogue);
-    utter.lang = power.lang || 'en-US';
-    utter.pitch = power.pitch ?? 1.0;
-    utter.rate = power.rate ?? 1.0;
-    utter.volume = Math.max(0.1, Math.min(1, volume));
-    const voices = synth.getVoices();
-    if (voices.length > 0) {
-      const targetLang = (power.lang || 'en').toLowerCase().slice(0, 2);
-      const match =
-        voices.find((v) => v.lang.toLowerCase() === (power.lang || '').toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(targetLang)) ||
-        voices[0];
-      if (match) utter.voice = match;
-    }
-    synth.speak(utter);
-  } catch {
-    // speechSynthesis blocked or unavailable
-  }
+export function playDomainShatterSFX() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  playNoise(ctx, 0, 0.55, 2800, 0.22, 'highpass');
+  playTone(ctx, 'triangle', 1680, 120, 0, 0.72, 0.16);
+  playTone(ctx, 'sine', 220, 52, 0.05, 0.85, 0.18);
 }
 
-let ytPowerHost: HTMLDivElement | null = null;
-let ytPowerTimer: number | null = null;
+// ─── Reusable Official YouTube IFrame API Player (FRAME-SYNCED VFX!) ───────
+let ytApiLoaded = false;
+let ytApiReadyCallbacks: Array<() => void> = [];
+let ytPlayer: any = null;
+let ytPlayerReady = false;
+let ytStopTimer: number | null = null;
+let ytSyncFired = false;
+let pendingOnStart: (() => void) | null = null;
+let pendingSyncFallbackTimer: number | null = null;
+let activePlayerDiv: HTMLDivElement | null = null;
 
-export function stopPowerYouTubeAudio() {
-  if (ytPowerTimer !== null) {
-    window.clearTimeout(ytPowerTimer);
-    ytPowerTimer = null;
-  }
-  if (ytPowerHost && ytPowerHost.parentNode) {
-    ytPowerHost.parentNode.removeChild(ytPowerHost);
-  }
-  ytPowerHost = null;
-}
-
-function playPowerYouTubeAudio(videoId: string, durationMs = 26000) {
-  if (typeof document === 'undefined' || !videoId) return;
-  stopPowerYouTubeAudio();
-  const host = document.createElement('div');
-  host.setAttribute('aria-hidden', 'true');
-  host.style.position = 'fixed';
-  host.style.left = '-9999px';
-  host.style.top = '-9999px';
-  host.style.width = '200px';
-  host.style.height = '120px';
-  host.style.opacity = '0.001';
-  host.style.pointerEvents = 'none';
-  const origin = encodeURIComponent(window.location.origin);
-  const iframe = document.createElement('iframe');
-  iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&controls=0&playsinline=1&rel=0&enablejsapi=1&origin=${origin}`;
-  iframe.width = '200';
-  iframe.height = '120';
-  iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-  iframe.style.border = '0';
-  host.appendChild(iframe);
-  document.body.appendChild(host);
-  ytPowerHost = host;
-  ytPowerTimer = window.setTimeout(() => {
-    stopPowerYouTubeAudio();
-  }, durationMs);
-}
-
-export function triggerPowerAudio(power: CharacterPower, distanceMeters = 0) {
-  const attenuation = distanceMeters <= 8 ? 1 : Math.max(0.18, 1 - distanceMeters / 85);
-  if (attenuation <= 0.18 && distanceMeters > 65) return;
-  try { window.speechSynthesis?.cancel(); } catch {}
-  if (power.youtubeId) {
-    // Play the REAL human / anime / movie voice directly from YouTube (ZERO AI speechSynthesis!)
-    playPowerSFX(power.sfx, attenuation * 0.25);
-    playPowerYouTubeAudio(power.youtubeId, power.youtubeDurationMs || Math.max(12000, Math.min(24000, power.durationMs + 6000)));
+function ensureYTApi(cb: () => void) {
+  if (typeof window === 'undefined') return;
+  if ((window as any).YT?.Player) {
+    cb();
     return;
   }
+  ytApiReadyCallbacks.push(cb);
+  if (ytApiLoaded) return;
+  ytApiLoaded = true;
+  const prev = (window as any).onYouTubeIframeAPIReady;
+  (window as any).onYouTubeIframeAPIReady = () => {
+    prev?.();
+    const list = ytApiReadyCallbacks;
+    ytApiReadyCallbacks = [];
+    list.forEach((fn) => fn());
+  };
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.async = true;
+  document.head.appendChild(s);
+}
+
+function firePendingSyncOnce() {
+  if (ytSyncFired) return;
+  ytSyncFired = true;
+  if (pendingSyncFallbackTimer !== null) {
+    window.clearTimeout(pendingSyncFallbackTimer);
+    pendingSyncFallbackTimer = null;
+  }
+  const fn = pendingOnStart;
+  pendingOnStart = null;
+  fn?.();
+}
+
+function ensurePersistentPlayer(onReady: (player: any) => void) {
+  if (ytPlayer && ytPlayerReady) {
+    onReady(ytPlayer);
+    return;
+  }
+  ensureYTApi(() => {
+    if (ytPlayer && ytPlayerReady) {
+      onReady(ytPlayer);
+      return;
+    }
+    if (!activePlayerDiv) {
+      activePlayerDiv = document.createElement('div');
+      activePlayerDiv.id = 'nw-power-yt-host';
+      activePlayerDiv.setAttribute('aria-hidden', 'true');
+      activePlayerDiv.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:200px;height:120px;opacity:0.001;pointer-events:none;';
+      document.body.appendChild(activePlayerDiv);
+    }
+    const inner = document.createElement('div');
+    inner.id = `nw-power-yt-${Date.now()}`;
+    activePlayerDiv.innerHTML = '';
+    activePlayerDiv.appendChild(inner);
+    ytPlayer = new (window as any).YT.Player(inner.id, {
+      height: '120',
+      width: '200',
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        playsinline: 1,
+        rel: 0,
+        modestbranding: 1,
+        origin: window.location.origin,
+      },
+      events: {
+        onReady: () => {
+          ytPlayerReady = true;
+          onReady(ytPlayer);
+        },
+        onStateChange: (ev: any) => {
+          // 1 === YT.PlayerState.PLAYING -> FIRE VFX & ANIMATION EXACTLY WHEN REAL AUDIO STARTS!
+          if (ev?.data === 1) {
+            firePendingSyncOnce();
+          }
+        },
+        onError: () => {
+          firePendingSyncOnce();
+        },
+      },
+    });
+  });
+}
+
+/** Pre-warms the reusable YouTube player right on mount so first power click is lightning fast! */
+export function prewarmPowerAudio() {
+  ensurePersistentPlayer(() => {});
+}
+
+export function stopPowerYouTubeAudio() {
+  if (ytStopTimer !== null) {
+    window.clearTimeout(ytStopTimer);
+    ytStopTimer = null;
+  }
+  if (pendingSyncFallbackTimer !== null) {
+    window.clearTimeout(pendingSyncFallbackTimer);
+    pendingSyncFallbackTimer = null;
+  }
+  pendingOnStart = null;
+  try {
+    if (ytPlayer && ytPlayerReady && typeof ytPlayer.stopVideo === 'function') {
+      ytPlayer.stopVideo();
+    }
+  } catch {}
+}
+
+/**
+ * Plays the REAL YouTube voice/sound clip via persistent YT.Player and invokes `onVisualStart`
+ * THE EXACT MILLISECOND the real audio begins playing (eliminating late/desynced voices!).
+ */
+export function triggerPowerAudio(
+  power: CharacterPower,
+  distanceMeters = 0,
+  onVisualStart?: () => void
+) {
+  const attenuation = distanceMeters <= 8 ? 1 : Math.max(0.18, 1 - distanceMeters / 85);
+  try { window.speechSynthesis?.cancel(); } catch {}
+
+  if (attenuation <= 0.18 && distanceMeters > 65) {
+    onVisualStart?.();
+    return;
+  }
+
+  if (!power.youtubeId) {
+    stopPowerYouTubeAudio();
+    playPowerSFX(power.sfx, attenuation);
+    onVisualStart?.();
+    return;
+  }
+
+  // Stop previous clip and register exact playback-synced visual trigger!
   stopPowerYouTubeAudio();
-  // Clean cinematic SFX only — no robotic AI voice!
-  playPowerSFX(power.sfx, attenuation);
+  ytSyncFired = false;
+  pendingOnStart = onVisualStart || null;
+
+  // Hard fallback after 1.6s so visuals never hang if YouTube blocks autoplay or fails
+  pendingSyncFallbackTimer = window.setTimeout(() => {
+    firePendingSyncOnce();
+  }, 1600);
+
+  const volPct = Math.round(Math.max(15, Math.min(100, attenuation * 92)));
+  const maxDurMs = power.youtubeDurationMs || Math.max(12000, Math.min(24000, power.durationMs + 4000));
+
+  ensurePersistentPlayer((player) => {
+    try {
+      player.unMute?.();
+      player.setVolume?.(volPct);
+      player.loadVideoById({
+        videoId: power.youtubeId,
+        startSeconds: 0,
+      });
+      ytStopTimer = window.setTimeout(() => {
+        stopPowerYouTubeAudio();
+      }, maxDurMs);
+    } catch {
+      firePendingSyncOnce();
+    }
+  });
 }

@@ -285,6 +285,15 @@ export class RealtimeSyncSocket implements RTSocketLike {
       if (p.from === this.id) return; // already played instantaneously locally
       this.fire('power_action', p);
     });
+
+    // 7) Watch active Domain Expansion dimensions across the world!
+    const domainsRef = ref(rtdb, 'domains');
+    this.refs.push(domainsRef);
+    onValue(domainsRef, (snap) => {
+      const val = snap.val() || {};
+      const list = Object.values(val).filter((d: any) => d && d.casterId && d.powerId);
+      this.fire('domains_updated', list);
+    });
   }
 
   emit(event: string, data: any = {}, cb?: (res?: any) => void) {
@@ -525,6 +534,32 @@ export class RealtimeSyncSocket implements RTSocketLike {
       return;
     }
 
+    // Active Domain Expansion dimension open / release (auto-cleared on caster disconnect!)
+    if (event === 'domain_open') {
+      const domRef = ref(rtdb, `domains/${this.id}`);
+      const payload = {
+        casterId: this.id,
+        casterName: this.user?.display_name || 'Caster',
+        styleId: String(data.styleId || ''),
+        powerId: String(data.powerId || ''),
+        x: Number(data.x) || 0,
+        y: Number(data.y) || 0,
+        z: Number(data.z) || 0,
+        radius: Number(data.radius) || 16,
+        color: String(data.color || '#38bdf8'),
+        secondaryColor: String(data.secondaryColor || '#6366f1'),
+        startedAt: Date.now(),
+      };
+      set(domRef, payload).catch(() => {});
+      onDisconnect(domRef).remove().catch(() => {});
+      return;
+    }
+
+    if (event === 'domain_release') {
+      remove(ref(rtdb, `domains/${this.id}`)).catch(() => {});
+      return;
+    }
+
     // Real-time WhatsApp chat messages over RTDB!
     if (event === 'chat_message') {
       const convId = data.conversationId || 'region-plaza-1';
@@ -566,6 +601,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
       }
     }
     remove(ref(rtdb, `presence/${this.id}`)).catch(() => {});
+    remove(ref(rtdb, `domains/${this.id}`)).catch(() => {});
     remove(ref(rtdb, `invites/${this.id}`)).catch(() => {});
     remove(ref(rtdb, `signals/${this.id}`)).catch(() => {});
     this.refs.forEach((r) => off(r));

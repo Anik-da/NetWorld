@@ -37,7 +37,8 @@ import DJQueueModal from '@/components/ui/DJQueueModal';
 import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { canUserUseCharacter, type CharacterPreset } from '@/lib/characters';
 import { getCharacterPowers, findCharacterPower, type CharacterPower } from '@/lib/characterPowers';
-import { triggerPowerAudio } from '@/lib/powerAudio';
+import { triggerPowerAudio, prewarmPowerAudio, playDomainShatterSFX } from '@/lib/powerAudio';
+import type { ActiveDomainInfo } from '@/components/3d/PowerVFX';
 import type { WorldManager } from '@/world/WorldManager';
 import type { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
@@ -88,6 +89,7 @@ export default function World() {
   const [showEmotes, setShowEmotes] = useState(false);
   const [showPowers, setShowPowers] = useState(false);
   const [activeDialogue, setActiveDialogue] = useState<{ name: string; icon: string; text: string; color: string } | null>(null);
+  const [activeDomains, setActiveDomains] = useState<ActiveDomainInfo[]>([]);
   const dialogueTimerRef = useRef<number | null>(null);
   const myPowers = getCharacterPowers(user?.avatar_style);
   const [showCircleMenu, setShowCircleMenu] = useState(false);
@@ -118,6 +120,7 @@ export default function World() {
 
   useEffect(() => {
     ambientRef.current = new AmbientAudio();
+    prewarmPowerAudio();
     const onLock = (e: Event) => setPointerLocked(Boolean((e as CustomEvent<boolean>).detail));
     const onIsland = (e: Event) => {
       const type = (e as CustomEvent<IslandAudioType>).detail;
@@ -248,24 +251,35 @@ export default function World() {
         setCircleInviteIn(data);
         toast({ title: `${data.fromName} invited you`, description: `Join "${data.circleName}" circle!`, variant: 'default' });
       });
+      sock.off('domains_updated');
+      sock.on('domains_updated', (list: ActiveDomainInfo[]) => {
+        const clean = Array.isArray(list) ? list : [];
+        setActiveDomains((prev) => {
+          if (prev.length > clean.length) playDomainShatterSFX();
+          return clean;
+        });
+        window.dispatchEvent(new CustomEvent('nw-domains-updated', { detail: clean }));
+      });
       sock.off('power_action');
       sock.on('power_action', (p: { from?: string; fromName?: string; powerId: string; x: number; y: number; z: number; yaw: number }) => {
         const entry = findCharacterPower(p.powerId);
         if (!entry) return;
         const { power } = entry;
-        window.dispatchEvent(
-          new CustomEvent('nw-power-action', {
-            detail: { powerId: p.powerId, x: p.x, y: p.y, z: p.z, yaw: p.yaw, socketId: p.from, isLocal: false },
-          })
-        );
         const myPos = wmRef.current?.getState().position;
         const dist = myPos ? Math.hypot(p.x - myPos.x, p.z - myPos.z) : 0;
-        triggerPowerAudio(power, dist);
-        if (dist < 42) {
-          setActiveDialogue({ name: p.fromName || 'Hero', icon: power.icon, text: power.dialogue, color: power.color });
-          if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
-          dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5200, power.durationMs));
-        }
+        // Fire remote VFX & dialogue banner THE EXACT MILLISECOND the real YouTube audio begins playing!
+        triggerPowerAudio(power, dist, () => {
+          window.dispatchEvent(
+            new CustomEvent('nw-power-action', {
+              detail: { powerId: p.powerId, x: p.x, y: p.y, z: p.z, yaw: p.yaw, socketId: p.from, isLocal: false },
+            })
+          );
+          if (dist < 42) {
+            setActiveDialogue({ name: p.fromName || 'Hero', icon: power.icon, text: power.dialogue, color: power.color });
+            if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
+            dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5600, power.durationMs));
+          }
+        });
       });
       stageMgrRef.current?.destroy();
       stageMgrRef.current = new StageBroadcastManager(sock, {
@@ -392,6 +406,11 @@ export default function World() {
     }
   }
 
+  function releaseMyDomain() {
+    wmRef.current?.getSocket()?.emit('domain_release');
+    playDomainShatterSFX();
+  }
+
   function triggerPower(power: CharacterPower) {
     const wm = wmRef.current;
     const st = wm?.getState();
@@ -400,41 +419,63 @@ export default function World() {
     const mySockId = st?.me?.socketId || 'local-me';
     setShowPowers(false);
     setShowEmotes(false);
-    wm?.triggerGesture(power.anim);
-    setTimeout(() => {
-      if (wmRef.current?.getState().animation === power.anim) {
-        wmRef.current?.triggerGesture('idle');
+
+    const launchVisualsAndSync = () => {
+      wm?.triggerGesture(power.anim);
+      setTimeout(() => {
+        if (wmRef.current?.getState().animation === power.anim) {
+          wmRef.current?.triggerGesture('idle');
+        }
+      }, Math.min(5200, power.durationMs));
+      window.dispatchEvent(
+        new CustomEvent('nw-power-action', {
+          detail: { powerId: power.id, x: pos.x, y: pos.y, z: pos.z, yaw, socketId: mySockId, isLocal: true },
+        })
+      );
+      setActiveDialogue({ name: user?.display_name || 'You', icon: power.icon, text: power.dialogue, color: power.color });
+      if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
+      dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5600, power.durationMs));
+      // Persistent dimension-trapping Domain Expansion until the caster releases it!
+      if (power.vfx === 'domain' || power.vfx === 'shrine') {
+        wm?.getSocket()?.emit('domain_open', {
+          styleId: user?.avatar_style || '',
+          powerId: power.id,
+          x: pos.x,
+          y: pos.y,
+          z: pos.z,
+          radius: 16,
+          color: power.color,
+          secondaryColor: power.secondaryColor || power.color,
+        });
       }
-    }, Math.min(4200, power.durationMs));
-    // Spawn local 3D VFX + handle teleport
-    window.dispatchEvent(
-      new CustomEvent('nw-power-action', {
-        detail: { powerId: power.id, x: pos.x, y: pos.y, z: pos.z, yaw, socketId: mySockId, isLocal: true },
-      })
-    );
-    // Play signature SFX & spoken dialogue locally
-    triggerPowerAudio(power, 0);
-    // Floating dialogue subtitle banner
-    setActiveDialogue({ name: user?.display_name || 'You', icon: power.icon, text: power.dialogue, color: power.color });
-    if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
-    dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5200, power.durationMs));
-    // Broadcast in real time to ALL friends in the world!
-    wm?.getSocket()?.emit('power_action', {
-      styleId: user?.avatar_style || '',
-      powerId: power.id,
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-      yaw,
-    });
+      // Broadcast in real time to ALL friends in the world!
+      wm?.getSocket()?.emit('power_action', {
+        styleId: user?.avatar_style || '',
+        powerId: power.id,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        yaw,
+      });
+    };
+
+    // Frame-synced: fires VFX, Domain Expansion & animation THE EXACT MILLISECOND the real audio starts!
+    triggerPowerAudio(power, 0, launchVisualsAndSync);
   }
 
-  // Instant hotkeys 1–4 for unique character signature powers!
+  // Instant hotkeys 1–4 for unique character signature powers + X to release your Domain!
   useEffect(() => {
     const onPowerHotkey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) return;
       if (!e.key || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === 'x') {
+        const mySock = wmRef.current?.getSocket()?.id;
+        if (mySock && activeDomains.some((d) => d.casterId === mySock)) {
+          releaseMyDomain();
+        }
+        return;
+      }
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx === -1) return;
       const list = getCharacterPowers(useStore.getState().user?.avatar_style);
@@ -1067,6 +1108,41 @@ export default function World() {
           </div>
         </div>
       )}
+
+      {/* Active Domain Expansion Dimension Banner & Caster Release Control! */}
+      {(() => {
+        const mySock = wmRef.current?.getSocket()?.id;
+        const myPos = wmRef.current?.getState().position;
+        const myDom = activeDomains.find((d) => d.casterId === mySock);
+        const trappedDom = !myDom && myPos
+          ? activeDomains.find((d) => Math.hypot(myPos.x - d.x, myPos.z - d.z) <= (d.radius || 16))
+          : undefined;
+        if (myDom) {
+          return (
+            <div className="fixed top-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-4 py-2 rounded-2xl border border-red-400/60 bg-slate-950/92 backdrop-blur-xl shadow-2xl pointer-events-auto">
+              <span className="text-xs font-semibold text-amber-200">
+                🌌 Your Domain Expansion is Active ({myDom.powerId.replace(/_/g, ' ')})
+              </span>
+              <button
+                onClick={releaseMyDomain}
+                className="px-3 py-1 rounded-xl bg-red-500 hover:bg-red-400 text-white text-xs font-bold shadow transition"
+              >
+                ⛔ Release Domain [X]
+              </button>
+            </div>
+          );
+        }
+        if (trappedDom) {
+          return (
+            <div className="fixed top-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-2xl border border-purple-400/60 bg-slate-950/92 backdrop-blur-xl shadow-2xl pointer-events-none">
+              <span className="text-xs font-semibold text-purple-200">
+                🌀 Trapped in {trappedDom.casterName}&apos;s Domain — cannot leave until released
+              </span>
+            </div>
+          );
+        }
+        return null;
+      })()}
 
       {/* Live Signature Power Dialogue Subtitle Banner */}
       {activeDialogue && (
