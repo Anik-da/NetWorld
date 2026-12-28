@@ -116,10 +116,28 @@ export default function World() {
   const [stagePresenter, setStagePresenter] = useState<StagePresenterInfo | null>(null);
   const [stageFullscreen, setStageFullscreen] = useState(false);
   const [stageCrispOverlay, setStageCrispOverlay] = useState(true);
+  const [stageAudioMuted, setStageAudioMuted] = useState(false);
   const hdVideoRef = useRef<HTMLVideoElement | null>(null);
   const stageInlineVideoRef = useRef<HTMLVideoElement | null>(null);
   const stageInlineBoxRef = useRef<HTMLDivElement | null>(null);
+  const stageRemoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeStageStream = stageStream || remoteStageStream;
+
+  // Keep viewer screen-share audio unmuted & synced (never echo the presenter's own screen back to them!)
+  useEffect(() => {
+    lkStageRef.current?.setRemoteAudioMuted(stageAudioMuted || Boolean(stageStream));
+    const el = stageRemoteAudioRef.current;
+    if (!el) return;
+    const audioTracks = !stageStream && remoteStageStream ? remoteStageStream.getAudioTracks() : [];
+    if (audioTracks.length > 0) {
+      el.srcObject = new MediaStream(audioTracks);
+      el.muted = stageAudioMuted;
+      el.volume = 1.0;
+      if (!stageAudioMuted) el.play().catch(() => {});
+    } else {
+      el.srcObject = null;
+    }
+  }, [remoteStageStream, stageStream, stageAudioMuted]);
 
   useEffect(() => {
     if (hdVideoRef.current && stageFullscreen && activeStageStream) {
@@ -393,7 +411,11 @@ export default function World() {
         const ms = await lkStageRef.current.setScreenShareEnabled(true);
         if (ms) {
           setStageStream(ms);
-          toast({ title: 'Broadcasting HD Screen via LiveKit!', description: 'Everyone can click Watch Stage.', variant: 'success' });
+          toast({
+            title: 'Broadcasting HD Screen + Sound!',
+            description: 'Tip: tick "Share tab/system audio" in the picker so everyone hears it.',
+            variant: 'success',
+          });
           return;
         }
       }
@@ -405,7 +427,11 @@ export default function World() {
           height: { ideal: 1440, max: 2160 },
           frameRate: { ideal: 30, max: 60 },
         },
-        audio: false,
+        audio: {
+          autoGainControl: false,
+          echoCancellation: false,
+          noiseSuppression: false,
+        },
       });
       const track = ds.getVideoTracks()[0];
       if ('contentHint' in track) track.contentHint = 'detail';
@@ -416,7 +442,11 @@ export default function World() {
       setStageStream(ds);
       const viewers = (useStore.getState().remoteUsers || []).map((u) => u.socketId);
       void stageMgrRef.current?.startPresenting(ds, viewers);
-      toast({ title: 'Broadcasting HD Screen to ALL users!', description: 'Everyone can click View Stage to watch.', variant: 'success' });
+      toast({
+        title: 'Broadcasting HD Screen + Sound!',
+        description: 'Tip: tick "Share tab/system audio" in the picker so everyone hears it.',
+        variant: 'success',
+      });
     } catch {
       // cancelled
     }
@@ -886,9 +916,26 @@ export default function World() {
         </div>
       )}
 
-      {/* Quick Full-HD & Crisp-Display controls whenever a screen share is active! */}
+      {/* Dedicated P2P viewer audio element (LiveKit screen-share audio plays through LiveKitStageClient) */}
+      <audio ref={stageRemoteAudioRef} autoPlay playsInline className="hidden" />
+
+      {/* Quick Full-HD, Crisp-Display & Screen Sound controls whenever a screen share is active! */}
       {activeStageStream && !stageFullscreen && (
         <div className="fixed top-20 right-5 z-30 flex items-center gap-2 pointer-events-auto">
+          {remoteStageStream && !stageStream && (
+            <button
+              onClick={() => setStageAudioMuted((v) => !v)}
+              title={stageAudioMuted ? 'Unmute screen audio' : 'Mute screen audio'}
+              className={`px-3 py-2 rounded-2xl border backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-medium transition ${
+                stageAudioMuted
+                  ? 'border-white/15 bg-slate-950/92 text-slate-300 hover:bg-white/15'
+                  : 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
+              }`}
+            >
+              {stageAudioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              <span>{stageAudioMuted ? 'Sound Off' : 'Sound On'}</span>
+            </button>
+          )}
           {cameraMode === 'stage' && (
             <button
               onClick={() => setStageCrispOverlay((v) => !v)}

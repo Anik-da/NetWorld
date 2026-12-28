@@ -222,9 +222,24 @@ export class LiveKitCircleClient {
 export class LiveKitStageClient {
   private room: Room | null = null;
   private onRemoteScreen: (stream: MediaStream | null, presenterName: string | null) => void;
+  private remoteAudioEls = new Map<string, HTMLMediaElement>();
+  private audioHost: HTMLDivElement;
+  private remoteAudioMuted = false;
 
   constructor(onRemoteScreen: (stream: MediaStream | null, presenterName: string | null) => void) {
     this.onRemoteScreen = onRemoteScreen;
+    this.audioHost = document.createElement('div');
+    this.audioHost.id = 'nw-livekit-stage-audio';
+    this.audioHost.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;';
+    document.body.appendChild(this.audioHost);
+  }
+
+  setRemoteAudioMuted(muted: boolean) {
+    this.remoteAudioMuted = muted;
+    this.remoteAudioEls.forEach((el) => {
+      el.muted = muted;
+      if (!muted) void el.play().catch(() => {});
+    });
   }
 
   async connect(identity: string, name: string): Promise<boolean> {
@@ -238,12 +253,30 @@ export class LiveKitStageClient {
       if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
         const ms = new MediaStream([track.mediaStreamTrack]);
         this.onRemoteScreen(ms, participant.name || participant.identity);
+      } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
+        const el = track.attach();
+        el.autoplay = true;
+        el.muted = this.remoteAudioMuted;
+        (el as HTMLMediaElement).volume = 1.0;
+        const key = `${participant.identity}-stage-audio`;
+        this.remoteAudioEls.get(key)?.remove();
+        this.remoteAudioEls.set(key, el);
+        this.audioHost.appendChild(el);
+        void el.play().catch(() => {});
       }
     });
 
-    room.on(RoomEvent.TrackUnsubscribed, (_track: RemoteTrack, pub) => {
+    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
       if (pub.source === Track.Source.ScreenShare) {
         this.onRemoteScreen(null, null);
+      } else if (pub.source === Track.Source.ScreenShareAudio) {
+        const key = `${participant.identity}-stage-audio`;
+        const el = this.remoteAudioEls.get(key);
+        if (el) {
+          track.detach(el);
+          el.remove();
+          this.remoteAudioEls.delete(key);
+        }
       }
     });
 
@@ -260,7 +293,12 @@ export class LiveKitStageClient {
         {
           resolution: { width: 2560, height: 1440, frameRate: 30 },
           contentHint: 'detail',
-          audio: false,
+          // Capture clean stereo tab/system audio without voice-call noise gating!
+          audio: {
+            autoGainControl: false,
+            echoCancellation: false,
+            noiseSuppression: false,
+          },
         },
         {
           // Force native crisp 2K/HD text encoding (no simulcast downgrade / mushy pixels!)
@@ -284,9 +322,12 @@ export class LiveKitStageClient {
   }
 
   async destroy() {
+    this.remoteAudioEls.forEach((el) => el.remove());
+    this.remoteAudioEls.clear();
     if (this.room) {
       await this.room.disconnect().catch(() => {});
       this.room = null;
     }
+    this.audioHost.remove();
   }
 }
