@@ -132,6 +132,8 @@ const _reflSphere = new THREE.Sphere();
 const _reflFrustum = new THREE.Frustum();
 const _reflProjScreen = new THREE.Matrix4();
 const _reflCullDistSq = 78 * 78;
+const _reflLastCamPos = new THREE.Vector3();
+const _reflLastCamQuat = new THREE.Quaternion();
 
 export function createPlanarReflectivePool(
   geometry: THREE.BufferGeometry,
@@ -152,10 +154,15 @@ export function createPlanarReflectivePool(
   reflector.rotation.x = -Math.PI / 2;
   reflector.position.y = 0;
 
-  // Wrap Reflector's expensive full-scene onBeforeRender pass with recursion + distance + frustum guards
+  // Wrap Reflector's expensive full-scene onBeforeRender pass with recursion + distance + frustum + smart rate guards
   const origBeforeRender = reflector.onBeforeRender;
   geometry.computeBoundingSphere();
   const radius = geometry.boundingSphere?.radius ?? 8;
+  let lastRenderMs = 0;
+  let hasRenderedOnce = false;
+  const lastCamPos = _reflLastCamPos.clone();
+  const lastCamQuat = _reflLastCamQuat.clone();
+
   reflector.onBeforeRender = function (renderer, scene, camera, geo, mat, grp) {
     if (_inReflectorPass) return;
     reflector.getWorldPosition(_reflWorldPos);
@@ -165,9 +172,21 @@ export function createPlanarReflectivePool(
     _reflSphere.set(_reflWorldPos, radius + 2.0);
     if (!_reflFrustum.intersectsSphere(_reflSphere)) return;
 
+    const now = performance.now();
+    const camMoved =
+      camera.position.distanceToSquared(lastCamPos) > 0.0064 ||
+      1.0 - Math.abs(camera.quaternion.dot(lastCamQuat)) > 0.0001;
+    // Moving/orbiting => refresh reflection at ~30Hz; completely stationary => refresh at ~8Hz (zero visual loss on water!)
+    const minInterval = camMoved ? 32 : 125;
+    if (hasRenderedOnce && now - lastRenderMs < minInterval) return;
+
     _inReflectorPass = true;
     try {
       origBeforeRender.call(reflector, renderer, scene, camera, geo, mat, grp);
+      lastRenderMs = now;
+      hasRenderedOnce = true;
+      lastCamPos.copy(camera.position);
+      lastCamQuat.copy(camera.quaternion);
     } finally {
       _inReflectorPass = false;
     }
@@ -302,7 +321,7 @@ export function createVolumetricMistLayer(uTime: { value: number }): THREE.Mesh 
  * - Grazing Fresnel sky reflection, golden sun specular path & volumetric horizon fog
  */
 export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(1300, 1300, 152, 152);
+  const geo = new THREE.PlaneGeometry(1300, 1300, 112, 112);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: {

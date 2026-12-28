@@ -427,7 +427,8 @@ export default function World3D({
     huddleRing.position.y = 0.06;
     scene.add(huddleRing);
 
-    const getOptimalDPR = () => Math.min(window.devicePixelRatio || 1, 1.5);
+    // Preserve full original 2.0x crispness (drop only the excessive 2.5x bump from 43b67a0)
+    const getOptimalDPR = () => Math.min(window.devicePixelRatio || 1, 2);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(getOptimalDPR());

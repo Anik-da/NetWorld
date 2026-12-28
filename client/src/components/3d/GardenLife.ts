@@ -464,6 +464,11 @@ export function updateGardenLife(
 ) {
   for (let i = 0; i < critters.length; i++) {
     const c = critters[i];
+    if (!c.held && playerPos) {
+      const cdx = c.centerX - playerPos.x;
+      const cdz = c.centerZ - playerPos.z;
+      if (cdx * cdx + cdz * cdz > 90 * 90) continue;
+    }
     const isLandPet = c.kind === 'bunny' || c.kind === 'pup' || c.kind === 'duck';
     const isHappy = elapsed < c.happyUntil;
     const isFleeing = elapsed < c.fleeUntil;
