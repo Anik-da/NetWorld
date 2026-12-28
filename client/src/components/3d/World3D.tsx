@@ -37,7 +37,70 @@ const MOVE_SPEED = 6.2;
 const RUN_SPEED = 11.5;
 const TURN_SPEED = 2.45;
 const AVATAR_RADIUS = 0.42;
+const AVATAR_MIN_SEP = 0.96; // Solid shoulder-to-shoulder avatar separation so players never merge!
 const HUDDLE_RADIUS = 8.5;
+
+type PowerImpactKind = 'knockback' | 'freeze' | 'stun' | 'pull' | 'bounce' | 'domain_slam';
+
+interface PowerImpactSpec {
+  kind: PowerImpactKind;
+  radius: number;
+  force: number;
+  upForce: number;
+  durationMs: number;
+  shake: number;
+  verb: string;
+}
+
+function classifyPowerImpact(power: { id: string; sfx: string; vfx: string; label: string }): PowerImpactSpec {
+  const id = power.id.toLowerCase();
+  if (power.vfx === 'domain' || power.vfx === 'shrine') {
+    return { kind: 'domain_slam', radius: 16, force: 6.5, upForce: 3.4, durationMs: 900, shake: 0.42, verb: 'caught in' };
+  }
+  if (power.sfx === 'ice' || id.includes('elsa') || id.includes('frost') || id.includes('freeze')) {
+    return { kind: 'freeze', radius: 11.5, force: 0, upForce: 0, durationMs: 2600, shake: 0.2, verb: 'frozen by' };
+  }
+  if (
+    power.sfx === 'web' ||
+    id.includes('bind') ||
+    id.includes('thorn') ||
+    id.includes('curse') ||
+    id.includes('trap') ||
+    id.includes('hold')
+  ) {
+    return { kind: 'stun', radius: 11.0, force: 0, upForce: 0, durationMs: 2100, shake: 0.16, verb: 'bound by' };
+  }
+  if (id.includes('blue') || id.includes('vortex') || id.includes('pull') || id.includes('gravity')) {
+    return { kind: 'pull', radius: 13.5, force: 11.5, upForce: 2.2, durationMs: 700, shake: 0.22, verb: 'pulled by' };
+  }
+  if (
+    power.sfx === 'kick' ||
+    power.sfx === 'katana' ||
+    power.sfx === 'thunder' ||
+    power.sfx === 'repulsor' ||
+    power.sfx === 'railgun' ||
+    power.sfx === 'haki' ||
+    power.sfx === 'dragonfire' ||
+    power.sfx === 'bass_drop' ||
+    power.vfx === 'shockwave' ||
+    power.vfx === 'slash' ||
+    power.vfx === 'beam' ||
+    power.vfx === 'lightning' ||
+    power.vfx === 'fire_pillar'
+  ) {
+    const big = power.vfx === 'shockwave' || power.vfx === 'lightning' || power.sfx === 'dragonfire' || power.sfx === 'railgun' || id.includes('purple');
+    return {
+      kind: 'knockback',
+      radius: big ? 13.5 : 10.5,
+      force: big ? 15.5 : 12.2,
+      upForce: big ? 6.2 : 4.6,
+      durationMs: 950,
+      shake: big ? 0.45 : 0.3,
+      verb: 'blasted by',
+    };
+  }
+  return { kind: 'bounce', radius: 11.5, force: 0, upForce: 4.4, durationMs: 850, shake: 0.1, verb: 'hyped by' };
+}
 
 function createGoldenSkyDome(): THREE.Mesh {
   const geo = new THREE.SphereGeometry(320, 36, 22);
@@ -364,11 +427,82 @@ export default function World3D({
     const _scrToCam = new THREE.Vector3();
     const _scrQuat = new THREE.Quaternion();
     const _seenUserIds = new Set<string>();
+    const _remoteMeshes: THREE.Group[] = [];
     const _sharedCircleRingGeo = new THREE.RingGeometry(0.955, 1.0, 64);
     _sharedCircleRingGeo.rotateX(-Math.PI / 2);
     const _sharedCircleDiscGeo = new THREE.CircleGeometry(1, 64);
     _sharedCircleDiscGeo.rotateX(-Math.PI / 2);
     const _sharedCircleWallGeo = new THREE.CylinderGeometry(1, 1, 1.35, 64, 1, true);
+    // Shared geometries for real-time game power impact feedback (ice crystal, bind ring, expanding hit ring)
+    const _iceShellGeo = new THREE.BoxGeometry(1.15, 2.05, 1.15);
+    const _bindRingGeo = new THREE.TorusGeometry(0.68, 0.08, 10, 28);
+    _bindRingGeo.rotateX(Math.PI / 2);
+    const _impactRingGeo = new THREE.RingGeometry(0.55, 0.85, 32);
+    _impactRingGeo.rotateX(-Math.PI / 2);
+    const activeHitRings: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; startedAt: number; maxScale: number }> = [];
+    const spawnHitRing = (x: number, y: number, z: number, colorHex: string | number, maxScale = 3.2) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const m = new THREE.Mesh(_impactRingGeo, mat);
+      m.position.set(x, y + 0.1, z);
+      scene.add(m);
+      activeHitRings.push({ mesh: m, mat, startedAt: performance.now(), maxScale });
+    };
+    const applyVisualStatusToMesh = (mesh: THREE.Group, kind: PowerImpactKind, colorHex: string, durMs: number) => {
+      const nowMs = performance.now();
+      const ud = mesh.userData;
+      ud.hitShakeUntil = Math.max(ud.hitShakeUntil || 0, nowMs + Math.min(850, durMs));
+      ud.hitHopStart = nowMs;
+      ud.hitHopPeak = kind === 'knockback' || kind === 'domain_slam' ? 1.15 : kind === 'bounce' ? 0.85 : 0.0;
+      if (kind === 'freeze') {
+        ud.frozenUntil = Math.max(ud.frozenUntil || 0, nowMs + durMs);
+        if (!ud.iceShell) {
+          const imat = new THREE.MeshStandardMaterial({
+            color: 0xbae6fd,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 0.35,
+            transparent: true,
+            opacity: 0.48,
+            roughness: 0.12,
+            metalness: 0.25,
+          });
+          const shell = new THREE.Mesh(_iceShellGeo, imat);
+          shell.position.set(0, 1.0, 0);
+          mesh.add(shell);
+          ud.iceShell = shell;
+        }
+        ud.iceShell.visible = true;
+      } else if (kind === 'stun') {
+        ud.stunnedUntil = Math.max(ud.stunnedUntil || 0, nowMs + durMs);
+        if (!ud.bindRing) {
+          const bmat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+          const ring = new THREE.Mesh(_bindRingGeo, bmat);
+          ring.position.set(0, 0.95, 0);
+          mesh.add(ring);
+          ud.bindRing = ring;
+        } else {
+          ((ud.bindRing as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(colorHex);
+        }
+        ud.bindRing.visible = true;
+      }
+      spawnHitRing(mesh.position.x, mesh.position.y, mesh.position.z, colorHex, kind === 'knockback' ? 3.8 : 2.6);
+    };
+    // Real-time local player game physics state (knockback velocity, vertical launch hop, freeze/stun, camera shake!)
+    const combat = {
+      vx: 0,
+      vz: 0,
+      vy: 0,
+      airY: 0,
+      frozenUntil: 0,
+      stunnedUntil: 0,
+      immuneUntil: 0,
+      shakeMag: 0,
+    };
 
     // Pre-allocated color pairs for smooth Party-Island-ONLY Night Concert transition!
     const dayFogCol = new THREE.Color('#c4b49f');
@@ -863,6 +997,7 @@ export default function World3D({
         z?: number;
         yaw?: number;
         socketId?: string;
+        fromName?: string;
         isLocal?: boolean;
       }>).detail;
       if (!detail?.powerId) return;
@@ -875,6 +1010,75 @@ export default function World3D({
       const oz = detail.z ?? stNow.position.z;
       const oyaw = detail.yaw ?? stNow.rotation.y;
       powerVFX.spawn(power, new THREE.Vector3(ox, oy, oz), oyaw, detail.socketId);
+
+      const impact = classifyPowerImpact(power);
+      const myPosNow = stNow.position || { x: 0, y: 0, z: 14 };
+      const nowMs = performance.now();
+
+      // Instant zero-latency visual hit reactions on nearby OTHER avatars & DJ Solaris!
+      const casterSock = detail.socketId || (detail.isLocal ? stNow.me?.socketId || 'local-me' : '');
+      avatarMeshesRef.current.forEach((m, sid) => {
+        if (sid === casterSock) return;
+        const d = Math.hypot(m.position.x - ox, m.position.z - oz);
+        if (d <= impact.radius) {
+          applyVisualStatusToMesh(m, impact.kind, power.color, impact.durationMs);
+        }
+      });
+      if (djAvatar && djPos) {
+        const dDj = Math.hypot(djPos.x - ox, djPos.z - oz);
+        if (dDj <= impact.radius) {
+          applyVisualStatusToMesh(djAvatar, impact.kind, power.color, impact.durationMs);
+        }
+      }
+
+      // Real-time physical GAME EFFECT on the local player when struck by another player's power!
+      if (!detail.isLocal && !activeSeatRef.current) {
+        const dx = myPosNow.x - ox;
+        const dz = myPosNow.z - oz;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= impact.radius) {
+          combat.shakeMag = Math.max(combat.shakeMag, impact.shake * Math.max(0.35, 1 - dist / (impact.radius + 4)));
+          const myMesh = stNow.me?.socketId ? avatarMeshesRef.current.get(stNow.me.socketId) : avatarMeshesRef.current.get('local-me');
+          if (myMesh) applyVisualStatusToMesh(myMesh, impact.kind, power.color, impact.durationMs);
+
+          if (nowMs >= combat.immuneUntil) {
+            const nx = dist > 0.05 ? dx / dist : Math.sin(oyaw);
+            const nz = dist > 0.05 ? dz / dist : Math.cos(oyaw);
+            if (impact.kind === 'knockback' || impact.kind === 'domain_slam') {
+              const falloff = Math.max(0.45, 1 - dist / (impact.radius + 2));
+              combat.vx += nx * impact.force * falloff;
+              combat.vz += nz * impact.force * falloff;
+              combat.vy = Math.max(combat.vy, impact.upForce * falloff);
+              combat.immuneUntil = nowMs + 850;
+            } else if (impact.kind === 'pull') {
+              combat.vx += -nx * impact.force;
+              combat.vz += -nz * impact.force;
+              combat.vy = Math.max(combat.vy, impact.upForce);
+              combat.immuneUntil = nowMs + 750;
+            } else if (impact.kind === 'freeze') {
+              combat.frozenUntil = Math.max(combat.frozenUntil, nowMs + impact.durationMs);
+              combat.immuneUntil = nowMs + 1000;
+            } else if (impact.kind === 'stun') {
+              combat.stunnedUntil = Math.max(combat.stunnedUntil, nowMs + impact.durationMs);
+              combat.immuneUntil = nowMs + 950;
+            } else if (impact.kind === 'bounce') {
+              combat.vy = Math.max(combat.vy, impact.upForce);
+            }
+            const who = detail.fromName || 'A player';
+            if (impact.kind !== 'bounce') {
+              toast({
+                title: `${power.icon} ${who} · ${power.label}!`,
+                description: `You were ${impact.verb} their power!`,
+                variant: 'default',
+              });
+            }
+          }
+        }
+      } else if (detail.isLocal) {
+        // Punchy self camera recoil when casting big attacks / ultimates!
+        combat.shakeMag = Math.max(combat.shakeMag, impact.shake * 0.45);
+      }
+
       // Real forward spatial teleport for warp powers (Gojo Limitless Warp, Jinwoo Shadow Exchange, Spider-Man Web Zip, Toji Dash, Messi Dribble!)
       if (detail.isLocal && power.teleportMeters) {
         const dist = power.teleportMeters;
@@ -1043,7 +1247,8 @@ export default function World3D({
       }
 
       let movingNow = false;
-      const speed = (running ? RUN_SPEED : MOVE_SPEED) * dt;
+      const speedMult = now < combat.frozenUntil ? 0.18 : now < combat.stunnedUntil ? 0.14 : 1.0;
+      const speed = (running ? RUN_SPEED : MOVE_SPEED) * speedMult * dt;
       const limit = 210;
       const trappedDomain = powerVFX.getAtmosphereForPosition(pos);
       const canStepTo = (x: number, z: number) => {
@@ -1057,6 +1262,76 @@ export default function World3D({
           !collides(x, z, allCollidersRef.current)
         );
       };
+
+      // Solid avatar-to-avatar separation helper so characters NEVER walk through or merge into each other!
+      const mySock = curState.me?.socketId || 'local-me';
+      const applyAvatarSeparation = () => {
+        if (activeSeatRef.current) return;
+        const others = curState.others || [];
+        for (let iter = 0; iter < 2; iter++) {
+          for (let i = 0; i < others.length; i++) {
+            const o = others[i];
+            if (!o?.position || o.socketId === mySock) continue;
+            if (Math.abs(o.position.y - pos.y) > 1.8) continue;
+            let dx = pos.x - o.position.x;
+            let dz = pos.z - o.position.z;
+            let d = Math.hypot(dx, dz);
+            if (d < AVATAR_MIN_SEP) {
+              if (d < 0.001) {
+                const ang = (i * 2.3999) % (Math.PI * 2);
+                dx = Math.cos(ang);
+                dz = Math.sin(ang);
+                d = 1;
+              }
+              const push = (AVATAR_MIN_SEP - d) * 0.65;
+              const nx = pos.x + (dx / d) * push;
+              const nz = pos.z + (dz / d) * push;
+              if (canStepTo(nx, pos.z)) pos.x = nx;
+              if (canStepTo(pos.x, nz)) pos.z = nz;
+            }
+          }
+          if (djPos && Math.abs(djPos.y - pos.y) < 1.8) {
+            let dx = pos.x - djPos.x;
+            let dz = pos.z - djPos.z;
+            let d = Math.hypot(dx, dz);
+            if (d < AVATAR_MIN_SEP) {
+              if (d < 0.001) { dx = 0; dz = 1; d = 1; }
+              const push = AVATAR_MIN_SEP - d;
+              const nx = pos.x + (dx / d) * push;
+              const nz = pos.z + (dz / d) * push;
+              if (canStepTo(nx, pos.z)) pos.x = nx;
+              if (canStepTo(pos.x, nz)) pos.z = nz;
+            }
+          }
+        }
+      };
+
+      // Integrate real-time knockback velocity, pull, and vertical launch arc (clamped safely on islands/bridges!)
+      if (!activeSeatRef.current) {
+        if (Math.abs(combat.vx) > 0.08 || Math.abs(combat.vz) > 0.08) {
+          const kCandX = Math.max(-limit, Math.min(limit, pos.x + combat.vx * dt));
+          const kCandZ = Math.max(-limit, Math.min(limit, pos.z + combat.vz * dt));
+          if (canStepTo(kCandX, pos.z)) pos.x = kCandX;
+          else combat.vx *= -0.2;
+          if (canStepTo(pos.x, kCandZ)) pos.z = kCandZ;
+          else combat.vz *= -0.2;
+          const damp = Math.exp(-5.5 * dt);
+          combat.vx *= damp;
+          combat.vz *= damp;
+          movingNow = true;
+        } else {
+          combat.vx = 0;
+          combat.vz = 0;
+        }
+        if (combat.airY > 0 || combat.vy > 0) {
+          combat.airY += combat.vy * dt;
+          combat.vy -= 18.5 * dt;
+          if (combat.airY <= 0) {
+            combat.airY = 0;
+            combat.vy = 0;
+          }
+        }
+      }
 
       if (manualInput) {
         if (turnIn !== 0) {
@@ -1109,6 +1384,9 @@ export default function World3D({
         anim = 'idle';
       }
 
+      // Push cleanly apart from other avatars & DJ Solaris so nobody ever merges inside another character!
+      applyAvatarSeparation();
+
       // Snap cleanly onto active chair/sofa/bench if seated!
       if (activeSeatRef.current) {
         pos.x = activeSeatRef.current.x;
@@ -1117,9 +1395,9 @@ export default function World3D({
         rotY = activeSeatRef.current.rotY;
         anim = 'sit';
       } else {
-        // Unified elevation sampling across all 5 islands & elevated plinths
-        const groundY = getGroundHeight(pos.x, pos.z);
-        pos.y = THREE.MathUtils.lerp(pos.y, groundY, 1 - Math.exp(-14 * dt));
+        // Unified elevation sampling across all 13 islands & elevated plinths + vertical knockback/bounce hop!
+        const groundY = getGroundHeight(pos.x, pos.z) + combat.airY;
+        pos.y = combat.airY > 0.01 ? groundY : THREE.MathUtils.lerp(pos.y, groundY, 1 - Math.exp(-14 * dt));
       }
 
       // Emit crisp floating interaction prompt for nearby Chair/Sofa/Bench or cute Animal (zero render spam!)
@@ -1367,6 +1645,14 @@ export default function World3D({
         _tgtLook.set(pos.x + aheadX * 0.35, pos.y + 1.65, pos.z + aheadZ * 0.35);
       }
       camera.position.lerp(_tgtCamPos, 1 - Math.exp(-8 * dt));
+      // Punchy decaying game-style screen shake on power hits & Domain slams!
+      if (combat.shakeMag > 0.004 && cameraModeRef.current !== 'stage') {
+        camera.position.x += (Math.random() - 0.5) * combat.shakeMag;
+        camera.position.y += (Math.random() - 0.5) * combat.shakeMag * 0.7;
+        combat.shakeMag *= Math.exp(-7.5 * dt);
+      } else {
+        combat.shakeMag = 0;
+      }
       camera.lookAt(_tgtLook);
       (window as any).__nwCamForwardYaw = Math.atan2(_tgtLook.x - camera.position.x, _tgtLook.z - camera.position.z);
 
@@ -1483,8 +1769,110 @@ export default function World3D({
           scene.remove(mesh);
           avatarMeshesRef.current.delete(socketId);
           remoteTargetsRef.current.delete(socketId);
+          return;
+        }
+        // Animate active power status shells (freeze crystal, bind ring, recoil shake & vertical bounce hop!)
+        const ud = mesh.userData;
+        if (ud.iceShell) {
+          const frozen = now < (ud.frozenUntil || 0);
+          ud.iceShell.visible = frozen;
+          if (frozen) ud.iceShell.rotation.y += dt * 0.65;
+        }
+        if (ud.bindRing) {
+          const bound = now < (ud.stunnedUntil || 0);
+          ud.bindRing.visible = bound;
+          if (bound) {
+            ud.bindRing.rotation.z = Math.sin(elapsed * 8) * 0.25;
+            ud.bindRing.position.y = 0.92 + Math.sin(elapsed * 6) * 0.12;
+          }
+        }
+        if (now < (ud.hitShakeUntil || 0)) {
+          mesh.rotation.z = Math.sin(elapsed * 42) * 0.14;
+        } else if (Math.abs(mesh.rotation.z) > 0.002) {
+          mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, 0, Math.min(1, dt * 14));
+        }
+        // Only apply visual hop on remote avatars (local player uses real physics combat.airY!)
+        if (socketId !== mySock && ud.hitHopPeak && ud.hitHopStart) {
+          const hopAge = (now - ud.hitHopStart) / 1000;
+          if (hopAge < 0.52) {
+            mesh.position.y += Math.sin((hopAge / 0.52) * Math.PI) * ud.hitHopPeak;
+          } else {
+            ud.hitHopPeak = 0;
+          }
         }
       });
+
+      // Keep DJ Solaris status shells (freeze / web / recoil / hop) updating cleanly too!
+      if (djAvatar) {
+        const dud = djAvatar.userData;
+        if (dud.iceShell) {
+          const frozen = now < (dud.frozenUntil || 0);
+          dud.iceShell.visible = frozen;
+          if (frozen) dud.iceShell.rotation.y += dt * 0.65;
+        }
+        if (dud.bindRing) {
+          const bound = now < (dud.stunnedUntil || 0);
+          dud.bindRing.visible = bound;
+          if (bound) {
+            dud.bindRing.rotation.z = Math.sin(elapsed * 8) * 0.25;
+            dud.bindRing.position.y = 0.92 + Math.sin(elapsed * 6) * 0.12;
+          }
+        }
+        if (now < (dud.hitShakeUntil || 0)) {
+          djAvatar.rotation.z = Math.sin(elapsed * 42) * 0.14;
+        } else if (Math.abs(djAvatar.rotation.z) > 0.002) {
+          djAvatar.rotation.z = THREE.MathUtils.lerp(djAvatar.rotation.z, 0, Math.min(1, dt * 14));
+        }
+        if (dud.hitHopPeak && dud.hitHopStart) {
+          const hopAge = (now - dud.hitHopStart) / 1000;
+          if (hopAge < 0.52) {
+            djAvatar.position.y = (djPos?.y ?? PARTY_STAGE_Y) + Math.sin((hopAge / 0.52) * Math.PI) * dud.hitHopPeak;
+          } else {
+            dud.hitHopPeak = 0;
+            if (djPos) djAvatar.position.y = djPos.y;
+          }
+        }
+      }
+
+      // Soft visual separation between remote avatars so two friends never visually stack into one blob
+      _remoteMeshes.length = 0;
+      avatarMeshesRef.current.forEach((m, sid) => {
+        if (sid !== mySock) _remoteMeshes.push(m);
+      });
+      for (let i = 0; i < _remoteMeshes.length; i++) {
+        for (let j = i + 1; j < _remoteMeshes.length; j++) {
+          const a = _remoteMeshes[i];
+          const b = _remoteMeshes[j];
+          if (Math.abs(a.position.y - b.position.y) > 1.8) continue;
+          const dx = b.position.x - a.position.x;
+          const dz = b.position.z - a.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.001 && d < AVATAR_MIN_SEP) {
+            const halfPush = (AVATAR_MIN_SEP - d) * 0.5;
+            const nx = dx / d;
+            const nz = dz / d;
+            a.position.x -= nx * halfPush;
+            a.position.z -= nz * halfPush;
+            b.position.x += nx * halfPush;
+            b.position.z += nz * halfPush;
+          }
+        }
+      }
+
+      // Animate expanding game-impact shockwave rings on struck characters
+      for (let i = activeHitRings.length - 1; i >= 0; i--) {
+        const hr = activeHitRings[i];
+        const age = (now - hr.startedAt) / 480;
+        if (age >= 1) {
+          scene.remove(hr.mesh);
+          hr.mat.dispose();
+          activeHitRings.splice(i, 1);
+        } else {
+          const sc = 0.5 + age * hr.maxScale;
+          hr.mesh.scale.set(sc, sc, sc);
+          hr.mat.opacity = (1 - age) * 0.85;
+        }
+      }
 
       // Dynamic Proximity Huddle Circle around local player + nearby group
       const nearbyMembers = (curState.others || []).filter((o) => {
@@ -1802,6 +2190,14 @@ export default function World3D({
       _sharedCircleRingGeo.dispose();
       _sharedCircleDiscGeo.dispose();
       _sharedCircleWallGeo.dispose();
+      _iceShellGeo.dispose();
+      _bindRingGeo.dispose();
+      _impactRingGeo.dispose();
+      activeHitRings.forEach((hr) => {
+        scene.remove(hr.mesh);
+        hr.mat.dispose();
+      });
+      activeHitRings.length = 0;
     };
   }, [token]);
 

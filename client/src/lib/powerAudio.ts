@@ -180,6 +180,10 @@ let ytApiReadyCallbacks: Array<() => void> = [];
 let ytPlayer: any = null;
 let ytPlayerReady = false;
 let ytStopTimer: number | null = null;
+let ytFadeTimer: number | null = null;
+let ytFadeInterval: number | null = null;
+let ytActiveVolPct = 88;
+let ytActiveDurMs = 4000;
 let ytSyncFired = false;
 let pendingOnStart: (() => void) | null = null;
 let pendingSyncFallbackTimer: number | null = null;
@@ -207,7 +211,45 @@ function ensureYTApi(cb: () => void) {
   document.head.appendChild(s);
 }
 
-function firePendingSyncOnce() {
+function scheduleSyncedStop(durMs: number, baseVol: number) {
+  if (ytStopTimer !== null) {
+    window.clearTimeout(ytStopTimer);
+    ytStopTimer = null;
+  }
+  if (ytFadeTimer !== null) {
+    window.clearTimeout(ytFadeTimer);
+    ytFadeTimer = null;
+  }
+  if (ytFadeInterval !== null) {
+    window.clearInterval(ytFadeInterval);
+    ytFadeInterval = null;
+  }
+  const fadeMs = Math.min(380, Math.max(180, durMs * 0.14));
+  const fadeStart = Math.max(200, durMs - fadeMs);
+  ytFadeTimer = window.setTimeout(() => {
+    const startVol = baseVol;
+    const steps = 6;
+    let step = 0;
+    ytFadeInterval = window.setInterval(() => {
+      step++;
+      const frac = Math.max(0, 1 - step / steps);
+      try {
+        ytPlayer?.setVolume?.(Math.round(startVol * frac));
+      } catch {}
+      if (step >= steps && ytFadeInterval !== null) {
+        window.clearInterval(ytFadeInterval);
+        ytFadeInterval = null;
+      }
+    }, fadeMs / steps);
+  }, fadeStart);
+
+  // Hard-stop right when the character action ends — ZERO lingering audio!
+  ytStopTimer = window.setTimeout(() => {
+    stopPowerYouTubeAudio();
+  }, durMs);
+}
+
+function firePendingSyncOnce(didStartPlaying = false) {
   if (ytSyncFired) return;
   ytSyncFired = true;
   if (pendingSyncFallbackTimer !== null) {
@@ -216,6 +258,10 @@ function firePendingSyncOnce() {
   }
   const fn = pendingOnStart;
   pendingOnStart = null;
+  // Start the action-synced stop timer THE EXACT MILLISECOND real audio starts playing!
+  if (didStartPlaying) {
+    scheduleSyncedStop(ytActiveDurMs, ytActiveVolPct);
+  }
   fn?.();
 }
 
@@ -257,13 +303,16 @@ function ensurePersistentPlayer(onReady: (player: any) => void) {
           onReady(ytPlayer);
         },
         onStateChange: (ev: any) => {
-          // 1 === YT.PlayerState.PLAYING -> FIRE VFX & ANIMATION EXACTLY WHEN REAL AUDIO STARTS!
+          // 1 === YT.PlayerState.PLAYING -> FIRE VFX, ANIMATION & EXACT STOP TIMER TOGETHER!
           if (ev?.data === 1) {
-            firePendingSyncOnce();
+            firePendingSyncOnce(true);
+          } else if (ev?.data === 0) {
+            stopPowerYouTubeAudio();
           }
         },
         onError: () => {
-          firePendingSyncOnce();
+          stopPowerYouTubeAudio();
+          firePendingSyncOnce(false);
         },
       },
     });
@@ -280,21 +329,30 @@ export function stopPowerYouTubeAudio() {
     window.clearTimeout(ytStopTimer);
     ytStopTimer = null;
   }
+  if (ytFadeTimer !== null) {
+    window.clearTimeout(ytFadeTimer);
+    ytFadeTimer = null;
+  }
+  if (ytFadeInterval !== null) {
+    window.clearInterval(ytFadeInterval);
+    ytFadeInterval = null;
+  }
   if (pendingSyncFallbackTimer !== null) {
     window.clearTimeout(pendingSyncFallbackTimer);
     pendingSyncFallbackTimer = null;
   }
   pendingOnStart = null;
   try {
-    if (ytPlayer && ytPlayerReady && typeof ytPlayer.stopVideo === 'function') {
-      ytPlayer.stopVideo();
+    if (ytPlayer && ytPlayerReady) {
+      if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+      if (typeof ytPlayer.stopVideo === 'function') ytPlayer.stopVideo();
     }
   } catch {}
 }
 
 /**
  * Plays the REAL YouTube voice/sound clip via persistent YT.Player and invokes `onVisualStart`
- * THE EXACT MILLISECOND the real audio begins playing (eliminating late/desynced voices!).
+ * THE EXACT MILLISECOND the real audio begins playing, then hard-stops RIGHT when the action ends!
  */
 export function triggerPowerAudio(
   power: CharacterPower,
@@ -321,13 +379,17 @@ export function triggerPowerAudio(
   ytSyncFired = false;
   pendingOnStart = onVisualStart || null;
 
+  const volPct = Math.round(Math.max(15, Math.min(100, attenuation * 92)));
+  // Strictly tie audio length to the character's actual action duration (zero trailing sound after pose ends!)
+  const maxDurMs = Math.max(1800, power.durationMs + 250);
+  ytActiveVolPct = volPct;
+  ytActiveDurMs = maxDurMs;
+
   // Hard fallback after 1.6s so visuals never hang if YouTube blocks autoplay or fails
   pendingSyncFallbackTimer = window.setTimeout(() => {
-    firePendingSyncOnce();
+    stopPowerYouTubeAudio();
+    firePendingSyncOnce(false);
   }, 1600);
-
-  const volPct = Math.round(Math.max(15, Math.min(100, attenuation * 92)));
-  const maxDurMs = power.youtubeDurationMs || Math.max(12000, Math.min(24000, power.durationMs + 4000));
 
   ensurePersistentPlayer((player) => {
     try {
@@ -336,12 +398,11 @@ export function triggerPowerAudio(
       player.loadVideoById({
         videoId: power.youtubeId,
         startSeconds: 0,
+        endSeconds: Math.ceil(maxDurMs / 1000) + 1,
       });
-      ytStopTimer = window.setTimeout(() => {
-        stopPowerYouTubeAudio();
-      }, maxDurMs);
     } catch {
-      firePendingSyncOnce();
+      stopPowerYouTubeAudio();
+      firePendingSyncOnce(false);
     }
   });
 }

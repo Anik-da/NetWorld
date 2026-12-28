@@ -291,7 +291,16 @@ export default function World() {
         triggerPowerAudio(power, dist, () => {
           window.dispatchEvent(
             new CustomEvent('nw-power-action', {
-              detail: { powerId: p.powerId, x: p.x, y: p.y, z: p.z, yaw: p.yaw, socketId: p.from, isLocal: false },
+              detail: {
+                powerId: p.powerId,
+                x: p.x,
+                y: p.y,
+                z: p.z,
+                yaw: p.yaw,
+                socketId: p.from,
+                fromName: p.fromName || 'Hero',
+                isLocal: false,
+              },
             })
           );
           if (dist < 42) {
@@ -446,15 +455,24 @@ export default function World() {
         if (wmRef.current?.getState().animation === power.anim) {
           wmRef.current?.triggerGesture('idle');
         }
-      }, Math.min(5200, power.durationMs));
+      }, power.durationMs);
       window.dispatchEvent(
         new CustomEvent('nw-power-action', {
-          detail: { powerId: power.id, x: pos.x, y: pos.y, z: pos.z, yaw, socketId: mySockId, isLocal: true },
+          detail: {
+            powerId: power.id,
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+            yaw,
+            socketId: mySockId,
+            fromName: user?.display_name || 'You',
+            isLocal: true,
+          },
         })
       );
       setActiveDialogue({ name: user?.display_name || 'You', icon: power.icon, text: power.dialogue, color: power.color });
       if (dialogueTimerRef.current) window.clearTimeout(dialogueTimerRef.current);
-      dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), Math.min(5600, power.durationMs));
+      dialogueTimerRef.current = window.setTimeout(() => setActiveDialogue(null), power.durationMs);
       // Persistent dimension-trapping Domain Expansion until the caster releases it!
       if (power.vfx === 'domain' || power.vfx === 'shrine') {
         const camYaw = Number.isFinite((window as any).__nwCamForwardYaw)
