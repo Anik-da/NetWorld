@@ -118,6 +118,7 @@ export default function World() {
   const [stageCrispOverlay, setStageCrispOverlay] = useState(true);
   const hdVideoRef = useRef<HTMLVideoElement | null>(null);
   const stageInlineVideoRef = useRef<HTMLVideoElement | null>(null);
+  const stageInlineBoxRef = useRef<HTMLDivElement | null>(null);
   const activeStageStream = stageStream || remoteStageStream;
 
   useEffect(() => {
@@ -605,6 +606,7 @@ export default function World() {
         onManagerReady={handleManagerReady}
         onHuddleChange={setHuddle}
         stageStream={stageStream || remoteStageStream}
+        stageVideoBoxRef={stageInlineBoxRef}
       />
 
       {/* Top-Left Refined Champagne-Gold Solarium Pill + Camera Mode Switcher */}
@@ -840,18 +842,29 @@ export default function World() {
         </div>
       )}
 
-      {/* Razor-Sharp Native Display mounted automatically inside Stage view (zero WebGL blur or bloom bleed!) */}
+      {/* Razor-Sharp Native Display locked pixel-for-pixel INSIDE the 3D Stage wall bezel by World3D */}
       {cameraMode === 'stage' && activeStageStream && stageCrispOverlay && !stageFullscreen && (
-        <div className="fixed inset-x-0 top-[76px] bottom-[84px] z-10 flex items-center justify-center px-4 sm:px-10 pointer-events-none">
-          <div className="relative h-full max-h-[76vh] aspect-video max-w-full rounded-2xl overflow-hidden border border-[#d4a373]/40 bg-black shadow-[0_24px_80px_rgba(0,0,0,0.65)] pointer-events-auto">
-            <video
-              ref={stageInlineVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-contain bg-black"
-            />
-          </div>
+        <div
+          ref={stageInlineBoxRef}
+          style={{
+            position: 'fixed',
+            left: 0,
+            top: 0,
+            width: 0,
+            height: 0,
+            opacity: 0,
+            visibility: 'hidden',
+            transformOrigin: '0 0',
+          }}
+          className="z-10 overflow-hidden bg-[#0a0c10] pointer-events-none"
+        >
+          <video
+            ref={stageInlineVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className="w-full h-full object-contain bg-[#0a0c10]"
+          />
         </div>
       )}
 

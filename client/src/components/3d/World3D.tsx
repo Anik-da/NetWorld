@@ -146,6 +146,39 @@ interface World3DProps {
   onManagerReady?: (wm: WorldManager, voice: ProximityVoiceManager | null) => void;
   onHuddleChange?: (members: HuddleMember[]) => void;
   stageStream?: MediaStream | null;
+  stageVideoBoxRef?: React.RefObject<HTMLDivElement | null>;
+}
+
+// Exact 2D projective homography mapping (0..w, 0..h) to viewport quad (TL, TR, BR, BL)
+function computeQuadMatrix3d(
+  w: number,
+  h: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number
+): string | null {
+  const dx1 = x1 - x2;
+  const dx2 = x3 - x2;
+  const dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2;
+  const dy2 = y3 - y2;
+  const dy3 = y0 - y1 + y2 - y3;
+  const denom = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(denom) < 1e-6) return null;
+  const g = (dx3 * dy2 - dx2 * dy3) / denom;
+  const hh = (dx1 * dy3 - dx3 * dy1) / denom;
+  const a = x1 - x0 + g * x1;
+  const b = x3 - x0 + hh * x3;
+  const c = x0;
+  const d = y1 - y0 + g * y1;
+  const e = y3 - y0 + hh * y3;
+  const f = y0;
+  return `matrix3d(${a / w},${d / w},0,${g / w},${b / h},${e / h},0,${hh / h},0,0,1,0,${c},${f},0,1)`;
 }
 
 function computeCircleRadius(memberCount: number): number {
@@ -192,7 +225,10 @@ export default function World3D({
   onManagerReady,
   onHuddleChange,
   stageStream,
+  stageVideoBoxRef,
 }: World3DProps) {
+  const stageVideoBoxRefHolder = useRef(stageVideoBoxRef);
+  stageVideoBoxRefHolder.current = stageVideoBoxRef;
   const containerRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number>(0);
   const chunkGroupsRef = useRef<Map<string, THREE.Group>>(new Map());
@@ -317,6 +353,14 @@ export default function World3D({
 
     // Pre-allocated scratch vectors/state for zero-GC per-frame animation loop
     const _huddleTargetScale = new THREE.Vector3(1, 1, 1);
+    const _scrTL = new THREE.Vector3();
+    const _scrTR = new THREE.Vector3();
+    const _scrBR = new THREE.Vector3();
+    const _scrBL = new THREE.Vector3();
+    const _scrCenter = new THREE.Vector3();
+    const _scrNormal = new THREE.Vector3();
+    const _scrToCam = new THREE.Vector3();
+    const _scrQuat = new THREE.Quaternion();
     const _seenUserIds = new Set<string>();
     const _sharedCircleRingGeo = new THREE.RingGeometry(0.955, 1.0, 64);
     _sharedCircleRingGeo.rotateX(-Math.PI / 2);
@@ -1239,10 +1283,21 @@ export default function World3D({
         );
         tgtLook = new THREE.Vector3(0, 0, 0);
       } else if (mode === 'stage') {
-        // Frame the 3D Stage display close & large (~78% viewport width) for crisp readability!
-        const conf = CAMPUS_ISLANDS.find((i) => i.type === 'conference')!;
-        tgtCamPos = new THREE.Vector3(conf.cx, 4.2, conf.cz - 7.8);
-        tgtLook = new THREE.Vector3(conf.cx, 4.2, conf.cz - 15.6);
+        // Frame the 3D Stage wall screen dead-center & large inside the metallic bezel for razor-sharp clarity!
+        const scr = stageScreenRef.current;
+        const dist = Math.max(
+          7.25,
+          (10.4 / (2 * Math.tan(THREE.MathUtils.degToRad(28)) * Math.max(0.65, camera.aspect))) * 1.08
+        );
+        if (scr) {
+          scr.getWorldPosition(_scrCenter);
+          tgtCamPos = new THREE.Vector3(_scrCenter.x, _scrCenter.y, _scrCenter.z + dist);
+          tgtLook = new THREE.Vector3(_scrCenter.x, _scrCenter.y, _scrCenter.z);
+        } else {
+          const conf = CAMPUS_ISLANDS.find((i) => i.type === 'conference')!;
+          tgtCamPos = new THREE.Vector3(conf.cx, 4.35, conf.cz - 15.68 + dist);
+          tgtLook = new THREE.Vector3(conf.cx, 4.35, conf.cz - 15.68);
+        }
       } else {
         // Place look target slightly ahead of character so avatar sits cleanly in lower-third
         const aheadX = Math.sin(rotY) * 1.4;
@@ -1566,6 +1621,92 @@ export default function World3D({
       });
 
       composer.render();
+
+      // Sync native crisp HTML <video> element pixel-for-pixel INSIDE the 3D Stage wall bezel (zero React re-renders!)
+      const stageBoxEl = stageVideoBoxRefHolder.current?.current;
+      const scrMesh = stageScreenRef.current;
+      if (stageBoxEl) {
+        if (cameraModeRef.current === 'stage' && scrMesh) {
+          scrMesh.updateMatrixWorld();
+          const geoParams = (scrMesh.geometry as THREE.PlaneGeometry).parameters;
+          const inset = 0.015;
+          const halfW = (geoParams?.width ?? 10.2) * 0.5 - inset;
+          const halfH = (geoParams?.height ?? 5.65) * 0.5 - inset;
+
+          scrMesh.getWorldPosition(_scrCenter);
+          scrMesh.getWorldQuaternion(_scrQuat);
+          _scrNormal.set(0, 0, 1).applyQuaternion(_scrQuat);
+          _scrToCam.copy(camera.position).sub(_scrCenter);
+          const facingFront = _scrNormal.dot(_scrToCam) > 0.05;
+
+          _scrTL.set(-halfW, halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
+          _scrTR.set(halfW, halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
+          _scrBR.set(halfW, -halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
+          _scrBL.set(-halfW, -halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
+
+          const inFront =
+            facingFront &&
+            _scrTL.z >= -1 && _scrTL.z <= 1 &&
+            _scrTR.z >= -1 && _scrTR.z <= 1 &&
+            _scrBR.z >= -1 && _scrBR.z <= 1 &&
+            _scrBL.z >= -1 && _scrBL.z <= 1;
+
+          if (inFront) {
+            const crect = container.getBoundingClientRect();
+            const vw = crect.width;
+            const vh = crect.height;
+            const x0 = crect.left + (_scrTL.x * 0.5 + 0.5) * vw;
+            const y0 = crect.top + (-_scrTL.y * 0.5 + 0.5) * vh;
+            const x1 = crect.left + (_scrTR.x * 0.5 + 0.5) * vw;
+            const y1 = crect.top + (-_scrTR.y * 0.5 + 0.5) * vh;
+            const x2 = crect.left + (_scrBR.x * 0.5 + 0.5) * vw;
+            const y2 = crect.top + (-_scrBR.y * 0.5 + 0.5) * vh;
+            const x3 = crect.left + (_scrBL.x * 0.5 + 0.5) * vw;
+            const y3 = crect.top + (-_scrBL.y * 0.5 + 0.5) * vh;
+
+            const isAxisAligned =
+              Math.abs(y0 - y1) < 0.75 &&
+              Math.abs(y3 - y2) < 0.75 &&
+              Math.abs(x0 - x3) < 0.75 &&
+              Math.abs(x1 - x2) < 0.75;
+
+            if (isAxisAligned) {
+              // Direct pixel layout when looking straight at the wall => maximum native LCD text clarity!
+              const left = Math.min(x0, x3);
+              const top = Math.min(y0, y1);
+              const right = Math.max(x1, x2);
+              const bottom = Math.max(y3, y2);
+              stageBoxEl.style.left = `${left}px`;
+              stageBoxEl.style.top = `${top}px`;
+              stageBoxEl.style.width = `${Math.max(1, right - left)}px`;
+              stageBoxEl.style.height = `${Math.max(1, bottom - top)}px`;
+              stageBoxEl.style.transform = 'none';
+            } else {
+              // Exact projective homography so the video stays glued inside the 3D wall bezel while transitioning!
+              const baseW = 1020;
+              const baseH = 565;
+              const mat3d = computeQuadMatrix3d(baseW, baseH, x0, y0, x1, y1, x2, y2, x3, y3);
+              if (mat3d) {
+                stageBoxEl.style.left = '0px';
+                stageBoxEl.style.top = '0px';
+                stageBoxEl.style.width = `${baseW}px`;
+                stageBoxEl.style.height = `${baseH}px`;
+                stageBoxEl.style.transformOrigin = '0 0';
+                stageBoxEl.style.transform = mat3d;
+              }
+            }
+            stageBoxEl.style.opacity = '1';
+            stageBoxEl.style.visibility = 'visible';
+          } else {
+            stageBoxEl.style.opacity = '0';
+            stageBoxEl.style.visibility = 'hidden';
+          }
+        } else {
+          stageBoxEl.style.opacity = '0';
+          stageBoxEl.style.visibility = 'hidden';
+        }
+      }
+
       rafRef.current = requestAnimationFrame(loop);
     }
 
@@ -1611,7 +1752,7 @@ export default function World3D({
     <div
       ref={containerRef}
       className="fixed inset-0 bg-[#4f7fa3] overflow-hidden cursor-grab active:cursor-grabbing select-none"
-      title="Drag to orbit · Scroll to zoom · WASD / Arrows to walk · Shift to run"
+      title={cameraMode === 'stage' ? undefined : 'Drag to orbit · Scroll to zoom · WASD / Arrows to walk · Shift to run'}
     />
   );
 }
