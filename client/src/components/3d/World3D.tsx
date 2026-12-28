@@ -259,11 +259,12 @@ export default function World3D({
       video.play().catch(() => {});
 
       const vtex = new THREE.VideoTexture(video);
-      vtex.generateMipmaps = false;
-      vtex.minFilter = THREE.LinearFilter;
+      // Trilinear mipmaps eliminate jagged shimmering pixels when a 1080p stream scales onto the 3D Stage wall!
+      vtex.generateMipmaps = true;
+      vtex.minFilter = THREE.LinearMipmapLinearFilter;
       vtex.magFilter = THREE.LinearFilter;
       vtex.colorSpace = THREE.SRGBColorSpace;
-      vtex.anisotropy = rendererRef.current ? rendererRef.current.capabilities.getMaxAnisotropy() : 8;
+      vtex.anisotropy = rendererRef.current ? rendererRef.current.capabilities.getMaxAnisotropy() : 16;
       vtex.needsUpdate = true;
 
       // MeshBasicMaterial with toneMapped:false keeps shared screen text razor-sharp & zero bloom haze!
@@ -1232,8 +1233,9 @@ export default function World3D({
         );
         tgtLook = new THREE.Vector3(0, 0, 0);
       } else if (mode === 'stage') {
+        // Frame the 3D Stage display close & large (~78% viewport width) for crisp readability!
         const conf = CAMPUS_ISLANDS.find((i) => i.type === 'conference')!;
-        tgtCamPos = new THREE.Vector3(conf.cx, 4.3, conf.cz - 2.5);
+        tgtCamPos = new THREE.Vector3(conf.cx, 4.2, conf.cz - 7.8);
         tgtLook = new THREE.Vector3(conf.cx, 4.2, conf.cz - 15.6);
       } else {
         // Place look target slightly ahead of character so avatar sits cleanly in lower-third

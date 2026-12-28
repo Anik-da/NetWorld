@@ -255,13 +255,28 @@ export class LiveKitStageClient {
   async setScreenShareEnabled(enabled: boolean): Promise<MediaStream | null> {
     if (!this.room || this.room.state !== 'connected') return null;
     try {
-      await this.room.localParticipant.setScreenShareEnabled(enabled, {
-        resolution: { width: 1920, height: 1080, frameRate: 30 },
-        audio: false,
-      });
+      await this.room.localParticipant.setScreenShareEnabled(
+        enabled,
+        {
+          resolution: { width: 1920, height: 1080, frameRate: 30 },
+          contentHint: 'detail',
+          audio: false,
+        },
+        {
+          // Force crisp full-resolution text encoding (no simulcast downgrade / mushy pixels!)
+          videoCodec: 'vp9',
+          simulcast: false,
+          degradationPreference: 'maintain-resolution',
+          screenShareEncoding: {
+            maxBitrate: 6_000_000,
+            maxFramerate: 30,
+          },
+        }
+      );
       if (!enabled) return null;
       const pub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare);
       const mst = pub?.track?.mediaStreamTrack;
+      if (mst && 'contentHint' in mst) mst.contentHint = 'detail';
       return mst ? new MediaStream([mst]) : null;
     } catch {
       return null;

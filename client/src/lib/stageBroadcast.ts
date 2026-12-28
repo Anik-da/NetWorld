@@ -130,7 +130,21 @@ export class StageBroadcastManager {
     const pc = new RTCPeerConnection({ iceServers: WEBRTC_ICE_SERVERS });
     this.presenterPeers.set(viewerSocketId, pc);
 
-    this.localStream.getTracks().forEach((t) => pc.addTrack(t, this.localStream!));
+    this.localStream.getTracks().forEach((t) => {
+      if (t.kind === 'video' && 'contentHint' in t) t.contentHint = 'detail';
+      const sender = pc.addTrack(t, this.localStream!);
+      if (t.kind === 'video') {
+        // Lock crisp high bitrate & full resolution so text stays razor-sharp!
+        try {
+          const params = sender.getParameters();
+          if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+          params.encodings[0].maxBitrate = 5_000_000;
+          params.encodings[0].maxFramerate = 30;
+          params.degradationPreference = 'maintain-resolution';
+          void sender.setParameters(params).catch(() => {});
+        } catch {}
+      }
+    });
 
     pc.onicecandidate = (e) => {
       if (e.candidate) {
