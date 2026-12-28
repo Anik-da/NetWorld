@@ -76,8 +76,8 @@ const PARTY_BG_VOLUME = 52;     // Energetic festival vibe on Solaris Party Aren
 const PARTY_DUCKED_VOLUME = 28; // Audible even on MacBook speakers under CoreAudio voice processing!
 
 export const OCEAN_YOUTUBE_ID = 'bn9F19Hi1Lk'; // 11-hour high-quality stereo rolling ocean waves
-const OCEAN_MAX_VOLUME = 7;     // Gentle soft surf volume right by water/bridges
-const OCEAN_DUCKED_VOLUME = 2;  // Whisper-soft while talking so conversations stay crystal clear
+const OCEAN_MAX_VOLUME = 3;     // Very soft subtle background surf volume
+const OCEAN_DUCKED_VOLUME = 1;  // Barely audible while talking so voices stay crisp
 
 // Distinct harmonic ambient chord per island (fallback when neither .mp3 nor YouTube track is set)
 const ISLAND_CHORDS: Record<IslandAudioType, number[]> = {
@@ -852,7 +852,7 @@ export class AmbientAudio {
     filter.frequency.value = 380;
 
     const surfGain = ctx.createGain();
-    surfGain.gain.value = 0.015;
+    surfGain.gain.value = 0.006;
     this.surfGain = surfGain;
 
     const lfo = ctx.createOscillator();
