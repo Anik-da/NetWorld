@@ -54,25 +54,39 @@ interface PowerImpactSpec {
 
 function classifyPowerImpact(power: { id: string; sfx: string; vfx: string; label: string }): PowerImpactSpec {
   const id = power.id.toLowerCase();
+  // 1) Persistent Domain Expansions (dimension trap + opening shockwave slam)
   if (power.vfx === 'domain' || power.vfx === 'shrine') {
-    return { kind: 'domain_slam', radius: 16, force: 6.5, upForce: 3.4, durationMs: 900, shake: 0.42, verb: 'caught in' };
+    return { kind: 'domain_slam', radius: 16, force: 7.5, upForce: 3.8, durationMs: 1100, shake: 0.45, verb: 'trapped inside' };
   }
-  if (power.sfx === 'ice' || id.includes('elsa') || id.includes('frost') || id.includes('freeze')) {
-    return { kind: 'freeze', radius: 11.5, force: 0, upForce: 0, durationMs: 2600, shake: 0.2, verb: 'frozen by' };
+  // 2) Freeze / Ice crystal encase (Elsa & ice powers)
+  if (power.sfx === 'ice' || id.includes('elsa') || id.includes('frost') || id.includes('freeze') || id.includes('blizzard')) {
+    return { kind: 'freeze', radius: 12.5, force: 0, upForce: 0, durationMs: 2800, shake: 0.24, verb: 'frozen solid by' };
   }
+  // 3) Pull / Gravity / Tide vortex (Gojo Blue, Moana ocean tide, shadow pull)
+  if (id.includes('blue') || id.includes('vortex') || id.includes('pull') || id.includes('gravity') || id.includes('moana_ocean') || id.includes('tide')) {
+    return { kind: 'pull', radius: 14.0, force: 12.5, upForce: 2.6, durationMs: 850, shake: 0.26, verb: 'pulled in by' };
+  }
+  // 4) Stun / Bind / Curse / Roast (Spider-Man web, Maleficent thorns, Jinwoo shadows, Wednesday curse, Samay roast, Shinchan prank)
   if (
     power.sfx === 'web' ||
     id.includes('bind') ||
     id.includes('thorn') ||
     id.includes('curse') ||
     id.includes('trap') ||
-    id.includes('hold')
+    id.includes('hold') ||
+    id.includes('jinwoo_arise') ||
+    id.includes('jinwoo_army') ||
+    id.includes('wednesday') ||
+    id.includes('samay_roast') ||
+    id.includes('samay_chess') ||
+    id.includes('spidey') ||
+    id.includes('maleficent_thorn') ||
+    id.includes('shin_butt') ||
+    id.includes('shin_buri')
   ) {
-    return { kind: 'stun', radius: 11.0, force: 0, upForce: 0, durationMs: 2100, shake: 0.16, verb: 'bound by' };
+    return { kind: 'stun', radius: 12.0, force: 0, upForce: 0, durationMs: 2300, shake: 0.2, verb: 'locked down by' };
   }
-  if (id.includes('blue') || id.includes('vortex') || id.includes('pull') || id.includes('gravity')) {
-    return { kind: 'pull', radius: 13.5, force: 11.5, upForce: 2.2, durationMs: 700, shake: 0.22, verb: 'pulled by' };
-  }
+  // 5) High-impact launch / knockback (all attack, blast, beam, lightning, kick, punch, roar, cash wave & shockwave powers!)
   if (
     power.sfx === 'kick' ||
     power.sfx === 'katana' ||
@@ -82,24 +96,53 @@ function classifyPowerImpact(power: { id: string; sfx: string; vfx: string; labe
     power.sfx === 'haki' ||
     power.sfx === 'dragonfire' ||
     power.sfx === 'bass_drop' ||
+    power.sfx === 'mic_drop' ||
+    power.sfx === 'ocean' ||
+    power.sfx === 'shloka' ||
+    power.sfx === 'crowd_goal' ||
+    power.sfx === 'money' ||
     power.vfx === 'shockwave' ||
     power.vfx === 'slash' ||
     power.vfx === 'beam' ||
     power.vfx === 'lightning' ||
-    power.vfx === 'fire_pillar'
+    power.vfx === 'fire_pillar' ||
+    id.includes('gojo') ||
+    id.includes('sukuna') ||
+    id.includes('mikey') ||
+    id.includes('draken') ||
+    id.includes('thor') ||
+    id.includes('iron') ||
+    id.includes('luffy') ||
+    id.includes('zoro') ||
+    id.includes('toji') ||
+    id.includes('hajime') ||
+    id.includes('putin') ||
+    id.includes('modi') ||
+    id.includes('messi') ||
+    id.includes('mrbeast') ||
+    id.includes('shin_beam')
   ) {
-    const big = power.vfx === 'shockwave' || power.vfx === 'lightning' || power.sfx === 'dragonfire' || power.sfx === 'railgun' || id.includes('purple');
+    const big =
+      power.vfx === 'shockwave' ||
+      power.vfx === 'lightning' ||
+      power.sfx === 'dragonfire' ||
+      power.sfx === 'railgun' ||
+      power.sfx === 'haki' ||
+      id.includes('purple') ||
+      id.includes('superman') ||
+      id.includes('gear5');
     return {
       kind: 'knockback',
-      radius: big ? 13.5 : 10.5,
-      force: big ? 15.5 : 12.2,
-      upForce: big ? 6.2 : 4.6,
-      durationMs: 950,
-      shake: big ? 0.45 : 0.3,
+      radius: big ? 14.0 : 11.5,
+      force: big ? 15.8 : 12.6,
+      upForce: big ? 6.5 : 4.8,
+      durationMs: 1000,
+      shake: big ? 0.46 : 0.32,
       verb: 'blasted by',
     };
   }
-  return { kind: 'bounce', radius: 11.5, force: 0, upForce: 4.4, durationMs: 850, shake: 0.1, verb: 'hyped by' };
+  // 6) Playful celebration / music bounce (Jethalal Garba, Red Street Style vibe, MrBeast party, etc.)
+  return { kind: 'bounce', radius: 12.5, force: 6.5, upForce: 5.8, durationMs: 950, shake: 0.18, verb: 'launched by' };
 }
 
 function createGoldenSkyDome(): THREE.Mesh {
@@ -967,6 +1010,22 @@ export default function World3D({
       window.dispatchEvent(new CustomEvent('nw-pointerlock', { detail: inputRef.current.pointerLocked }));
     };
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      toast({
+        title: 'Graphics context interrupted',
+        description: 'Restoring the 3D world automatically…',
+        variant: 'default',
+      });
+    };
+    const onContextRestored = () => {
+      // Rebuild textures/shaders cleanly after Intel/GPU driver context loss
+      renderer.shadowMap.needsUpdate = true;
+      window.location.reload();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
+
     window.addEventListener('resize', onResize);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1062,16 +1121,17 @@ export default function World3D({
               combat.stunnedUntil = Math.max(combat.stunnedUntil, nowMs + impact.durationMs);
               combat.immuneUntil = nowMs + 950;
             } else if (impact.kind === 'bounce') {
+              combat.vx += nx * impact.force * 0.6;
+              combat.vz += nz * impact.force * 0.6;
               combat.vy = Math.max(combat.vy, impact.upForce);
+              combat.immuneUntil = nowMs + 700;
             }
             const who = detail.fromName || 'A player';
-            if (impact.kind !== 'bounce') {
-              toast({
-                title: `${power.icon} ${who} · ${power.label}!`,
-                description: `You were ${impact.verb} their power!`,
-                variant: 'default',
-              });
-            }
+            toast({
+              title: `${power.icon} ${who} · ${power.label}!`,
+              description: `You were ${impact.verb} their power!`,
+              variant: 'default',
+            });
           }
         }
       } else if (detail.isLocal) {
@@ -1088,7 +1148,10 @@ export default function World3D({
         for (let step = 1.0; step >= 0.25; step -= 0.15) {
           const tx = ox + Math.sin(oyaw) * dist * step;
           const tz = oz + Math.cos(oyaw) * dist * step;
-          if (isPointOnAnyIsland(tx, tz) || isPointOnAnyBridge(tx, tz)) {
+          if (
+            (isPointOnAnyIsland(tx, tz, 0.4) || isPointOnAnyBridge(tx, tz, 0.3)) &&
+            !collides(tx, tz, allCollidersRef.current)
+          ) {
             destX = tx;
             destZ = tz;
             foundSafe = true;
@@ -1519,9 +1582,12 @@ export default function World3D({
         skyUniforms.topColor.value.copy(dayTopCol);
         skyUniforms.midColor.value.copy(dayMidCol);
         skyUniforms.horizonColor.value.copy(dayHorCol);
+        oceanUniforms.uSky.value.copy(dayOceanSky);
+        oceanUniforms.uHorizonFog.value.copy(dayOceanFog);
         hemi.intensity = 0.42;
         sun.intensity = 1.35;
         coolFill.intensity = 0.38;
+        scene.environmentIntensity = 0.45;
         // Disable bloom bleed & skip full 5-pass Gaussian blur entirely in Stage view!
         if (cameraModeRef.current === 'stage') {
           bloomPass.strength = 0.0;
@@ -2159,6 +2225,8 @@ export default function World3D({
 
     return () => {
       cancelAnimationFrame(rafRef.current);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored, false);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
