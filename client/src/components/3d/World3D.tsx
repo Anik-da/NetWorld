@@ -353,6 +353,8 @@ export default function World3D({
 
     // Pre-allocated scratch vectors/state for zero-GC per-frame animation loop
     const _huddleTargetScale = new THREE.Vector3(1, 1, 1);
+    const _tgtCamPos = new THREE.Vector3();
+    const _tgtLook = new THREE.Vector3();
     const _scrTL = new THREE.Vector3();
     const _scrTR = new THREE.Vector3();
     const _scrBR = new THREE.Vector3();
@@ -425,11 +427,14 @@ export default function World3D({
     huddleRing.position.y = 0.06;
     scene.add(huddleRing);
 
+    const getOptimalDPR = () => Math.min(window.devicePixelRatio || 1, 1.5);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
+    renderer.setPixelRatio(getOptimalDPR());
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.62;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -469,13 +474,16 @@ export default function World3D({
 
     const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.1, 1200);
 
-    // Post-processing Pipeline: RenderPass -> Emissive Bloom -> ACES Filmic OutputPass
+    // Post-processing Pipeline: RenderPass -> Half-res Emissive Bloom -> ACES Filmic OutputPass
     const composer = new EffectComposer(renderer);
     composer.setSize(container.clientWidth, container.clientHeight);
-    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
+    composer.setPixelRatio(getOptimalDPR());
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(container.clientWidth, container.clientHeight),
+      new THREE.Vector2(
+        Math.max(1, Math.floor(container.clientWidth * 0.5)),
+        Math.max(1, Math.floor(container.clientHeight * 0.5))
+      ),
       0.06, // delicate HDR-only glow (zero milky glare over stone, roofs, or suits)
       0.30, // tight natural scatter radius
       1.85  // high threshold so only bright HDR emissives & sun glint bloom
@@ -601,10 +609,17 @@ export default function World3D({
     }
 
     const onResize = () => {
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const dpr = getOptimalDPR();
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
-      composer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(dpr);
+      composer.setSize(w, h);
+      bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+      renderer.shadowMap.needsUpdate = true;
     };
     const isTyping = (target: EventTarget | null) => {
       const el = target as HTMLElement | null;
@@ -896,11 +911,21 @@ export default function World3D({
 
     let last = performance.now();
     let voiceTick = 0;
+    let lastShadowUpdateMs = 0;
+    let lastSunGridX = NaN;
+    let lastSunGridZ = NaN;
+    let lastSentX = NaN;
+    let lastSentY = NaN;
+    let lastSentZ = NaN;
+    let lastSentYaw = NaN;
+    let lastSentAnim = '';
+    const startMs = last;
 
     function loop(now: number) {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       const elapsed = now * 0.001;
+      const runAge = (now - startMs) * 0.001;
 
       // Animate calm Gerstner waves, caustics, GPU particles, breeze, interactive animals & pond koi fish
       uTime.value = elapsed;
@@ -918,8 +943,15 @@ export default function World3D({
       const songBeatPhase = songElapsed * (songBpm / 60);
       const beatPulse = Math.pow(Math.abs(Math.sin(songBeatPhase * Math.PI)), 3.2);
 
-      // Animate DJ Solaris continuously hyping the crowd locked to the exact playing song!
-      if (djAvatar && djPos) {
+      // Distance-gate Party Island dynamic PointLights & CPU prop loops (zero visual loss: 100% active within 125m!)
+      const partyDistSq = partyIsl
+        ? (petPos.x - partyIsl.cx) * (petPos.x - partyIsl.cx) + (petPos.z - partyIsl.cz) * (petPos.z - partyIsl.cz)
+        : Infinity;
+      const partyNear = partyDistSq < 125 * 125;
+      const partyAnimNear = partyDistSq < 185 * 185;
+
+      // Animate DJ Solaris only when near Party Island (saves CPU rig updates everywhere else!)
+      if (djAvatar && djPos && partyNear) {
         updateAvatar(djAvatar, {
           position: djPos,
           rotation: { x: 0, y: Math.sin(songBeatPhase * 0.5) * 0.34, z: 0 },
@@ -928,7 +960,12 @@ export default function World3D({
         });
       }
 
+      // Distance-gate tree breeze sway (beyond 95m sway is < 0.3px)
+      const swayRangeSq = 95 * 95;
       for (const tree of swayingTreesRef.current) {
+        const tdx = tree.position.x - petPos.x;
+        const tdz = tree.position.z - petPos.z;
+        if (tdx * tdx + tdz * tdz > swayRangeSq) continue;
         const ph = tree.userData?.phase || 0;
         tree.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.018;
       }
@@ -938,13 +975,6 @@ export default function World3D({
       for (const bu of partyBoostUniforms) {
         bu.value = THREE.MathUtils.lerp(bu.value, targetBoost, 1 - Math.exp(-4.5 * dt));
       }
-
-      // Distance-gate Party Island dynamic PointLights & CPU prop loops (zero visual loss: 100% active within 125m!)
-      const partyDistSq = partyIsl
-        ? (petPos.x - partyIsl.cx) * (petPos.x - partyIsl.cx) + (petPos.z - partyIsl.cz) * (petPos.z - partyIsl.cz)
-        : Infinity;
-      const partyNear = partyDistSq < 125 * 125;
-      const partyAnimNear = partyDistSq < 185 * 185;
 
       // Animate hero sculptures & Party Island festival rigs (skip distant CPU updates when > 185m away)
       for (const hp of heroPropsRef.current) {
@@ -1138,10 +1168,24 @@ export default function World3D({
         destRingMat.opacity = THREE.MathUtils.lerp(destRingMat.opacity, 0.0, 1 - Math.exp(-10 * dt));
       }
 
-      // Keep crisp sun shadows centered around the player as they cross bridges
-      sun.position.set(pos.x - 42, 36, pos.z - 52);
-      sun.target.position.set(pos.x, 0, pos.z);
-      sun.target.updateMatrixWorld();
+      // Snap sun shadows to a 2m grid (eliminates crawling shimmer) and refresh shadows cleanly instead of 60Hz full-world rebuilds!
+      const sunGridX = Math.round(pos.x * 0.5) * 2;
+      const sunGridZ = Math.round(pos.z * 0.5) * 2;
+      let shadowDirty = false;
+      if (sunGridX !== lastSunGridX || sunGridZ !== lastSunGridZ) {
+        lastSunGridX = sunGridX;
+        lastSunGridZ = sunGridZ;
+        sun.position.set(sunGridX - 42, 36, sunGridZ - 52);
+        sun.target.position.set(sunGridX, 0, sunGridZ);
+        sun.target.updateMatrixWorld();
+        shadowDirty = true;
+      }
+      const othersActive = (curState.others?.length || 0) > 0;
+      const shadowIntervalMs = runAge < 6.0 ? 220 : movingNow || othersActive ? 50 : cameraModeRef.current === 'stage' ? 500 : 250;
+      if (shadowDirty || now - lastShadowUpdateMs >= shadowIntervalMs) {
+        renderer.shadowMap.needsUpdate = true;
+        lastShadowUpdateMs = now;
+      }
 
       // Auto-update top-left HUD pill & crossfade 5-island music smoothly when crossing bridges
       const activeIsl = detectCurrentIsland(pos.x, pos.z);
@@ -1199,7 +1243,7 @@ export default function World3D({
         hemi.intensity = 0.42;
         sun.intensity = 1.35;
         coolFill.intensity = 0.38;
-        // Disable bloom bleed completely while viewing the Stage display so text & whites stay razor-sharp!
+        // Disable bloom bleed & skip full 5-pass Gaussian blur entirely in Stage view!
         if (cameraModeRef.current === 'stage') {
           bloomPass.strength = 0.0;
           bloomPass.threshold = 4.0;
@@ -1208,6 +1252,7 @@ export default function World3D({
           bloomPass.threshold = 1.85;
         }
       }
+      bloomPass.enabled = bloomPass.strength > 0.005;
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)
       if (voiceTick % 10 === 0) {
@@ -1249,7 +1294,20 @@ export default function World3D({
         );
       }
 
-      manager.updatePosition(pos, { x: 0, y: rotY, z: 0 }, anim);
+      if (
+        Math.abs(pos.x - lastSentX) > 0.002 ||
+        Math.abs(pos.y - lastSentY) > 0.002 ||
+        Math.abs(pos.z - lastSentZ) > 0.002 ||
+        Math.abs(rotY - lastSentYaw) > 0.002 ||
+        anim !== lastSentAnim
+      ) {
+        lastSentX = pos.x;
+        lastSentY = pos.y;
+        lastSentZ = pos.z;
+        lastSentYaw = rotY;
+        lastSentAnim = anim;
+        manager.updatePosition(pos, { x: 0, y: rotY, z: 0 }, anim);
+      }
 
       // Smooth auto-follow chase camera: swing gently behind the character's back when walking/turning!
       const idleFromOrbit = performance.now() - inp.lastOrbitMs > 750;
@@ -1271,17 +1329,15 @@ export default function World3D({
 
       const { yaw, pitch, distance } = inp;
 
-      // Camera modes: Explore (over-the-shoulder chase) / Aerial / Stage
+      // Camera modes: Explore (over-the-shoulder chase) / Aerial / Stage (zero-GC pre-allocated target vectors)
       const mode = cameraModeRef.current;
-      let tgtCamPos: THREE.Vector3;
-      let tgtLook: THREE.Vector3;
       if (mode === 'aerial') {
-        tgtCamPos = new THREE.Vector3(
+        _tgtCamPos.set(
           Math.sin(yaw * 0.5 + 0.65) * 245,
           178,
           Math.cos(yaw * 0.5 + 0.65) * 245
         );
-        tgtLook = new THREE.Vector3(0, 0, 0);
+        _tgtLook.set(0, 0, 0);
       } else if (mode === 'stage') {
         // Frame the 3D Stage wall screen dead-center & large inside the metallic bezel for razor-sharp clarity!
         const scr = stageScreenRef.current;
@@ -1291,27 +1347,27 @@ export default function World3D({
         );
         if (scr) {
           scr.getWorldPosition(_scrCenter);
-          tgtCamPos = new THREE.Vector3(_scrCenter.x, _scrCenter.y, _scrCenter.z + dist);
-          tgtLook = new THREE.Vector3(_scrCenter.x, _scrCenter.y, _scrCenter.z);
+          _tgtCamPos.set(_scrCenter.x, _scrCenter.y, _scrCenter.z + dist);
+          _tgtLook.set(_scrCenter.x, _scrCenter.y, _scrCenter.z);
         } else {
           const conf = CAMPUS_ISLANDS.find((i) => i.type === 'conference')!;
-          tgtCamPos = new THREE.Vector3(conf.cx, 4.35, conf.cz - 15.68 + dist);
-          tgtLook = new THREE.Vector3(conf.cx, 4.35, conf.cz - 15.68);
+          _tgtCamPos.set(conf.cx, 4.35, conf.cz - 15.68 + dist);
+          _tgtLook.set(conf.cx, 4.35, conf.cz - 15.68);
         }
       } else {
         // Place look target slightly ahead of character so avatar sits cleanly in lower-third
         const aheadX = Math.sin(rotY) * 1.4;
         const aheadZ = Math.cos(rotY) * 1.4;
-        tgtCamPos = new THREE.Vector3(
+        _tgtCamPos.set(
           pos.x + Math.sin(yaw) * Math.cos(pitch) * distance,
           Math.max(1.2, pos.y + 1.85 + Math.sin(pitch) * distance),
           pos.z + Math.cos(yaw) * Math.cos(pitch) * distance
         );
-        tgtLook = new THREE.Vector3(pos.x + aheadX * 0.35, pos.y + 1.65, pos.z + aheadZ * 0.35);
+        _tgtLook.set(pos.x + aheadX * 0.35, pos.y + 1.65, pos.z + aheadZ * 0.35);
       }
-      camera.position.lerp(tgtCamPos, 1 - Math.exp(-8 * dt));
-      camera.lookAt(tgtLook);
-      (window as any).__nwCamForwardYaw = Math.atan2(tgtLook.x - camera.position.x, tgtLook.z - camera.position.z);
+      camera.position.lerp(_tgtCamPos, 1 - Math.exp(-8 * dt));
+      camera.lookAt(_tgtLook);
+      (window as any).__nwCamForwardYaw = Math.atan2(_tgtLook.x - camera.position.x, _tgtLook.z - camera.position.z);
 
       // Sync & smoothly interpolate avatars (with seamless local player fallback on Firebase-only hosting)
       const localFallback =

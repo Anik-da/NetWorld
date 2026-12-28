@@ -482,23 +482,26 @@ export function createCoastalOcean(uTime: { value: number }): THREE.Mesh {
         float camDist = length(cameraPosition - vWorldPos);
         float worldDist = length(vWorldPos.xz);
 
-        // Fast 3-tap finite-difference fBM normal detail blended onto analytical Gerstner normal
-        vec2 np = vWorldPos.xz * 0.24 + vec2(uTime * 0.14, uTime * 0.10);
-        float hC = fbm2(np);
-        float hX = fbm2(np + vec2(0.14, 0.0));
-        float hZ = fbm2(np + vec2(0.0, 0.14));
-        vec3 detailN = vec3((hC - hX) * 0.95, 0.0, (hC - hZ) * 0.95);
-        vec3 n = normalize(vWaveNormal + detailN * mix(1.0, 0.25, smoothstep(45.0, 210.0, camDist)));
+        // Fast 3-tap finite-difference fBM normal detail blended onto analytical Gerstner normal (skipped beyond 145m where sub-pixel)
+        vec3 n = vWaveNormal;
+        if (camDist < 145.0) {
+          vec2 np = vWorldPos.xz * 0.24 + vec2(uTime * 0.14, uTime * 0.10);
+          float hC = fbm2(np);
+          float hX = fbm2(np + vec2(0.14, 0.0));
+          float hZ = fbm2(np + vec2(0.0, 0.14));
+          vec3 detailN = vec3((hC - hX) * 0.95, 0.0, (hC - hZ) * 0.95);
+          n = normalize(vWaveNormal + detailN * mix(1.0, 0.25, smoothstep(45.0, 145.0, camDist)));
+        }
 
         // --- Beer-Lambert Depth Absorption via Island/Bridge SDF ---
         float shoreDist = max(0.0, archipelagoSDF(vWorldPos.xz));
         float seabedDepth = 0.28 + smoothstep(0.0, 24.0, shoreDist) * 11.5;
         vec3 transmittance = exp(-seabedDepth * vec3(0.46, 0.145, 0.075));
 
-        // Animated Voronoi Water Caustics computed ONLY in shallow water!
+        // Animated Voronoi Water Caustics computed ONLY in shallow water & within visible range!
         float shallowMask = 1.0 - smoothstep(0.0, 18.0, shoreDist);
         float causticVal = 0.0;
-        if (shallowMask > 0.01) {
+        if (camDist < 130.0 && shallowMask > 0.01) {
           float c1 = voronoiCaustic(vWorldPos.xz * 0.22 + vec2(uTime * 0.11, -uTime * 0.08), uTime * 1.15);
           float c2 = voronoiCaustic(vWorldPos.xz * 0.34 - vec2(uTime * 0.09, uTime * 0.13), uTime * 0.90 + 1.9);
           causticVal = (c1 + c2) * 1.45 * shallowMask;
