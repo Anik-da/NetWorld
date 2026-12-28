@@ -1,10 +1,10 @@
-import { createContext, useContext, ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from '@/lib/store';
 
 const AuthContext = createContext<{
   user: any;
   token: string | null;
-  login: (token: string, user: any) => void;
+  login: (user: any, token: string) => void;
   logout: () => void;
   isLoading: boolean;
 } | null>(null);

@@ -173,7 +173,7 @@ export default function World() {
     };
     const onDJError = (e: Event) => {
       const msg = (e as CustomEvent<string>).detail;
-      if (msg) toast({ title: msg, variant: 'error' });
+      if (msg) toast({ title: msg, variant: 'destructive' });
     };
     const onPartyAudioState = (e: Event) => {
       const blocked = Boolean((e as CustomEvent<{ blocked?: boolean }>).detail?.blocked);

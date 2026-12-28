@@ -17,7 +17,7 @@ import {
   signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
+import { getFirestore, doc, setDoc } from 'firebase/firestore';
 import { getDatabase, ref as rtdbRef, get as rtdbGet, set as rtdbSet, update as rtdbUpdate } from 'firebase/database';
 import { resolveExclusiveGroup } from './characters';
 

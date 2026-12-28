@@ -798,7 +798,7 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
       : preset.accessory === 'modi_jacket'
       ? '#cbd5e1'
       : '#1b1613';
-  ctx.lineWidth = preset.accessory === 'samay_flannel' ? 9 : 7;
+  ctx.lineWidth = (preset.accessory as string) === 'samay_flannel' ? 9 : 7;
   ctx.lineCap = 'round';
   if (preset.expression === 'cool' || preset.expression === 'calm') {
     ctx.beginPath(); ctx.moveTo(cx - eyeGap - 16, eyeY - 26); ctx.lineTo(cx - eyeGap + 14, eyeY - 28); ctx.stroke();
@@ -839,7 +839,7 @@ function makeFaceTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.closePath();
     ctx.fill();
     ctx.fillRect(cx - 26, eyeY + 24, 52, 10);
-  } else if (preset.accessory === 'samay_flannel') {
+  } else if ((preset.accessory as string) === 'samay_flannel') {
     ctx.fillStyle = '#1b1411';
     ctx.beginPath();
     ctx.moveTo(cx - 54, eyeY + 22);
@@ -1199,7 +1199,7 @@ function makeTorsoTexture(preset: CharacterPreset): THREE.CanvasTexture {
     ctx.fillRect(0, 206, 256, 28);
     ctx.fillStyle = '#eab308';
     ctx.fillRect(108, 202, 40, 36);
-  } else if (preset.accessory === 'samay_flannel') {
+  } else if ((preset.accessory as string) === 'samay_flannel') {
     // Authentic woven red-and-charcoal buffalo plaid cotton flannel matching Samay Raina's photo!
     ctx.fillStyle = '#a81c22';
     ctx.fillRect(0, 0, 256, 256);
@@ -2863,7 +2863,7 @@ function buildMinifigure(preset: CharacterPreset): THREE.Group {
     });
     const mSideMat = absPlastic('#38bdf8', 0.34);
     torsoMats = [mSideMat, mSideMat, mSideMat, mSideMat, torsoFrontMat, mBackMat];
-  } else if (preset.accessory === 'samay_flannel') {
+  } else if ((preset.accessory as string) === 'samay_flannel') {
     // Matte woven cotton flannel across ALL 360° sides (no glossy plastic sheen!)
     const fBackTex = makeSamayFlannelBackTex();
     const fClothFront = new THREE.MeshStandardMaterial({ map: torsoFrontTex, roughness: 0.86, metalness: 0.0 });

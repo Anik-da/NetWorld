@@ -72,7 +72,7 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
     }
 
     fetch(`/api/messages/${encodeURIComponent(activeConvId)}`, { credentials: 'include' })
-      .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : {}))
+      .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : {}) as Promise<{ messages?: any[] }>)
       .then((d) => {
         if (Array.isArray(d.messages)) setChatMessages(d.messages);
       })

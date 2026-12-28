@@ -1,7 +1,7 @@
 import { useState, useEffect, Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useStore } from '@/lib/store';
-import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AuthProvider } from '@/context/AuthContext';
 import ToastProvider from '@/components/ui/Toast';
 import { auth, buildProfileFromFirebaseUser, handleGoogleRedirectResult } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -14,7 +14,7 @@ const Profile = lazy(() => import('@/pages/Profile'));
 const Settings = lazy(() => import('@/pages/Settings'));
 
 export default function App() {
-  const { user, token, isAuthenticated, isLoading, clearAuth } = useStore();
+  const { user, isAuthenticated, isLoading, clearAuth } = useStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -48,11 +48,11 @@ export default function App() {
         credentials: 'include',
         headers: { Authorization: `Bearer ${cur.token}` },
       })
-        .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : {}))
+        .then((r) => (r.headers.get('content-type')?.includes('application/json') ? r.json() : {}) as Promise<{ user?: Record<string, unknown> }>)
         .then(({ user: u }) => {
           if (u) {
-            const { password_hash, ...rest } = u;
-            useStore.setState({ user: rest, isAuthenticated: true, isLoading: false });
+            const { password_hash: _passwordHash, ...rest } = u;
+            useStore.setState({ user: rest as any, isAuthenticated: true, isLoading: false });
           } else {
             clearAuth();
           }

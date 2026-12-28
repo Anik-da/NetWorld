@@ -94,7 +94,10 @@ export default function Onboarding() {
                       : 'bg-slate-900 border-slate-700 hover:border-slate-500'
                   }`}
                 >
-                  <div className="h-2 rounded-t-xl bg-gradient-to-r from-[--c1] to-[--c2]" style={{ '--c1': s.colors[0], '--c2': s.colors[1] }}></div>
+                  <div
+                    className="h-2 rounded-t-xl bg-gradient-to-r from-[--c1] to-[--c2]"
+                    style={{ '--c1': s.colors[0], '--c2': s.colors[1] } as React.CSSProperties}
+                  ></div>
                   <span className="mt-1 block text-xs text-center text-slate-300">{s.name}</span>
                 </button>
               ))}

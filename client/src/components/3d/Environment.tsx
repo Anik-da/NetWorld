@@ -54,8 +54,6 @@ export function groupCylinder(
   return mesh;
 }
 
-const PLATE = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7, metalness: 0.2 });
-const WALL = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.8, metalness: 0 });
 const WALL_DARK = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.8, metalness: 0 });
 const FLOOR_STONE = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.9, metalness: 0.1 });
 const GLASS = createGlass();
@@ -104,8 +102,8 @@ export function buildWorld(scene: THREE.Scene) {
   scene.add(plaza);
 
   // Welcome monument
-  const mon = groupBox(scene, { x: 0, y: 6, z: 0, w: 3, h: 12, d: 3, material: WALL_DARK });
-  const sign = groupBox(scene, { x: 0, y: 13, z: 1.6, w: 10, h: 2.5, d: 0.4, material: ACCENT });
+  groupBox(scene, { x: 0, y: 6, z: 0, w: 3, h: 12, d: 3, material: WALL_DARK });
+  groupBox(scene, { x: 0, y: 13, z: 1.6, w: 10, h: 2.5, d: 0.4, material: ACCENT });
   const text = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2 }));
   text.position.set(0, 13, 1.81);
   scene.add(text);
@@ -139,8 +137,8 @@ export function buildWorld(scene: THREE.Scene) {
     scene.add(path);
 
     // area marker / signpost
-    const post = groupBox(scene, { x: a.x, y: 5, z: a.z, w: 0.6, h: 10, d: 0.6, material: WALL_DARK });
-    const board = groupBox(scene, { x: a.x, y: 11, z: a.z, w: 7, h: 2, d: 0.4, material: new THREE.MeshStandardMaterial({ color: a.color, emissive: a.color, emissiveIntensity: 1 }) });
+    groupBox(scene, { x: a.x, y: 5, z: a.z, w: 0.6, h: 10, d: 0.6, material: WALL_DARK });
+    groupBox(scene, { x: a.x, y: 11, z: a.z, w: 7, h: 2, d: 0.4, material: new THREE.MeshStandardMaterial({ color: a.color, emissive: a.color, emissiveIntensity: 1 }) });
 
     // label text (simple box proxy)
     const lbl = new THREE.Mesh(new THREE.BoxGeometry(4, 0.8, 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2 }));
@@ -154,7 +152,7 @@ export function buildWorld(scene: THREE.Scene) {
     const angle = (i / 4) * Math.PI * 2;
     const tx = 42 + Math.cos(angle) * 14;
     const tz = Math.sin(angle) * 14;
-    const table = groupBox(scene, { x: tx, y: 1.1, z: tz, w: 3, h: 0.5, d: 2, material: WOOD });
+    groupBox(scene, { x: tx, y: 1.1, z: tz, w: 3, h: 0.5, d: 2, material: WOOD });
     for (let j = 0; j < 4; j++) {
       const a2 = angle + (j / 4) * Math.PI * 2;
       const chair = groupBox(scene, { x: tx + Math.cos(a2) * 1.7, y: 0.55, z: tz + Math.sin(a2) * 1.7, w: 0.8, h: 1.1, d: 0.8, material: FABRIC });
@@ -164,21 +162,21 @@ export function buildWorld(scene: THREE.Scene) {
 
   // ---- Conference Center (stage + screen + seats) ----
   const cx = 0, cz = -42;
-  const stage = groupBox(scene, { x: cx, y: 1.5, z: cz - 16, w: 34, h: 3, d: 14, material: WALL_DARK });
-  const screen = groupBox(scene, { x: cx, y: 7, z: cz - 22, w: 24, h: 14, d: 0.6, material: GLASS });
-  const screenFrame = groupBox(scene, { x: cx, y: 7, z: cz - 22.4, w: 25, h: 15, d: 0.4, material: WALL_DARK });
-  const podium = groupBox(scene, { x: cx - 8, y: 1.5, z: cz - 16, w: 2, h: 1.2, d: 1.5, material: WOOD });
+  groupBox(scene, { x: cx, y: 1.5, z: cz - 16, w: 34, h: 3, d: 14, material: WALL_DARK });
+  groupBox(scene, { x: cx, y: 7, z: cz - 22, w: 24, h: 14, d: 0.6, material: GLASS });
+  groupBox(scene, { x: cx, y: 7, z: cz - 22.4, w: 25, h: 15, d: 0.4, material: WALL_DARK });
+  groupBox(scene, { x: cx - 8, y: 1.5, z: cz - 16, w: 2, h: 1.2, d: 1.5, material: WOOD });
   // audience seats
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 6; c++) {
-      const seat = groupBox(scene, { x: cx - 10 + c * 4, y: 0.25, z: cz - 8 + r * 2.5, w: 1.2, h: 0.9, d: 1.2, material: FABRIC });
+      groupBox(scene, { x: cx - 10 + c * 4, y: 0.25, z: cz - 8 + r * 2.5, w: 1.2, h: 0.9, d: 1.2, material: FABRIC });
     }
   }
 
   // ---- Innovation Hub (whiteboards + tables) ----
   const hx = -42, hz = 0;
-  const wb = groupBox(scene, { x: hx - 22, y: 4, z: hz, w: 0.6, h: 8, d: 14, material: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0 }) });
-  const hubTable = groupBox(scene, { x: hx, y: 1.1, z: hz, w: 8, h: 0.6, d: 6, material: WOOD });
+  groupBox(scene, { x: hx - 22, y: 4, z: hz, w: 0.6, h: 8, d: 14, material: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0 }) });
+  groupBox(scene, { x: hx, y: 1.1, z: hz, w: 8, h: 0.6, d: 6, material: WOOD });
 
   // ---- Outdoor Social Environment (plants + benches) ----
   const ox = 0, oz = 42;
@@ -187,14 +185,14 @@ export function buildWorld(scene: THREE.Scene) {
     const dist = 10 + Math.random() * 10;
     const px = ox + Math.cos(angle) * dist;
     const pz = oz + Math.sin(angle) * dist;
-    const trunk = groupCylinder(scene, { x: px, y: 2, z: pz, rTop: 0.2, rBottom: 0.3, h: 4, material: WOOD });
+    groupCylinder(scene, { x: px, y: 2, z: pz, rTop: 0.2, rBottom: 0.3, h: 4, material: WOOD });
     const top = new THREE.Mesh(new THREE.ConeGeometry(2, 4, 8), PLANT);
     top.position.set(px, 5, pz);
     top.castShadow = true;
     scene.add(top);
   }
-  const bench = groupBox(scene, { x: ox, y: 0.5, z: oz + 10, w: 5, h: 0.4, d: 1.2, material: WOOD });
-  const back = groupBox(scene, { x: ox, y: 1.4, z: oz + 10.7, w: 5, h: 1, d: 0.3, material: WOOD });
+  groupBox(scene, { x: ox, y: 0.5, z: oz + 10, w: 5, h: 0.4, d: 1.2, material: WOOD });
+  groupBox(scene, { x: ox, y: 1.4, z: oz + 10.7, w: 5, h: 1, d: 0.3, material: WOOD });
 
   return { areas, sun };
 }
