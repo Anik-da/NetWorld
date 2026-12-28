@@ -423,8 +423,8 @@ export default function World() {
     try {
       const ds = await navigator.mediaDevices.getDisplayMedia({
         video: {
-          width: { ideal: 2560, max: 3840 },
-          height: { ideal: 1440, max: 2160 },
+          width: { ideal: 1920, max: 1920 },
+          height: { ideal: 1080, max: 1080 },
           frameRate: { ideal: 30, max: 60 },
         },
         audio: {
@@ -434,7 +434,7 @@ export default function World() {
         },
       });
       const track = ds.getVideoTracks()[0];
-      if ('contentHint' in track) track.contentHint = 'detail';
+      if ('contentHint' in track) track.contentHint = 'motion';
       track.onended = () => {
         setStageStream(null);
         stageMgrRef.current?.stopPresenting();

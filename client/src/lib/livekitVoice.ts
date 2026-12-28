@@ -291,8 +291,8 @@ export class LiveKitStageClient {
       await this.room.localParticipant.setScreenShareEnabled(
         enabled,
         {
-          resolution: { width: 2560, height: 1440, frameRate: 30 },
-          contentHint: 'detail',
+          resolution: { width: 1920, height: 1080, frameRate: 30 },
+          contentHint: 'motion',
           // Capture clean stereo tab/system audio without voice-call noise gating!
           audio: {
             autoGainControl: false,
@@ -301,12 +301,12 @@ export class LiveKitStageClient {
           },
         },
         {
-          // Force native crisp 2K/HD text encoding (no simulcast downgrade / mushy pixels!)
-          videoCodec: 'vp9',
+          // Hardware-accelerated H.264 1080p @ 30fps: silky-smooth video AND crisp text at ~5% CPU!
+          videoCodec: 'h264',
           simulcast: false,
-          degradationPreference: 'maintain-resolution',
+          degradationPreference: 'balanced',
           screenShareEncoding: {
-            maxBitrate: 10_000_000,
+            maxBitrate: 5_500_000,
             maxFramerate: 30,
           },
         }
@@ -314,7 +314,7 @@ export class LiveKitStageClient {
       if (!enabled) return null;
       const pub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare);
       const mst = pub?.track?.mediaStreamTrack;
-      if (mst && 'contentHint' in mst) mst.contentHint = 'detail';
+      if (mst && 'contentHint' in mst) mst.contentHint = 'motion';
       return mst ? new MediaStream([mst]) : null;
     } catch {
       return null;

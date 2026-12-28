@@ -354,6 +354,7 @@ export default function World3D({
   const circleMeshesRef = useRef<Map<string, CircleVisualEntry>>(new Map());
   const stageScreenRef = useRef<THREE.Mesh | null>(null);
   const defaultStageMatRef = useRef<THREE.Material | null>(null);
+  const stageVideoElRef = useRef<HTMLVideoElement | null>(null);
   const currentIslandIdRef = useRef('region-plaza-1');
   const lastOceanProxRef = useRef(-1);
   const voiceRef = useRef<ProximityVoiceManager | null>(null);
@@ -399,14 +400,14 @@ export default function World3D({
       video.muted = true;
       video.playsInline = true;
       video.play().catch(() => {});
+      stageVideoElRef.current = video;
 
       const vtex = new THREE.VideoTexture(video);
-      // Trilinear mipmaps eliminate jagged shimmering pixels when a 1080p stream scales onto the 3D Stage wall!
-      vtex.generateMipmaps = true;
-      vtex.minFilter = THREE.LinearMipmapLinearFilter;
+      // Skip expensive per-frame 1080p mipmap regeneration so video plays smoothly without GPU stalls!
+      vtex.generateMipmaps = false;
+      vtex.minFilter = THREE.LinearFilter;
       vtex.magFilter = THREE.LinearFilter;
       vtex.colorSpace = THREE.SRGBColorSpace;
-      vtex.anisotropy = rendererRef.current ? rendererRef.current.capabilities.getMaxAnisotropy() : 16;
       vtex.needsUpdate = true;
 
       // MeshBasicMaterial with toneMapped:false keeps shared screen text razor-sharp & zero bloom haze!
@@ -420,6 +421,7 @@ export default function World3D({
         sharpMat.dispose();
         vtex.dispose();
         video.srcObject = null;
+        if (stageVideoElRef.current === video) stageVideoElRef.current = null;
         if (defaultStageMatRef.current) screen.material = defaultStageMatRef.current;
       };
     }
@@ -2158,6 +2160,16 @@ export default function World3D({
       // Sync native crisp HTML <video> element pixel-for-pixel INSIDE the 3D Stage wall bezel (zero React re-renders!)
       const stageBoxEl = stageVideoBoxRefHolder.current?.current;
       const scrMesh = stageScreenRef.current;
+      // Pause duplicate WebGL VideoTexture decoding while the native Stage HD <video> is covering the wall!
+      const dupVid = stageVideoElRef.current;
+      if (dupVid) {
+        const coveredByNative = Boolean(stageBoxEl && cameraModeRef.current === 'stage');
+        if (coveredByNative && !dupVid.paused) {
+          dupVid.pause();
+        } else if (!coveredByNative && dupVid.paused) {
+          void dupVid.play().catch(() => {});
+        }
+      }
       if (stageBoxEl) {
         if (cameraModeRef.current === 'stage' && scrMesh) {
           scrMesh.updateMatrixWorld();
