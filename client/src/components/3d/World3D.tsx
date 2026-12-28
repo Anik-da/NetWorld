@@ -1447,8 +1447,30 @@ export default function World3D({
         anim = 'idle';
       }
 
-      // Push cleanly apart from other avatars & DJ Solaris so nobody ever merges inside another character!
+      // Push cleanly apart from other avatars & DJ Solaris + gently resolve any static box overlap (e.g. streamed GLB column!)
       applyAvatarSeparation();
+      if (!activeSeatRef.current) {
+        const boxes = allCollidersRef.current;
+        for (let i = 0; i < boxes.length; i++) {
+          const b = boxes[i];
+          if (
+            pos.x + AVATAR_RADIUS > b.minX &&
+            pos.x - AVATAR_RADIUS < b.maxX &&
+            pos.z + AVATAR_RADIUS > b.minZ &&
+            pos.z - AVATAR_RADIUS < b.maxZ
+          ) {
+            const dL = pos.x + AVATAR_RADIUS - b.minX;
+            const dR = b.maxX - (pos.x - AVATAR_RADIUS);
+            const dT = pos.z + AVATAR_RADIUS - b.minZ;
+            const dB = b.maxZ - (pos.z - AVATAR_RADIUS);
+            const m = Math.min(dL, dR, dT, dB);
+            if (m === dL) pos.x -= dL + 0.02;
+            else if (m === dR) pos.x += dR + 0.02;
+            else if (m === dT) pos.z -= dT + 0.02;
+            else pos.z += dB + 0.02;
+          }
+        }
+      }
 
       // Snap cleanly onto active chair/sofa/bench if seated!
       if (activeSeatRef.current) {

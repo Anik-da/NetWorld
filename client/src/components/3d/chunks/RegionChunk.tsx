@@ -542,6 +542,32 @@ export function createSlideCanvasTexture(title: string, body: string, isLive = f
   return tex;
 }
 
+const _structBox = new THREE.Box3();
+const _structSize = new THREE.Vector3();
+
+function addStructuralColliders(obj: THREE.Object3D, colliders: ColliderBox[], modelName: ModelName) {
+  if (modelName !== 'plaza_pavilion' && modelName !== 'conservatory' && modelName !== 'pergola') return;
+  obj.updateMatrixWorld(true);
+  obj.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const n = mesh.name || '';
+    const isCol = n.startsWith('Col_');
+    const isGlassWall = modelName === 'conservatory' && n === 'GlassWall';
+    if (!isCol && !isGlassWall) return;
+    _structBox.setFromObject(mesh);
+    _structBox.getSize(_structSize);
+    if (isCol && (_structSize.x > 2.4 || _structSize.z > 2.4)) return;
+    const pad = isCol ? 0.06 : 0.08;
+    colliders.push({
+      minX: _structBox.min.x - pad,
+      maxX: _structBox.max.x + pad,
+      minZ: _structBox.min.z - pad,
+      maxZ: _structBox.max.z + pad,
+    });
+  });
+}
+
 function placeGLB(
   group: THREE.Group,
   colliders: ColliderBox[],
@@ -561,6 +587,13 @@ function placeGLB(
       minZ: z - colliderHalf[1],
       maxZ: z + colliderHalf[1],
     });
+  } else if (name === 'lantern') {
+    colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3 });
+  } else if (name === 'planter') {
+    const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+    const hx = (rotated ? 0.65 : 1.35) * scale;
+    const hz = (rotated ? 1.35 : 0.65) * scale;
+    colliders.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
   }
   loadModel(name)
     .then((obj) => {
@@ -572,6 +605,7 @@ function placeGLB(
         swayingTrees.push(obj);
       }
       group.add(obj);
+      addStructuralColliders(obj, colliders, name);
     })
     .catch(() => {});
 }
@@ -757,8 +791,18 @@ function placeScanProp(
   z: number,
   rotY = 0,
   scale = 1,
-  posY = 0
+  posY = 0,
+  colliders?: ColliderBox[]
 ) {
+  if (colliders) {
+    if (name === 'potted_plant_02') {
+      const r = Math.max(0.32, 0.24 * scale);
+      colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+    } else if (name === 'rock_07') {
+      const r = Math.max(0.45, 0.72 * scale);
+      colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+    }
+  }
   loadScanModel(name)
     .then((obj) => {
       obj.position.set(x, posY, z);
@@ -911,10 +955,10 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       // Real photoscanned ceramic potted plants framing the Rotunda promenade & coastal stone accents
       [[-6.2, 10.6, 0.3], [6.2, 10.6, 2.2], [-6.2, -13.6, 1.1], [6.2, -13.6, 4.0]].forEach(([dx, dz, rot]) => {
-        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.85);
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.85, 0, colliders);
       });
       [[-19.2, -19.2, 0.4], [19.2, -19.2, 1.8], [-19.2, 19.2, 3.1], [19.2, 19.2, 5.2]].forEach(([dx, dz, rot]) => {
-        placeScanProp(group, 'rock_07', cx + dx, cz + dz, rot, 0.95);
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, rot, 0.95, 0, colliders);
       });
       addWayfindingMonolith(group, 'THE SOLARIUM', 'N: Stage · E: Lounge · W: Studio · S: Gardens', [cx - 10.5, 0, cz + 19.5], 0.32);
     } else if (type === 'lounge') {
@@ -936,7 +980,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       // Real photoscanned potted plants & ferns accenting the Sky Conservatory deck
       [[-8.9, -9.8, 0.2], [8.9, -9.8, 2.4], [-8.9, 1.8, 4.1], [8.9, 1.8, 1.1]].forEach(([dx, dz, rot]) => {
-        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.75, 0.42);
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.75, 0.42, colliders);
       });
       [[-12.2, 12.6, 0.5], [12.2, 12.6, 2.7]].forEach(([dx, dz, rot]) => {
         placeScanProp(group, 'fern_02', cx + dx, cz + dz, rot, 1.45);
@@ -972,7 +1016,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeGLB(group, colliders, swayingTrees, 'planter', cx + dx * 1.15, cz + dz, Math.PI / 2, 0.95);
       });
       [[-10.4, -10.8, 0.6], [10.4, -10.8, 2.9]].forEach(([dx, dz, rot]) => {
-        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.9);
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.9, 0, colliders);
       });
       addWayfindingMonolith(group, 'AMPHITHEATER', 'Keynotes · Live Stage View · Q&A', [cx - 11.5, 0, cz + 18.5], 0.3);
     } else if (type === 'hub') {
@@ -997,7 +1041,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeGLB(group, colliders, swayingTrees, 'planter', cx + dx, cz + dz + (dz < 0 ? -2 : 2), 0, 1.0);
       });
       [[-14.8, -11.5, 0.4], [14.8, -11.5, 2.2], [-14.8, 11.5, 3.8], [14.8, 11.5, 1.0]].forEach(([dx, dz, rot]) => {
-        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.7);
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, rot, 1.7, 0, colliders);
       });
       addWayfindingMonolith(group, 'INNOVATION STUDIO', 'Team Pods · Whiteboards · Builds', [cx + 15, 0, cz - 7], -Math.PI / 2);
     } else if (type === 'outdoor') {
@@ -1036,7 +1080,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       [[-19.2, -16.8, 0.3, 1.25], [-17.4, -3.8, 2.1, 0.85], [19.2, 16.8, 4.2, 1.3],
        [17.4, 3.8, 1.4, 0.88], [16.8, -16.2, 3.1, 1.0], [-16.8, 16.2, 0.8, 1.05]].forEach(([dx, dz, rot, sc]) => {
-        placeScanProp(group, 'rock_07', cx + dx, cz + dz, rot, sc);
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, rot, sc, 0, colliders);
       });
       addWayfindingMonolith(group, 'BOTANICAL WALK', 'Boardwalk Gardens · Quiet Talks', [cx - 8.5, 0, cz - 20], 0.3);
     } else if (type === 'observatory') {
@@ -1112,7 +1156,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         const bz = cz + Math.sin(ang) * 16.5;
         placeGLB(group, colliders, swayingTrees, 'bench', bx, bz, Math.PI / 2 - ang, 1.0, [1.0, 0.6]);
         seats.push({ id: `obs-bench-${i}`, label: 'Observatory Bench', x: bx, y: 0.34, z: bz, rotY: -ang - Math.PI / 2 });
-        placeScanProp(group, 'potted_plant_02', cx + Math.cos(ang) * 19.6, cz + Math.sin(ang) * 19.6, ang, 1.85);
+        placeScanProp(group, 'potted_plant_02', cx + Math.cos(ang) * 19.6, cz + Math.sin(ang) * 19.6, ang, 1.85, 0, colliders);
       }
       addWayfindingMonolith(group, 'OBSERVATORY', 'Brass Armillary · Coastal Telescopes', [cx - 12, 0, cz + 18.5], 0.45);
     } else if (type === 'arcade') {
@@ -1187,7 +1231,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
 
       // Photoscanned Zen rock garden boulders & coastal ferns
       [[-8.2, -9.5, 0.4, 1.25], [8.5, 9.2, 2.2, 1.15], [-8.8, 9.4, 1.5, 0.95], [8.2, -9.2, 3.8, 1.0]].forEach(([dx, dz, r, sc]) => {
-        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc, 0, colliders);
       });
       [[-11.5, -10.5, 0.8, 1.75], [11.5, 10.5, 2.6, 1.75], [-11.5, 10.5, 1.9, 1.65], [11.5, -10.5, 3.9, 1.65]].forEach(([dx, dz, r, sc]) => {
         placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
@@ -1239,7 +1283,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
       });
       [[-19.5, -19.5, 0.4, 1.35], [19.5, -19.5, 2.1, 1.35], [-4.5, -19.2, 3.1, 0.9], [4.5, -19.2, 0.7, 0.9]].forEach(([dx, dz, r, sc]) => {
-        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc, 0, colliders);
       });
       addWayfindingMonolith(group, 'INFINITY LAGOON', 'Resort Pools · Linen Cabanas', [cx - 10, 0, cz - 20.5], 0.35);
     } else if (type === 'crystal') {
@@ -1312,10 +1356,10 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
 
       [[-18.5, -14.5, 0.8, 1.3], [18.5, -14.5, 2.3, 1.3]].forEach(([dx, dz, r, sc]) => {
-        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc, 0, colliders);
       });
       [[-19.5, 4.5, 1.2, 1.8], [19.5, 4.5, 3.1, 1.8]].forEach(([dx, dz, r, sc]) => {
-        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, r, sc);
+        placeScanProp(group, 'potted_plant_02', cx + dx, cz + dz, r, sc, 0, colliders);
       });
       addWayfindingMonolith(group, 'ART GALLERY', 'Sculpture Court · Sunset Deck', [cx + 12, 0, cz - 19], -0.4);
     } else if (type === 'party') {
@@ -1402,7 +1446,7 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
         placeScanProp(group, 'fern_02', cx + dx, cz + dz, r, sc);
       });
       [[13.5, -16.8, 0.6, 1.35], [13.5, 16.8, 2.8, 1.35], [-8.5, -15.5, 1.5, 1.1], [-8.5, 15.5, 3.2, 1.1]].forEach(([dx, dz, r, sc]) => {
-        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc);
+        placeScanProp(group, 'rock_07', cx + dx, cz + dz, r, sc, 0, colliders);
       });
       addWayfindingMonolith(group, 'REDWOOD DECK', 'Pine Sanctuary · Forest Spring', [cx + 15.5, 0, cz - 19], -0.4);
     }

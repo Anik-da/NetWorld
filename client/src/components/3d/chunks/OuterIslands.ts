@@ -116,6 +116,13 @@ function placeGLB(
       minZ: z - colliderHalf[1],
       maxZ: z + colliderHalf[1],
     });
+  } else if (name === 'lantern') {
+    ctx.colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3 });
+  } else if (name === 'planter') {
+    const rotated = Math.abs(Math.sin(rotY)) > 0.7;
+    const hx = (rotated ? 0.65 : 1.35) * scale;
+    const hz = (rotated ? 1.35 : 0.65) * scale;
+    ctx.colliders.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
   }
   loadModel(name)
     .then((obj) => {
@@ -128,6 +135,13 @@ function placeGLB(
 }
 
 function placeScan(ctx: BuildCtx, name: ScanModelName, x: number, z: number, rotY = 0, scale = 1, posY = 0) {
+  if (name === 'potted_plant_02') {
+    const r = Math.max(0.32, 0.24 * scale);
+    ctx.colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+  } else if (name === 'rock_07') {
+    const r = Math.max(0.45, 0.72 * scale);
+    ctx.colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+  }
   loadScanModel(name)
     .then((obj) => {
       obj.position.set(x, posY, z);
