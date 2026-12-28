@@ -138,7 +138,7 @@ export class StageBroadcastManager {
         try {
           const params = sender.getParameters();
           if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
-          params.encodings[0].maxBitrate = 5_000_000;
+          params.encodings[0].maxBitrate = 8_000_000;
           params.encodings[0].maxFramerate = 30;
           params.degradationPreference = 'maintain-resolution';
           void sender.setParameters(params).catch(() => {});

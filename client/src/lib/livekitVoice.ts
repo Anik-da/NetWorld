@@ -258,17 +258,17 @@ export class LiveKitStageClient {
       await this.room.localParticipant.setScreenShareEnabled(
         enabled,
         {
-          resolution: { width: 1920, height: 1080, frameRate: 30 },
+          resolution: { width: 2560, height: 1440, frameRate: 30 },
           contentHint: 'detail',
           audio: false,
         },
         {
-          // Force crisp full-resolution text encoding (no simulcast downgrade / mushy pixels!)
+          // Force native crisp 2K/HD text encoding (no simulcast downgrade / mushy pixels!)
           videoCodec: 'vp9',
           simulcast: false,
           degradationPreference: 'maintain-resolution',
           screenShareEncoding: {
-            maxBitrate: 6_000_000,
+            maxBitrate: 10_000_000,
             maxFramerate: 30,
           },
         }

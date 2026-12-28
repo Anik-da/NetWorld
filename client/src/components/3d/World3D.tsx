@@ -383,7 +383,7 @@ export default function World3D({
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -428,7 +428,7 @@ export default function World3D({
     // Post-processing Pipeline: RenderPass -> Emissive Bloom -> ACES Filmic OutputPass
     const composer = new EffectComposer(renderer);
     composer.setSize(container.clientWidth, container.clientHeight);
-    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(container.clientWidth, container.clientHeight),
@@ -1155,8 +1155,14 @@ export default function World3D({
         hemi.intensity = 0.42;
         sun.intensity = 1.35;
         coolFill.intensity = 0.38;
-        bloomPass.strength = 0.06;
-        bloomPass.threshold = 1.85;
+        // Disable bloom bleed completely while viewing the Stage display so text & whites stay razor-sharp!
+        if (cameraModeRef.current === 'stage') {
+          bloomPass.strength = 0.0;
+          bloomPass.threshold = 4.0;
+        } else {
+          bloomPass.strength = 0.06;
+          bloomPass.threshold = 1.85;
+        }
       }
 
       // Compute proximity to the ocean waves (0 deep inside an island, 1 by shoreline railings or on bridges!)

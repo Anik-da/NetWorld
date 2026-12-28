@@ -115,7 +115,9 @@ export default function World() {
   const [remoteStageStream, setRemoteStageStream] = useState<MediaStream | null>(null);
   const [stagePresenter, setStagePresenter] = useState<StagePresenterInfo | null>(null);
   const [stageFullscreen, setStageFullscreen] = useState(false);
+  const [stageCrispOverlay, setStageCrispOverlay] = useState(true);
   const hdVideoRef = useRef<HTMLVideoElement | null>(null);
+  const stageInlineVideoRef = useRef<HTMLVideoElement | null>(null);
   const activeStageStream = stageStream || remoteStageStream;
 
   useEffect(() => {
@@ -123,8 +125,12 @@ export default function World() {
       hdVideoRef.current.srcObject = activeStageStream;
       hdVideoRef.current.play().catch(() => {});
     }
+    if (stageInlineVideoRef.current && cameraMode === 'stage' && stageCrispOverlay && !stageFullscreen && activeStageStream) {
+      stageInlineVideoRef.current.srcObject = activeStageStream;
+      stageInlineVideoRef.current.play().catch(() => {});
+    }
     if (!activeStageStream) setStageFullscreen(false);
-  }, [stageFullscreen, activeStageStream]);
+  }, [stageFullscreen, stageCrispOverlay, cameraMode, activeStageStream]);
   const [voiceStats, setVoiceStats] = useState<{ connectedPeers: number; failedPeers: number; nearbyCount: number }>({
     connectedPeers: 0,
     failedPeers: 0,
@@ -385,8 +391,8 @@ export default function World() {
     try {
       const ds = await navigator.mediaDevices.getDisplayMedia({
         video: {
-          width: { ideal: 1920, max: 3840 },
-          height: { ideal: 1080, max: 2160 },
+          width: { ideal: 2560, max: 3840 },
+          height: { ideal: 1440, max: 2160 },
           frameRate: { ideal: 30, max: 60 },
         },
         audio: false,
@@ -834,14 +840,39 @@ export default function World() {
         </div>
       )}
 
-      {/* Quick Full-HD Expand Pill whenever a screen share is active! */}
+      {/* Razor-Sharp Native Display mounted automatically inside Stage view (zero WebGL blur or bloom bleed!) */}
+      {cameraMode === 'stage' && activeStageStream && stageCrispOverlay && !stageFullscreen && (
+        <div className="fixed inset-x-0 top-[76px] bottom-[84px] z-10 flex items-center justify-center px-4 sm:px-10 pointer-events-none">
+          <div className="relative h-full max-h-[76vh] aspect-video max-w-full rounded-2xl overflow-hidden border border-[#d4a373]/40 bg-black shadow-[0_24px_80px_rgba(0,0,0,0.65)] pointer-events-auto">
+            <video
+              ref={stageInlineVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-contain bg-black"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Quick Full-HD & Crisp-Display controls whenever a screen share is active! */}
       {activeStageStream && !stageFullscreen && (
-        <button
-          onClick={() => setStageFullscreen(true)}
-          className="fixed top-20 right-5 z-30 px-3.5 py-2 rounded-2xl border border-sky-400/50 bg-slate-950/92 backdrop-blur-xl shadow-2xl flex items-center gap-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 transition pointer-events-auto"
-        >
-          <Maximize2 className="w-3.5 h-3.5" /> Full HD View
-        </button>
+        <div className="fixed top-20 right-5 z-30 flex items-center gap-2 pointer-events-auto">
+          {cameraMode === 'stage' && (
+            <button
+              onClick={() => setStageCrispOverlay((v) => !v)}
+              className="px-3 py-2 rounded-2xl border border-white/15 bg-slate-950/92 backdrop-blur-xl shadow-2xl text-xs font-medium text-slate-200 hover:bg-white/15 transition"
+            >
+              {stageCrispOverlay ? '3D Wall' : 'Crisp Display'}
+            </button>
+          )}
+          <button
+            onClick={() => setStageFullscreen(true)}
+            className="px-3.5 py-2 rounded-2xl border border-sky-400/50 bg-slate-950/92 backdrop-blur-xl shadow-2xl flex items-center gap-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 transition"
+          >
+            <Maximize2 className="w-3.5 h-3.5" /> Full HD View
+          </button>
+        </div>
       )}
 
       {/* Live Remote Screen Share Banner (Click to watch anyone's live screen on Stage!) */}
