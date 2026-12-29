@@ -121,7 +121,7 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
   const lastMsg = visibleMessages[visibleMessages.length - 1];
 
   return (
-    <div className="fixed top-20 right-5 bottom-24 z-30 w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#2a3942] bg-[#0b141a] shadow-[0_20px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden pointer-events-auto">
+    <div className="fixed left-2 right-2 top-[96px] bottom-[78px] sm:left-auto sm:right-5 sm:top-20 sm:bottom-24 z-30 sm:w-[340px] rounded-2xl border border-[#2a3942] bg-[#0b141a] shadow-[0_20px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden pointer-events-auto">
       {/* WhatsApp-style Header */}
       <div className="flex items-center gap-2.5 px-3 py-2.5 bg-[#202c33] border-b border-[#2a3942]">
         {view === 'thread' ? (

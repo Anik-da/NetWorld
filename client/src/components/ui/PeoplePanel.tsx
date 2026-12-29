@@ -81,7 +81,7 @@ export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTra
   const nearby = remoteUsers.filter((u) => u.userId !== user?.id);
 
   return (
-    <div className="fixed top-20 right-5 bottom-24 z-30 w-80 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-white/15 bg-slate-950/85 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden pointer-events-auto">
+    <div className="fixed left-2 right-2 top-[96px] bottom-[78px] sm:left-auto sm:right-5 sm:top-20 sm:bottom-24 z-30 sm:w-80 rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden pointer-events-auto">
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
         <span className="text-sm font-semibold text-white">People</span>
         <button onClick={onClose} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>

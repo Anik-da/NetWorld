@@ -606,8 +606,10 @@ export default function World3D({
     huddleRing.position.y = 0.06;
     scene.add(huddleRing);
 
-    // Preserve full original 2.0x crispness (drop only the excessive 2.5x bump from 43b67a0)
-    const getOptimalDPR = () => Math.min(window.devicePixelRatio || 1, 2);
+    // Mobile-friendly GPU DPR: 1.5x max on phones/touch (crisp on small high-PPI screens, cool & smooth!), full 2.0x on desktop!
+    const isMobileGPU = () =>
+      window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+    const getOptimalDPR = () => Math.min(window.devicePixelRatio || 1, isMobileGPU() ? 1.5 : 2);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(getOptimalDPR());
@@ -1003,6 +1005,94 @@ export default function World3D({
     const onWheel = (e: WheelEvent) => {
       inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + e.deltaY * 0.008));
     };
+
+    // Full native mobile touch controls: 1-finger drag to orbit, tap to walk, 2-finger pinch to zoom!
+    let touchOrbitId: number | null = null;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchLastX = 0;
+    let touchLastY = 0;
+    let touchStartTime = 0;
+    let pinchPrevDist = 0;
+    const joystick = { x: 0, y: 0, active: false };
+    const onJoystickEvent = (e: Event) => {
+      const d = (e as CustomEvent<{ x: number; y: number; active: boolean }>).detail;
+      if (!d) return;
+      joystick.x = Math.max(-1, Math.min(1, d.x || 0));
+      joystick.y = Math.max(-1, Math.min(1, d.y || 0));
+      joystick.active = Boolean(d.active);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        touchOrbitId = t.identifier;
+        touchStartX = touchLastX = t.clientX;
+        touchStartY = touchLastY = t.clientY;
+        touchStartTime = performance.now();
+        pinchPrevDist = 0;
+      } else if (e.touches.length >= 2) {
+        touchOrbitId = null;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchPrevDist = Math.hypot(dx, dy);
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const inp = inputRef.current;
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        if (pinchPrevDist > 0) {
+          const delta = (pinchPrevDist - dist) * 0.045;
+          inp.targetDistance = Math.max(2.6, Math.min(22, inp.targetDistance + delta));
+        }
+        pinchPrevDist = dist;
+        return;
+      }
+      if (e.touches.length === 1 && touchOrbitId !== null) {
+        const t = e.touches[0];
+        if (t.identifier !== touchOrbitId) return;
+        const dx = t.clientX - touchLastX;
+        const dy = t.clientY - touchLastY;
+        touchLastX = t.clientX;
+        touchLastY = t.clientY;
+        if (Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY) > 6) {
+          e.preventDefault();
+          inp.targetYaw -= dx * 0.0072;
+          inp.targetPitch = Math.max(-0.04, Math.min(1.08, inp.targetPitch + dy * 0.0052));
+          inp.lastOrbitMs = performance.now();
+        }
+      }
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinchPrevDist = 0;
+      if (touchOrbitId !== null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        if (t.identifier === touchOrbitId) {
+          const moved = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY);
+          const held = performance.now() - touchStartTime;
+          touchOrbitId = null;
+          if (cameraModeRef.current === 'follow' && moved < 10 && held < 260) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            ndc.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+            ndc.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(ndc, camera);
+            const curY = manager.getState().position?.y || 0;
+            groundPlane.constant = -curY;
+            if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
+              if (isWalkablePoint(hitPt.x, hitPt.z) && !collides(hitPt.x, hitPt.z, allCollidersRef.current)) {
+                inputRef.current.walkTarget = { x: hitPt.x, z: hitPt.z };
+                destRing.position.set(hitPt.x, getGroundHeight(hitPt.x, hitPt.z) + 0.06, hitPt.z);
+                destRingMat.opacity = 0.85;
+              }
+            }
+          }
+        }
+      }
+    };
     const onZoomEvent = (e: Event) => {
       const delta = (e as CustomEvent<number>).detail || 0;
       inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + delta));
@@ -1172,8 +1262,13 @@ export default function World3D({
     window.addEventListener('nw-interact', onInteractEvent);
     window.addEventListener('nw-teleport', onTeleportEvent);
     window.addEventListener('nw-power-action', onPowerActionEvent);
+    window.addEventListener('nw-joystick', onJoystickEvent);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     renderer.domElement.addEventListener('dblclick', onDblClick);
+    renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: true });
+    renderer.domElement.addEventListener('touchmove', onTouchMove, { passive: false });
+    renderer.domElement.addEventListener('touchend', onTouchEnd, { passive: true });
+    renderer.domElement.addEventListener('touchcancel', onTouchEnd, { passive: true });
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
@@ -1297,10 +1392,12 @@ export default function World3D({
       let rotY = curState.rotation?.y ?? Math.PI;
       let anim = curState.animation || 'idle';
 
-      // Keyboard steering: W/S walk forward/back, A/D turn smoothly (just like the reference feel!)
+      // Keyboard steering (W/S/A/D) OR mobile thumb joystick relative to camera forward direction!
+      const joyMag = joystick.active ? Math.hypot(joystick.x, joystick.y) : 0;
+      const useJoy = joyMag > 0.14;
       const forwardIn = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
       const turnIn = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
-      const manualInput = forwardIn !== 0 || turnIn !== 0;
+      const manualInput = forwardIn !== 0 || turnIn !== 0 || useJoy;
       if (manualInput) {
         inp.walkTarget = null;
         if (activeSeatRef.current) {
@@ -1398,7 +1495,32 @@ export default function World3D({
         }
       }
 
-      if (manualInput) {
+      if (useJoy) {
+        // Camera-relative mobile thumbstick movement (push far to run smoothly!)
+        const joyRun = joyMag > 0.85;
+        const jSpeed = (joyRun ? RUN_SPEED : MOVE_SPEED) * Math.min(1, joyMag) * speedMult * dt;
+        const camFwdYaw = inp.yaw + Math.PI;
+        const fwdX = Math.sin(camFwdYaw);
+        const fwdZ = Math.cos(camFwdYaw);
+        const rightX = -Math.cos(camFwdYaw);
+        const rightZ = Math.sin(camFwdYaw);
+        const wx = fwdX * joystick.y + rightX * joystick.x;
+        const wz = fwdZ * joystick.y + rightZ * joystick.x;
+        const wLen = Math.hypot(wx, wz) || 1;
+        const nx = wx / wLen;
+        const nz = wz / wLen;
+        const candX = Math.max(-limit, Math.min(limit, pos.x + nx * jSpeed));
+        const candZ = Math.max(-limit, Math.min(limit, pos.z + nz * jSpeed));
+        if (canStepTo(candX, pos.z)) pos.x = candX;
+        if (canStepTo(pos.x, candZ)) pos.z = candZ;
+        const targetRot = Math.atan2(nx, nz);
+        let diff = targetRot - rotY;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        rotY += diff * (1 - Math.exp(-12 * dt));
+        anim = joyRun ? 'run' : 'walk';
+        movingNow = true;
+      } else if (manualInput) {
         if (turnIn !== 0) {
           rotY += turnIn * TURN_SPEED * dt;
         }
@@ -1547,7 +1669,19 @@ export default function World3D({
         shadowDirty = true;
       }
       const othersActive = (curState.others?.length || 0) > 0;
-      const shadowIntervalMs = runAge < 6.0 ? 220 : movingNow || othersActive ? 50 : cameraModeRef.current === 'stage' ? 500 : 250;
+      const mobileGPU = isMobileGPU();
+      const shadowIntervalMs =
+        runAge < 6.0
+          ? 240
+          : movingNow || othersActive
+          ? mobileGPU
+            ? 120
+            : 50
+          : cameraModeRef.current === 'stage'
+          ? 600
+          : mobileGPU
+          ? 450
+          : 250;
       if (shadowDirty || now - lastShadowUpdateMs >= shadowIntervalMs) {
         renderer.shadowMap.needsUpdate = true;
         lastShadowUpdateMs = now;
@@ -2268,11 +2402,16 @@ export default function World3D({
       window.removeEventListener('nw-interact', onInteractEvent);
       window.removeEventListener('nw-teleport', onTeleportEvent);
       window.removeEventListener('nw-power-action', onPowerActionEvent);
+      window.removeEventListener('nw-joystick', onJoystickEvent);
       window.removeEventListener('nw-domains-updated', onDomainsUpdated);
       powerVFX.dispose();
       window.removeEventListener('nw-party-burst', onPartyBurst);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       renderer.domElement.removeEventListener('dblclick', onDblClick);
+      renderer.domElement.removeEventListener('touchstart', onTouchStart);
+      renderer.domElement.removeEventListener('touchmove', onTouchMove);
+      renderer.domElement.removeEventListener('touchend', onTouchEnd);
+      renderer.domElement.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);
       renderer.domElement.removeEventListener('wheel', onWheel);
@@ -2306,6 +2445,7 @@ export default function World3D({
   return (
     <div
       ref={containerRef}
+      style={{ touchAction: 'none', WebkitUserSelect: 'none' }}
       className="fixed inset-0 bg-[#4f7fa3] overflow-hidden cursor-grab active:cursor-grabbing select-none"
       title={cameraMode === 'stage' ? undefined : 'Drag to orbit · Scroll to zoom · WASD / Arrows to walk · Shift to run'}
     />

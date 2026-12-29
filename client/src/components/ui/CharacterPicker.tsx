@@ -692,7 +692,7 @@ export default function CharacterPicker({
                   {exclusiveGroup.label}
                 </span>
               </div>
-              <div className={`grid gap-3 ${exclusivePresets.length === 2 ? 'grid-cols-2 max-w-md' : 'grid-cols-3'}`}>
+              <div className={`grid gap-2.5 sm:gap-3 ${exclusivePresets.length === 2 ? 'grid-cols-2 max-w-md' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 {exclusivePresets.map(renderCard)}
               </div>
               <div className="border-t border-white/10 pt-3">

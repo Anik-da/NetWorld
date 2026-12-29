@@ -36,6 +36,7 @@ import EventsPanel from '@/components/ui/EventsPanel';
 import VideoCall from '@/components/ui/VideoCall';
 import CharacterPicker from '@/components/ui/CharacterPicker';
 import DJQueueModal from '@/components/ui/DJQueueModal';
+import MobileJoystick from '@/components/ui/MobileJoystick';
 import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { canUserUseCharacter, type CharacterPreset } from '@/lib/characters';
 import { getCharacterPowers, findCharacterPower, type CharacterPower } from '@/lib/characterPowers';
@@ -117,6 +118,17 @@ export default function World() {
   const [stageFullscreen, setStageFullscreen] = useState(false);
   const [stageCrispOverlay, setStageCrispOverlay] = useState(true);
   const [stageAudioMuted, setStageAudioMuted] = useState(false);
+  const [isMobileDevice, setIsMobileDevice] = useState(
+    () => typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768)
+  );
+  const canScreenShare =
+    typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function';
+  useEffect(() => {
+    const check = () =>
+      setIsMobileDevice(window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
   const hdVideoRef = useRef<HTMLVideoElement | null>(null);
   const stageInlineVideoRef = useRef<HTMLVideoElement | null>(null);
   const stageInlineBoxRef = useRef<HTMLDivElement | null>(null);
@@ -657,26 +669,29 @@ export default function World() {
         stageVideoBoxRef={stageInlineBoxRef}
       />
 
-      {/* Top-Left Refined Champagne-Gold Solarium Pill + Camera Mode Switcher */}
-      <div className="fixed top-4 left-5 z-20 flex items-center gap-2 pointer-events-auto">
-        <div className="flex items-center gap-3 px-4 py-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/70 backdrop-blur-xl shadow-xl">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#d4a373] to-[#9b6b3e] flex items-center justify-center text-slate-950 font-bold text-xs shadow">
+      {/* Top-Left Refined Champagne-Gold Solarium Pill + Camera Mode Switcher (safe-area aware on phones!) */}
+      <div
+        style={{ top: 'max(12px, env(safe-area-inset-top))' }}
+        className="fixed left-3 sm:left-5 z-20 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 pointer-events-auto max-w-[calc(100vw-150px)] sm:max-w-none"
+      >
+        <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/75 backdrop-blur-xl shadow-xl">
+          <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-gradient-to-br from-[#d4a373] to-[#9b6b3e] flex items-center justify-center text-slate-950 font-bold text-[11px] sm:text-xs shadow shrink-0">
             S
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#f8f5ef]">
-              <span>{currentRegion?.name || 'The Solarium'}</span>
-              <span className={`w-1.5 h-1.5 rounded-full ${worldConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
+          <div className="leading-tight min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-[#f8f5ef]">
+              <span className="truncate max-w-[120px] sm:max-w-none">{currentRegion?.name || 'The Solarium'}</span>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${worldConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
             </div>
-            <div className="text-[10px] text-slate-300/80">
-              {onlineCount} here · cap {currentRegion?.capacity || 50}
+            <div className="text-[10px] text-slate-300/80 whitespace-nowrap">
+              {onlineCount} here<span className="hidden sm:inline"> · cap {currentRegion?.capacity || 50}</span>
               {currentRegion?.isBusy ? ' · Busy' : ''}
             </div>
           </div>
         </div>
 
-        {/* Camera Perspective Switcher (Explore / Aerial / Stage) + Smooth Zoom Controls */}
-        <div className="hidden sm:flex items-center p-1 rounded-2xl border border-white/15 bg-slate-950/70 backdrop-blur-xl shadow-xl">
+        {/* Camera Perspective Switcher (visible on BOTH desktop & mobile!) */}
+        <div className="flex items-center p-0.5 sm:p-1 rounded-2xl border border-white/15 bg-slate-950/75 backdrop-blur-xl shadow-xl w-fit">
           {(
             [
               { id: 'follow', label: 'Explore' },
@@ -687,7 +702,7 @@ export default function World() {
             <button
               key={m.id}
               onClick={() => setCameraMode(m.id)}
-              className={`px-2.5 py-1 rounded-xl text-[11px] font-medium flex items-center gap-1 transition ${
+              className={`px-2 sm:px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-medium flex items-center gap-1 transition ${
                 cameraMode === m.id ? 'bg-[#d4a373] text-slate-950' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -727,7 +742,10 @@ export default function World() {
       )}
 
       {/* Top-Right Minimal User + Ambient Soundscape Pill */}
-      <div className="fixed top-4 right-5 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/70 backdrop-blur-xl shadow-xl pointer-events-auto">
+      <div
+        style={{ top: 'max(12px, env(safe-area-inset-top))' }}
+        className="fixed right-3 sm:right-5 z-20 flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-2xl border border-white/15 bg-slate-950/75 backdrop-blur-xl shadow-xl pointer-events-auto"
+      >
         <button
           onClick={toggleAmbient}
           title={ambientOn ? 'Mute ocean ambience' : 'Play coastal ambience'}
@@ -737,7 +755,7 @@ export default function World() {
         </button>
         <Link
           to={`/profile/${user?.id}`}
-          className="px-2.5 py-1 rounded-xl hover:bg-white/10 text-xs font-medium text-[#f8f5ef] transition"
+          className="hidden sm:inline-block px-2.5 py-1 rounded-xl hover:bg-white/10 text-xs font-medium text-[#f8f5ef] transition"
         >
           {user?.display_name}
         </Link>
@@ -810,53 +828,67 @@ export default function World() {
         </div>
       )}
 
-      {/* Floating Interactive Prompt: Sit on Sofa/Chair/Bench · Pet/Hold Bunny/Puppy/Duck */}
+      {/* Floating Interactive Prompt: Sit on Sofa/Chair/Bench · Pet/Hold Bunny/Puppy/Duck (tappable on mobile!) */}
       {interactPrompt && (
-        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-auto">
+        <div
+          style={{ bottom: 'max(86px, calc(env(safe-area-inset-bottom) + 76px))' }}
+          className="fixed left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-auto max-w-[calc(100vw-24px)]"
+        >
           {interactPrompt.kind === 'pet' ? (
             <>
               <button
                 onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'primary' }))}
-                className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-emerald-600 border border-emerald-400/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+                className="px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-2xl bg-slate-950/90 hover:bg-emerald-600 border border-emerald-400/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-1.5 whitespace-nowrap"
               >
-                <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">E</span>
+                <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">E</span>
                 Pet {interactPrompt.label} ❤️
               </button>
               <button
                 onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'hold' }))}
-                className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+                className="px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-1.5 whitespace-nowrap"
               >
-                <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
+                <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
                 Hold {interactPrompt.label}
               </button>
             </>
           ) : interactPrompt.kind === 'holding' ? (
             <button
               onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'hold' }))}
-              className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/60 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+              className="px-4 py-2.5 sm:py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/60 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2 whitespace-nowrap"
             >
-              <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
+              <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">F</span>
               {interactPrompt.label}
             </button>
           ) : interactPrompt.kind === 'dj' ? (
             <button
               onClick={() => setShowDJModal(true)}
-              className="px-4 py-2 rounded-full bg-slate-950/90 hover:bg-fuchsia-950/90 border border-fuchsia-400/50 text-xs font-semibold text-fuchsia-200 backdrop-blur-xl shadow-2xl transition flex items-center gap-2"
+              className="px-4 py-2.5 sm:py-2 rounded-full bg-slate-950/90 hover:bg-fuchsia-950/90 border border-fuchsia-400/50 text-xs font-semibold text-fuchsia-200 backdrop-blur-xl shadow-2xl transition flex items-center gap-2 whitespace-nowrap"
             >
-              <span className="px-1.5 py-0.5 rounded bg-fuchsia-400/20 text-fuchsia-200 font-bold text-[10px]">E</span>
+              <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-fuchsia-400/20 text-fuchsia-200 font-bold text-[10px]">E</span>
               🎧 {interactPrompt.label}
             </button>
           ) : (
             <button
               onClick={() => window.dispatchEvent(new CustomEvent('nw-interact', { detail: 'primary' }))}
-              className="px-4 py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2"
+              className="px-4 py-2.5 sm:py-2 rounded-2xl bg-slate-950/90 hover:bg-[#d4a373] hover:text-slate-950 border border-[#d4a373]/50 text-white text-xs font-semibold shadow-2xl backdrop-blur-xl transition flex items-center gap-2 whitespace-nowrap"
             >
-              <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">E</span>
+              <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-bold">E</span>
               {interactPrompt.kind === 'seated' ? interactPrompt.label : `Sit on ${interactPrompt.label}`}
             </button>
           )}
         </div>
       )}
+
+      {/* Virtual Thumb Joystick (mobile/touch only, hidden in Aerial/Stage or when panels/modals are open) */}
+      {isMobileDevice &&
+        cameraMode === 'follow' &&
+        !activePanel &&
+        !showEmotes &&
+        !showPowers &&
+        !showCharacterPicker &&
+        !showDJModal &&
+        !showCircleMenu &&
+        !stageFullscreen && <MobileJoystick />}
 
       {/* Subtle Navigation Hint */}
       <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
@@ -1375,12 +1407,15 @@ export default function World() {
         </div>
       )}
 
-      {/* Bottom Floating Glass Action Dock */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 p-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/85 backdrop-blur-xl shadow-2xl pointer-events-auto">
+      {/* Bottom Floating Glass Action Dock (horizontally scrollable & safe-area aware on phones!) */}
+      <div
+        style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
+        className="fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 sm:gap-1.5 p-1.5 sm:p-2 max-w-[calc(100vw-16px)] overflow-x-auto no-scrollbar rounded-2xl border border-[#d4a373]/30 bg-slate-950/88 backdrop-blur-xl shadow-2xl pointer-events-auto"
+      >
         <button
           onClick={toggleMic}
           title={muted ? 'Enable spatial mic' : 'Mute mic'}
-          className={`relative px-3.5 h-10 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
+          className={`relative px-3 sm:px-3.5 h-10 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
             muted
               ? 'bg-white/10 text-slate-200 hover:bg-white/20'
               : speaking
@@ -1395,16 +1430,18 @@ export default function World() {
           )}
         </button>
 
-        <button
-          onClick={toggleStageShare}
-          title="Broadcast screen to Amphitheater Stage"
-          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
-            stageStream ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
-          }`}
-        >
-          <MonitorUp className="w-4 h-4" />
-          <span className="hidden md:inline">{stageStream ? 'Sharing' : 'Share'}</span>
-        </button>
+        {canScreenShare && (
+          <button
+            onClick={toggleStageShare}
+            title="Broadcast screen to Amphitheater Stage"
+            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
+              stageStream ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+            }`}
+          >
+            <MonitorUp className="w-4 h-4" />
+            <span className="hidden md:inline">{stageStream ? 'Sharing' : 'Share'}</span>
+          </button>
+        )}
 
         <button
           onClick={() => {
@@ -1412,7 +1449,7 @@ export default function World() {
             setShowPowers(false);
           }}
           title="Character Actions & Emotes"
-          className={`h-10 w-10 rounded-xl flex items-center justify-center transition ${
+          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition ${
             showEmotes ? 'bg-[#d4a373] text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
           }`}
         >
@@ -1440,7 +1477,7 @@ export default function World() {
         <button
           onClick={() => setShowCharacterPicker(true)}
           title="Change Character"
-          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+          className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
             showCharacterPicker ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
           }`}
         >
@@ -1452,7 +1489,7 @@ export default function World() {
 
         <button
           onClick={() => togglePanel('people')}
-          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+          className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
             activePanel === 'people' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
           }`}
         >
@@ -1462,7 +1499,7 @@ export default function World() {
 
         <button
           onClick={() => togglePanel('chat')}
-          className={`relative h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+          className={`relative h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
             activePanel === 'chat' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
           }`}
         >
@@ -1492,7 +1529,7 @@ export default function World() {
 
         <button
           onClick={() => togglePanel('events')}
-          className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium transition ${
+          className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
             activePanel === 'events' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
           }`}
         >
