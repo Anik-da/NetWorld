@@ -9,7 +9,6 @@ import {
   MonitorUp,
   Smile,
   Settings,
-  LogOut,
   PhoneIncoming,
   PhoneOff,
   Volume2,
@@ -822,13 +821,6 @@ export default function World() {
         >
           <Settings className="w-4 h-4" />
         </Link>
-        <button
-          onClick={handleSignOut}
-          title="Sign out"
-          className="p-1.5 rounded-xl text-slate-300 hover:text-red-300 hover:bg-red-500/15 transition"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
       </div>
 
       {/* Live Event Takeover Chip */}
@@ -955,8 +947,8 @@ export default function World() {
 
       {/* Razor-Sharp Native Full-HD Screen Share Overlay (zero 3D WebGL blur / pixelation!) */}
       {stageFullscreen && activeStageStream && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-3 sm:p-6 pointer-events-auto">
-          <div className="w-full max-w-[96vw] flex items-center justify-between mb-2.5 px-1">
+        <div className="fixed inset-0 z-50 bg-black/96 flex flex-col items-center justify-center p-2 sm:p-4 pointer-events-auto">
+          <div className="w-full max-w-[98vw] flex items-center justify-between mb-2 px-1">
             <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-white">
               <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
               {stagePresenter?.name || 'Your Screen'} · Full HD Stream
@@ -973,7 +965,7 @@ export default function World() {
             autoPlay
             playsInline
             muted
-            className="w-full h-[84vh] object-contain rounded-2xl bg-black shadow-2xl border border-white/10"
+            className="w-full max-w-[98vw] h-[88vh] object-contain rounded-xl bg-black shadow-2xl border border-white/10"
           />
         </div>
       )}
@@ -1594,6 +1586,18 @@ export default function World() {
         >
           <Calendar className="w-4 h-4" />
           <span className="hidden sm:inline">Events</span>
+        </button>
+
+        <div className="w-px h-6 bg-white/15 mx-0.5 shrink-0" />
+
+        <button
+          onClick={handleSignOut}
+          title="Leave NetWorld"
+          aria-label="Leave NetWorld"
+          className="h-10 px-4 sm:px-5 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center gap-1.5 shadow-lg shadow-rose-900/40 shrink-0 transition"
+        >
+          <PhoneOff className="w-4 h-4" />
+          <span className="hidden md:inline text-xs font-semibold">Leave</span>
         </button>
       </div>
     </div>

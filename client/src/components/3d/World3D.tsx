@@ -1854,8 +1854,8 @@ export default function World3D({
         // Frame the 3D Stage wall screen dead-center & large inside the metallic bezel for razor-sharp clarity!
         const scr = stageScreenRef.current;
         const dist = Math.max(
-          7.25,
-          (10.4 / (2 * Math.tan(THREE.MathUtils.degToRad(28)) * Math.max(0.65, camera.aspect))) * 1.08
+          6.45,
+          (10.3 / (2 * Math.tan(THREE.MathUtils.degToRad(28)) * Math.max(0.65, camera.aspect))) * 1.02
         );
         if (scr) {
           scr.getWorldPosition(_scrCenter);
