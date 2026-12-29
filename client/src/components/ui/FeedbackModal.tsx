@@ -191,18 +191,24 @@ export default function FeedbackModal({ user, userRole, onFinishLeave, onCancel 
                 </div>
               </div>
 
-              {/* 3. Improvement Suggestion */}
+              {/* 3. Open-ended feelings & improvement suggestions */}
               <div className="space-y-1.5">
-                <label htmlFor="fb-improve" className="text-xs font-semibold text-slate-200 block">
-                  3. What should we improve next?
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="fb-improve" className="text-xs font-semibold text-slate-200 block">
+                    3. How do you feel about the world &amp; what should we improve?
+                  </label>
+                  <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
+                    {improvements.length}/1200
+                  </span>
+                </div>
                 <textarea
                   id="fb-improve"
-                  rows={2}
+                  rows={4}
+                  maxLength={1200}
                   value={improvements}
                   onChange={(e) => setImprovements(e.target.value)}
-                  placeholder="A feature, smoother controls, new island idea…"
-                  className="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#d4a373]/50 resize-none"
+                  placeholder="Tell us what you loved, what felt confusing, new features or islands you'd like, or anything that would help us improve NetWorld…"
+                  className="w-full px-3 py-2.5 rounded-xl bg-white/8 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#d4a373]/50 resize-y min-h-[84px] leading-relaxed"
                 />
               </div>
 

@@ -243,9 +243,14 @@ export default function FeedbackDashboardModal({ onClose }: FeedbackDashboardMod
                 )}
 
                 {item.improvements && (
-                  <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
-                    {item.improvements}
-                  </p>
+                  <div className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#d4a373]">
+                      Thoughts &amp; Improvements
+                    </div>
+                    <p className="text-xs text-slate-100 leading-relaxed whitespace-pre-wrap">
+                      {item.improvements}
+                    </p>
+                  </div>
                 )}
 
                 {item.bug_report && (

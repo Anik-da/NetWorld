@@ -27,6 +27,7 @@ import {
   MessageSquareText,
   RotateCcw,
   RotateCw,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useStore } from '@/lib/store';
@@ -41,6 +42,7 @@ import DJQueueModal from '@/components/ui/DJQueueModal';
 import MobileJoystick from '@/components/ui/MobileJoystick';
 import FeedbackModal from '@/components/ui/FeedbackModal';
 import FeedbackDashboardModal from '@/components/ui/FeedbackDashboardModal';
+import WelcomeTutorialModal from '@/components/ui/WelcomeTutorialModal';
 import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { canUserUseCharacter, resolveExclusiveGroup, type CharacterPreset } from '@/lib/characters';
 import { getCharacterPowers, findCharacterPower, type CharacterPower } from '@/lib/characterPowers';
@@ -145,6 +147,8 @@ export default function World() {
   const [showCircleInvite, setShowCircleInvite] = useState(false);
   const [showFeedbackExit, setShowFeedbackExit] = useState(false);
   const [showFeedbackDashboard, setShowFeedbackDashboard] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const tutorialCheckedForRef = useRef<string | null>(null);
   const exclusiveGroup = resolveExclusiveGroup(user?.email, user?.exclusive_role);
   const userRole: 'Founder' | 'Co-Founder' | 'Explorer' =
     exclusiveGroup?.badgeLabel === 'Founder'
@@ -158,11 +162,35 @@ export default function World() {
   const [showCharacterPicker, setShowCharacterPicker] = useState(
     () => sessionStorage.getItem('nw_pick_character') === '1'
   );
+  const tutorialStorageKey = `nw_tutorial_done_v1:${user?.id || 'guest'}`;
+  const closeTutorial = useCallback(() => {
+    try {
+      localStorage.setItem(tutorialStorageKey, '1');
+    } catch {
+      // ignore storage quota / privacy mode errors
+    }
+    setShowTutorial(false);
+  }, [tutorialStorageKey]);
+
   const [cameraMode, setCameraMode] = useState<CameraMode>('follow');
   const [pointerLocked, setPointerLocked] = useState(false);
   const [interactPrompt, setInteractPrompt] = useState<{ kind: 'seat' | 'pet' | 'holding' | 'seated' | 'dj'; label: string } | null>(null);
   const [djState, setDjState] = useState<DJState>({ nowPlaying: null, queue: [] });
   const [showDJModal, setShowDJModal] = useState(false);
+
+  // Show the quick button/controls guide once automatically on a user's first login (after character picker closes)
+  useEffect(() => {
+    if (!user?.id || showCharacterPicker || showFeedbackExit || showFeedbackDashboard || showDJModal) return;
+    if (tutorialCheckedForRef.current === user.id) return;
+    tutorialCheckedForRef.current = user.id;
+    try {
+      if (localStorage.getItem(tutorialStorageKey) !== '1') {
+        setShowTutorial(true);
+      }
+    } catch {
+      setShowTutorial(true);
+    }
+  }, [user?.id, showCharacterPicker, showFeedbackExit, showFeedbackDashboard, showDJModal, tutorialStorageKey]);
   const [partyAudioBlocked, setPartyAudioBlocked] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
   const [huddle, setHuddle] = useState<HuddleMember[]>([]);
@@ -891,6 +919,14 @@ export default function World() {
         >
           {user?.display_name}
         </Link>
+        <button
+          onClick={() => setShowTutorial(true)}
+          title="Controls & Button Guide"
+          aria-label="Open quick tutorial"
+          className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition"
+        >
+          <HelpCircle className="w-4 h-4" />
+        </button>
         <Link
           to="/settings"
           title="Settings"
@@ -1011,12 +1047,13 @@ export default function World() {
         !showEmotes &&
         !showPowers &&
         !showCharacterPicker &&
+        !showTutorial &&
         !showDJModal &&
         !showCircleMenu &&
         !stageFullscreen && <MobileJoystick />}
 
       {/* Floating Eagle View Controls (Rotate Left/Right, Zoom, Reset — works effortlessly on laptops, MacBooks & phones!) */}
-      {cameraMode === 'aerial' && !activePanel && !showFeedbackDashboard && (
+      {cameraMode === 'aerial' && !activePanel && !showFeedbackDashboard && !showTutorial && (
         <div
           style={{ bottom: 'max(78px, calc(env(safe-area-inset-bottom) + 68px))' }}
           className="fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-2xl border border-[#d4a373]/40 bg-slate-950/88 backdrop-blur-xl shadow-2xl pointer-events-auto"
@@ -1747,6 +1784,16 @@ export default function World() {
       {/* Feedback Dashboard (Founder & Co-Founders Only) */}
       {showFeedbackDashboard && canViewFeedback && (
         <FeedbackDashboardModal onClose={() => setShowFeedbackDashboard(false)} />
+      )}
+
+      {/* First-Time Login Quick Tutorial (re-openable anytime from top-right ? button) */}
+      {showTutorial && (
+        <WelcomeTutorialModal
+          userName={user?.display_name}
+          hasPowers={myPowers.length > 0}
+          isMobile={isMobileDevice}
+          onClose={closeTutorial}
+        />
       )}
     </div>
   );
