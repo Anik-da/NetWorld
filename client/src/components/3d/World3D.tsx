@@ -606,9 +606,12 @@ export default function World3D({
     huddleRing.position.y = 0.06;
     scene.add(huddleRing);
 
-    // Mobile-friendly GPU DPR: 1.5x max on phones/touch (crisp on small high-PPI screens, cool & smooth!), full 2.0x on desktop!
-    const isMobileGPU = () =>
-      window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+    // Only cap DPR on real phones/handheld touch devices — NEVER on laptops (including touchscreen laptops)!
+    const isMobileGPU = () => {
+      const ua = navigator.userAgent || '';
+      if (/Android|iPhone|iPod|Mobile/i.test(ua)) return true;
+      return window.matchMedia('(hover: none) and (pointer: coarse)').matches && window.innerWidth < 1024;
+    };
     const getOptimalDPR = () => Math.min(window.devicePixelRatio || 1, isMobileGPU() ? 1.5 : 2);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);

@@ -118,14 +118,17 @@ export default function World() {
   const [stageFullscreen, setStageFullscreen] = useState(false);
   const [stageCrispOverlay, setStageCrispOverlay] = useState(true);
   const [stageAudioMuted, setStageAudioMuted] = useState(false);
-  const [isMobileDevice, setIsMobileDevice] = useState(
-    () => typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768)
-  );
+  const detectMobilePhone = () => {
+    if (typeof window === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    if (/Android|iPhone|iPod|Mobile/i.test(ua)) return true;
+    return window.matchMedia('(hover: none) and (pointer: coarse)').matches && window.innerWidth < 1024;
+  };
+  const [isMobileDevice, setIsMobileDevice] = useState(detectMobilePhone);
   const canScreenShare =
     typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function';
   useEffect(() => {
-    const check = () =>
-      setIsMobileDevice(window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
+    const check = () => setIsMobileDevice(detectMobilePhone());
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
