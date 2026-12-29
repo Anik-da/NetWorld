@@ -1076,23 +1076,32 @@ export default function World3D({
       if (cameraModeRef.current === 'aerial') {
         // Prevent browser back/forward swipe and webpage zoom when manipulating Eagle View on trackpad
         e.preventDefault();
+        // Normalize Firefox/Windows line-mode or page-mode wheel deltas to pixels
+        const modeScale = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1;
+        const dx = e.deltaX * modeScale;
+        const dy = e.deltaY * modeScale;
         if (e.ctrlKey) {
           // Trackpad pinch-to-zoom
-          eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + e.deltaY * 0.55));
+          eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + dy * 0.55));
           return;
         }
-        if (e.shiftKey) {
-          // Shift + two-finger swipe: free rotate & tilt
-          eagle.targetYaw -= e.deltaX * 0.0055;
-          eagle.targetPitch = Math.max(0.45, Math.min(1.42, eagle.targetPitch + e.deltaY * 0.0038));
+        if (e.shiftKey || e.altKey) {
+          // Shift/Alt + two-finger swipe: free rotate & tilt
+          const yawDelta = Math.abs(dx) > 0.2 ? dx : dy;
+          eagle.targetYaw -= Math.max(-0.24, Math.min(0.24, yawDelta * 0.0085));
+          if (Math.abs(dx) > 0.2) {
+            eagle.targetPitch = Math.max(0.45, Math.min(1.42, eagle.targetPitch + dy * 0.004));
+          }
           return;
         }
-        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-          // Two-finger horizontal swipe on trackpad: rotate Eagle View left / right
-          eagle.targetYaw -= e.deltaX * 0.0055;
-        } else {
-          // Two-finger vertical swipe on trackpad or mouse wheel: zoom in / out
-          eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + e.deltaY * 0.14));
+        // Forgiving two-finger horizontal swipe detection so diagonal wobbles STILL rotate smoothly!
+        const absX = Math.abs(dx);
+        const absY = Math.abs(dy);
+        if (absX > 0.25 && absX >= absY * 0.45) {
+          eagle.targetYaw -= Math.max(-0.22, Math.min(0.22, dx * 0.0085));
+        }
+        if (absY > 0.25 && absY > absX * 0.85) {
+          eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + dy * 0.14));
         }
         return;
       }
@@ -1395,6 +1404,7 @@ export default function World3D({
     renderer.domElement.addEventListener('touchcancel', onTouchEnd, { passive: true });
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
+    renderer.domElement.style.overscrollBehavior = 'none';
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('pointerlockchange', onLockChange);
 
