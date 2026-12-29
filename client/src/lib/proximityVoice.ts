@@ -16,6 +16,7 @@ interface PeerEntry {
   remoteDescSet: boolean;
   makingOffer: boolean;
   ignoreOffer: boolean;
+  pendingRenegotiate: boolean;
   polite: boolean;
   state: RTCPeerConnectionState;
 }
@@ -95,6 +96,7 @@ export class ProximityVoiceManager {
           if (this.localStream) {
             const track = this.localStream.getAudioTracks()[0];
             if (track) {
+              track.enabled = !this.muted;
               const trans = entry.pc.getTransceivers().find((t) => t.receiver.track.kind === 'audio');
               if (trans) {
                 trans.direction = 'sendrecv';
@@ -109,6 +111,11 @@ export class ProximityVoiceManager {
           if (ld) {
             this.socket.emit('prox_answer', { to: from, sdp: { type: ld.type, sdp: ld.sdp } });
           }
+        }
+        // Flush any queued mic renegotiation offer now that signaling returned to stable!
+        if (entry.pendingRenegotiate && entry.pc.signalingState === 'stable') {
+          entry.pendingRenegotiate = false;
+          void this._sendOffer(from, entry);
         }
       } catch (err) {
         console.warn('[ProximityVoice] offer/answer failed:', err);
@@ -125,6 +132,10 @@ export class ProximityVoiceManager {
           for (const c of entry.pendingCandidates.splice(0)) {
             await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
           }
+        }
+        if (entry.pendingRenegotiate && entry.pc.signalingState === 'stable') {
+          entry.pendingRenegotiate = false;
+          void this._sendOffer(from, entry);
         }
       } catch (err) {
         console.warn('[ProximityVoice] answer failed:', err);
@@ -177,6 +188,7 @@ export class ProximityVoiceManager {
       remoteDescSet: false,
       makingOffer: false,
       ignoreOffer: false,
+      pendingRenegotiate: false,
       polite: myId > peerSocketId, // Perfect Negotiation tie-breaker
       state: pc.connectionState,
     };
@@ -231,7 +243,12 @@ export class ProximityVoiceManager {
       if (audioEl.srcObject !== stream) audioEl.srcObject = stream;
       audioEl.muted = false;
       audioEl.volume = 1.0;
-      audioEl.play().catch(() => {});
+      void audioEl.play().catch(() => {});
+      // Re-trigger play the instant a previously inactive/recvonly track goes live!
+      e.track.onunmute = () => {
+        audioEl.muted = false;
+        void audioEl.play().catch(() => {});
+      };
     };
 
     this.peers.set(peerSocketId, entry);
@@ -239,8 +256,10 @@ export class ProximityVoiceManager {
   }
 
   private async _sendOffer(peerId: string, entry: PeerEntry) {
-    if (entry.makingOffer) return;
-    if (entry.pc.signalingState !== 'stable') return;
+    if (entry.makingOffer || entry.pc.signalingState !== 'stable') {
+      entry.pendingRenegotiate = true;
+      return;
+    }
     entry.makingOffer = true;
     try {
       await entry.pc.setLocalDescription();
@@ -252,6 +271,10 @@ export class ProximityVoiceManager {
       console.warn('[ProximityVoice] offer failed:', err);
     } finally {
       entry.makingOffer = false;
+      if (entry.pendingRenegotiate && entry.pc.signalingState === 'stable') {
+        entry.pendingRenegotiate = false;
+        void this._sendOffer(peerId, entry);
+      }
     }
   }
 
@@ -283,14 +306,18 @@ export class ProximityVoiceManager {
 
       // Unlock all remote <audio> tags & upgrade every peer connection to sendrecv cleanly!
       for (const [peerId, entry] of this.peers.entries()) {
-        if (entry.audioEl.srcObject) entry.audioEl.play().catch(() => {});
+        if (entry.audioEl.srcObject) {
+          entry.audioEl.muted = false;
+          void entry.audioEl.play().catch(() => {});
+        }
         if (!track) continue;
         const trans = entry.pc.getTransceivers().find((t) => t.receiver.track.kind === 'audio');
         if (trans) {
-          const wasRecvOnly = trans.direction === 'recvonly';
+          // CRITICAL: handle BOTH 'recvonly' AND 'inactive' so the peer actually starts receiving audio!
+          const needsOffer = trans.direction !== 'sendrecv' || trans.currentDirection !== 'sendrecv';
           trans.direction = 'sendrecv';
           await trans.sender.replaceTrack(track).catch(() => {});
-          if (wasRecvOnly) {
+          if (needsOffer) {
             await this._sendOffer(peerId, entry);
           }
         } else {
@@ -396,6 +423,11 @@ export class ProximityVoiceManager {
           } else {
             const t = Math.max(0, Math.min(1, 1 - (dist - OPEN_FULL_VOL_RADIUS) / (OPEN_HEAR_RADIUS - OPEN_FULL_VOL_RADIUS)));
             entry.audioEl.volume = t * t;
+          }
+          // Ensure audio never stays silently paused after autoplay unlock!
+          if (entry.audioEl.srcObject && entry.audioEl.paused && entry.audioEl.volume > 0.01) {
+            entry.audioEl.muted = false;
+            void entry.audioEl.play().catch(() => {});
           }
         }
       }

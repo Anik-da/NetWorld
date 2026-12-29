@@ -33,6 +33,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
 
   private user: any;
   private listeners = new Map<string, Set<(...args: any[]) => void>>();
+  private pendingSignals: Array<{ event: string; payload: any }> = [];
   private refs: DatabaseReference[] = [];
   private myCircleId: string | null = null;
   private lastMoveSent = 0;
@@ -58,6 +59,21 @@ export class RealtimeSyncSocket implements RTSocketLike {
   on(event: string, fn: (...args: any[]) => void) {
     if (!this.listeners.has(event)) this.listeners.set(event, new Set());
     this.listeners.get(event)!.add(fn);
+    if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
+      const remaining: Array<{ event: string; payload: any }> = [];
+      for (const sig of this.pendingSignals) {
+        if (sig.event === event) {
+          try {
+            fn(sig.payload);
+          } catch (e) {
+            console.error(`[RealtimeSync:${event}]`, e);
+          }
+        } else {
+          remaining.push(sig);
+        }
+      }
+      this.pendingSignals = remaining;
+    }
   }
 
   off(event: string, fn?: (...args: any[]) => void) {
@@ -66,7 +82,13 @@ export class RealtimeSyncSocket implements RTSocketLike {
   }
 
   private fire(event: string, ...args: any[]) {
-    this.listeners.get(event)?.forEach((fn) => {
+    const fns = this.listeners.get(event);
+    if ((!fns || fns.size === 0) && (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice')) {
+      this.pendingSignals.push({ event, payload: args[0] });
+      if (this.pendingSignals.length > 60) this.pendingSignals.shift();
+      return;
+    }
+    fns?.forEach((fn) => {
       try {
         fn(...args);
       } catch (e) {
