@@ -1038,6 +1038,10 @@ export default function World3D({
       }
     };
     const onDblClick = () => {
+      if (cameraModeRef.current === 'aerial') {
+        onEagleResetEvent();
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       else renderer.domElement.requestPointerLock();
     };
@@ -1070,9 +1074,26 @@ export default function World3D({
     };
     const onWheel = (e: WheelEvent) => {
       if (cameraModeRef.current === 'aerial') {
-        if (e.ctrlKey) e.preventDefault();
-        const mult = e.ctrlKey ? 0.55 : 0.14;
-        eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + e.deltaY * mult));
+        // Prevent browser back/forward swipe and webpage zoom when manipulating Eagle View on trackpad
+        e.preventDefault();
+        if (e.ctrlKey) {
+          // Trackpad pinch-to-zoom
+          eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + e.deltaY * 0.55));
+          return;
+        }
+        if (e.shiftKey) {
+          // Shift + two-finger swipe: free rotate & tilt
+          eagle.targetYaw -= e.deltaX * 0.0055;
+          eagle.targetPitch = Math.max(0.45, Math.min(1.42, eagle.targetPitch + e.deltaY * 0.0038));
+          return;
+        }
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+          // Two-finger horizontal swipe on trackpad: rotate Eagle View left / right
+          eagle.targetYaw -= e.deltaX * 0.0055;
+        } else {
+          // Two-finger vertical swipe on trackpad or mouse wheel: zoom in / out
+          eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + e.deltaY * 0.14));
+        }
         return;
       }
       // On MacBook trackpads, 2-finger pinch sends wheel events with ctrlKey=true — prevent webpage zoom!
@@ -1092,6 +1113,7 @@ export default function World3D({
     let touchLastY = 0;
     let touchStartTime = 0;
     let pinchPrevDist = 0;
+    let pinchPrevAngle = 0;
     const joystick = { x: 0, y: 0, active: false };
     const onJoystickEvent = (e: Event) => {
       const d = (e as CustomEvent<{ x: number; y: number; active: boolean }>).detail;
@@ -1114,6 +1136,7 @@ export default function World3D({
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         pinchPrevDist = Math.hypot(dx, dy);
+        pinchPrevAngle = Math.atan2(dy, dx);
       }
     };
     const onTouchMove = (e: TouchEvent) => {
@@ -1123,16 +1146,22 @@ export default function World3D({
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
         if (pinchPrevDist > 0) {
           if (cameraModeRef.current === 'aerial') {
             const delta = (pinchPrevDist - dist) * 0.5;
             eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + delta));
+            let angleDiff = angle - pinchPrevAngle;
+            if (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+            if (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+            eagle.targetYaw -= angleDiff;
           } else {
             const delta = (pinchPrevDist - dist) * 0.045;
             inp.targetDistance = Math.max(2.6, Math.min(22, inp.targetDistance + delta));
           }
         }
         pinchPrevDist = dist;
+        pinchPrevAngle = angle;
         return;
       }
       if (e.touches.length === 1 && touchOrbitId !== null) {

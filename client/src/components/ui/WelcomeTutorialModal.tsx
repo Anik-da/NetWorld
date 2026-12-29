@@ -211,7 +211,7 @@ export default function WelcomeTutorialModal({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                    Free-pan overhead map to inspect any island live. Drag to pan, zoom with scroll or <b className="text-white">+ / −</b>, and rotate using <b className="text-white">Q / E</b> or the floating toolbar.
+                    Free-pan overhead map to inspect any island live. Drag to pan, <b className="text-white">2-finger swipe ↔</b> (or <b className="text-white">Q / E</b>) to rotate, pinch or scroll to zoom, and <b className="text-white">double-click</b> to reset.
                   </p>
                 </div>
               </div>

@@ -25,8 +25,6 @@ import {
   Maximize2,
   X,
   MessageSquareText,
-  RotateCcw,
-  RotateCw,
   HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -1052,62 +1050,14 @@ export default function World() {
         !showCircleMenu &&
         !stageFullscreen && <MobileJoystick />}
 
-      {/* Floating Eagle View Controls (Rotate Left/Right, Zoom, Reset — works effortlessly on laptops, MacBooks & phones!) */}
-      {cameraMode === 'aerial' && !activePanel && !showFeedbackDashboard && !showTutorial && (
-        <div
-          style={{ bottom: 'max(78px, calc(env(safe-area-inset-bottom) + 68px))' }}
-          className="fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1.5 rounded-2xl border border-[#d4a373]/40 bg-slate-950/88 backdrop-blur-xl shadow-2xl pointer-events-auto"
-        >
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('nw-eagle-rotate', { detail: Math.PI / 6 }))}
-            title="Rotate Eagle View Left (Q)"
-            className="h-9 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium flex items-center gap-1 transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Q</span>
-          </button>
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('nw-eagle-rotate', { detail: -Math.PI / 6 }))}
-            title="Rotate Eagle View Right (E)"
-            className="h-9 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium flex items-center gap-1 transition"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">E</span>
-          </button>
-          <div className="w-px h-5 bg-white/15 mx-0.5" />
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('nw-zoom', { detail: -1.8 }))}
-            title="Zoom in"
-            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('nw-zoom', { detail: 1.8 }))}
-            title="Zoom out"
-            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
-          >
-            <Minus className="w-4 h-4" />
-          </button>
-          <div className="w-px h-5 bg-white/15 mx-0.5" />
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('nw-eagle-reset'))}
-            title="Reset Eagle View"
-            className="h-9 px-3 rounded-xl bg-[#d4a373]/20 hover:bg-[#d4a373]/35 border border-[#d4a373]/40 text-[#f3d4aa] text-xs font-semibold transition"
-          >
-            Reset
-          </button>
-        </div>
-      )}
-
-      {/* Subtle Navigation Hint */}
-      {cameraMode !== 'aerial' && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
-          <span className="px-3 py-1 rounded-full bg-slate-950/55 backdrop-blur text-[10px] text-[#f4ede2]/90 border border-white/10">
-            WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom
-          </span>
-        </div>
-      )}
+      {/* Subtle Navigation Hint (trackpad/mouse gestures only — no floating buttons) */}
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
+        <span className="px-3 py-1 rounded-full bg-slate-950/55 backdrop-blur text-[10px] text-[#f4ede2]/90 border border-white/10">
+          {cameraMode === 'aerial'
+            ? 'Drag to pan · 2-finger swipe ↔ rotate · Pinch / scroll zoom · Dbl-click reset'
+            : 'WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom'}
+        </span>
+      </div>
 
       {/* Razor-Sharp Native Full-HD Screen Share Overlay (zero 3D WebGL blur / pixelation!) */}
       {stageFullscreen && activeStageStream && (
