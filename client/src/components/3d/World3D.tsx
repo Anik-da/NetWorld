@@ -922,7 +922,7 @@ export default function World3D({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       inputRef.current.keys[e.code] = true;
       if (e.code === 'KeyL') {
         if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
@@ -1003,6 +1003,12 @@ export default function World3D({
       }
     };
     const onWheel = (e: WheelEvent) => {
+      // On MacBook trackpads, 2-finger pinch sends wheel events with ctrlKey=true — prevent webpage zoom!
+      if (e.ctrlKey) {
+        e.preventDefault();
+        inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + e.deltaY * 0.045));
+        return;
+      }
       inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + e.deltaY * 0.008));
     };
 
@@ -1271,7 +1277,7 @@ export default function World3D({
     renderer.domElement.addEventListener('touchcancel', onTouchEnd, { passive: true });
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
-    renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('pointerlockchange', onLockChange);
 
     let last = performance.now();

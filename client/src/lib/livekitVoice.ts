@@ -1,6 +1,12 @@
-import { Room, RoomEvent, Track, type RemoteTrack, type RemoteParticipant } from 'livekit-client';
+import { Room, RoomEvent, Track, type AudioCaptureOptions, type RemoteTrack, type RemoteParticipant } from 'livekit-client';
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
+
+const isSafariOrWebKit = () => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return /Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/i.test(ua);
+};
 
 export interface LiveKitTokenResponse {
   token: string;
@@ -187,14 +193,32 @@ export class LiveKitCircleClient {
     return audible;
   }
 
-  async setMicEnabled(enabled: boolean) {
-    if (!this.room || this.room.state !== 'connected') return;
-    await this.room.localParticipant.setMicrophoneEnabled(enabled).catch(() => {});
-    this.onStatus?.({
-      connected: true,
-      participantCount: this.room.remoteParticipants.size + 1,
-      speaking: this.room.localParticipant.isSpeaking,
+  async unlockAudio(): Promise<void> {
+    if (!this.room) return;
+    try {
+      await this.room.startAudio();
+    } catch {}
+    this.attachedEls.forEach((el) => {
+      void el.play().catch(() => {});
     });
+  }
+
+  async setMicEnabled(enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+    if (!this.room || this.room.state !== 'connected') {
+      return { ok: false, error: 'Voice room is still connecting.' };
+    }
+    try {
+      await this.room.startAudio().catch(() => {});
+      await this.room.localParticipant.setMicrophoneEnabled(enabled);
+      this.onStatus?.({
+        connected: true,
+        participantCount: this.room.remoteParticipants.size + 1,
+        speaking: this.room.localParticipant.isSpeaking,
+      });
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.name || err?.message || 'Microphone access denied.' };
+    }
   }
 
   async leave() {
@@ -232,6 +256,16 @@ export class LiveKitStageClient {
     this.audioHost.id = 'nw-livekit-stage-audio';
     this.audioHost.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;';
     document.body.appendChild(this.audioHost);
+  }
+
+  async unlockAudio(): Promise<void> {
+    if (!this.room) return;
+    try {
+      await this.room.startAudio();
+    } catch {}
+    this.remoteAudioEls.forEach((el) => {
+      if (!this.remoteAudioMuted) void el.play().catch(() => {});
+    });
   }
 
   setRemoteAudioMuted(muted: boolean) {
@@ -285,40 +319,75 @@ export class LiveKitStageClient {
     return true;
   }
 
-  async setScreenShareEnabled(enabled: boolean): Promise<MediaStream | null> {
-    if (!this.room || this.room.state !== 'connected') return null;
-    try {
-      await this.room.localParticipant.setScreenShareEnabled(
-        enabled,
-        {
-          resolution: { width: 1920, height: 1080, frameRate: 30 },
-          contentHint: 'motion',
-          // Capture clean stereo tab/system audio without voice-call noise gating!
-          audio: {
+  async setScreenShareEnabled(enabled: boolean): Promise<{
+    stream: MediaStream | null;
+    hasAudio: boolean;
+    cancelled?: boolean;
+    error?: string;
+  }> {
+    if (!this.room || this.room.state !== 'connected') {
+      return { stream: null, hasAudio: false, error: 'Stage room not connected yet.' };
+    }
+    if (!enabled) {
+      await this.room.localParticipant.setScreenShareEnabled(false).catch(() => {});
+      return { stream: null, hasAudio: false };
+    }
+
+    await this.room.startAudio().catch(() => {});
+    const safari = isSafariOrWebKit();
+    // Let Safari/WebKit auto-pick its native hardware codec; Chromium uses hardware H.264 1080p @ 30fps!
+    const publishOpts: Record<string, any> = {
+      simulcast: false,
+      degradationPreference: 'balanced',
+      screenShareEncoding: {
+        maxBitrate: 5_500_000,
+        maxFramerate: 30,
+      },
+    };
+    if (!safari) publishOpts.videoCodec = 'h264';
+
+    // Progressive audio constraint attempts so macOS Safari / Chrome never fail hard!
+    const audioAttempts: Array<boolean | AudioCaptureOptions> = safari
+      ? [true, false]
+      : [
+          {
             autoGainControl: false,
             echoCancellation: false,
             noiseSuppression: false,
           },
-        },
-        {
-          // Hardware-accelerated H.264 1080p @ 30fps: silky-smooth video AND crisp text at ~5% CPU!
-          videoCodec: 'h264',
-          simulcast: false,
-          degradationPreference: 'balanced',
-          screenShareEncoding: {
-            maxBitrate: 5_500_000,
-            maxFramerate: 30,
+          true,
+          false,
+        ];
+
+    let lastErr: any = null;
+    for (const audioOpt of audioAttempts) {
+      try {
+        await this.room.localParticipant.setScreenShareEnabled(
+          true,
+          {
+            resolution: { width: 1920, height: 1080, frameRate: 30 },
+            contentHint: 'motion',
+            audio: audioOpt,
           },
+          publishOpts
+        );
+        const pub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare);
+        const audioPub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio);
+        const mst = pub?.track?.mediaStreamTrack;
+        if (mst && 'contentHint' in mst) mst.contentHint = 'motion';
+        return {
+          stream: mst ? new MediaStream([mst]) : null,
+          hasAudio: Boolean(audioPub?.track),
+        };
+      } catch (err: any) {
+        lastErr = err;
+        // User intentionally cancelled picker — do NOT re-prompt!
+        if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+          return { stream: null, hasAudio: false, cancelled: true, error: err?.name };
         }
-      );
-      if (!enabled) return null;
-      const pub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare);
-      const mst = pub?.track?.mediaStreamTrack;
-      if (mst && 'contentHint' in mst) mst.contentHint = 'motion';
-      return mst ? new MediaStream([mst]) : null;
-    } catch {
-      return null;
+      }
     }
+    return { stream: null, hasAudio: false, error: lastErr?.name || lastErr?.message || 'Screen share failed' };
   }
 
   async destroy() {

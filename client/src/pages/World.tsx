@@ -196,6 +196,12 @@ export default function World() {
     };
     const onFirstGesture = () => {
       ambientRef.current?.unlockOceanAmbience();
+      // Unlock Safari / macOS WebKit audio playback for BOTH voice & shared screen sound!
+      void lkCircleRef.current?.unlockAudio();
+      void lkStageRef.current?.unlockAudio();
+      if (stageRemoteAudioRef.current && !stageRemoteAudioRef.current.muted && stageRemoteAudioRef.current.srcObject) {
+        void stageRemoteAudioRef.current.play().catch(() => {});
+      }
     };
     const onOpenDJ = () => {
       ambientRef.current?.forcePlayPartyAudio();
@@ -376,9 +382,22 @@ export default function World() {
   }, [user?.id, user?.display_name]);
 
   async function toggleMic() {
+    void lkCircleRef.current?.unlockAudio();
+    void lkStageRef.current?.unlockAudio();
+    const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent);
     if (lkActiveRef.current && lkCircleRef.current) {
       const nextUnmuted = muted;
-      await lkCircleRef.current.setMicEnabled(nextUnmuted);
+      const res = await lkCircleRef.current.setMicEnabled(nextUnmuted);
+      if (!res.ok) {
+        toast({
+          title: 'Microphone blocked',
+          description: isMac
+            ? 'On Mac: allow Microphone in browser site settings AND System Settings → Privacy & Security → Microphone.'
+            : 'Allow microphone permission in your browser to speak.',
+          variant: 'destructive',
+        });
+        return;
+      }
       setMuted(!nextUnmuted);
       wmRef.current?.setVoiceState(!nextUnmuted, false);
       // macOS / Safari pauses background YouTube iframes when CoreAudio enables the mic — re-resume automatically!
@@ -398,7 +417,13 @@ export default function World() {
       window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 1100);
     }
     if (muted && !enabled) {
-      toast({ title: 'Microphone access denied', description: 'Allow mic permission to speak in huddles.', variant: 'destructive' });
+      toast({
+        title: 'Microphone access denied',
+        description: isMac
+          ? 'On Mac: allow Microphone in browser site settings AND System Settings → Privacy & Security → Microphone.'
+          : 'Allow mic permission to speak in huddles.',
+        variant: 'destructive',
+      });
     }
   }
 
@@ -409,6 +434,7 @@ export default function World() {
   }
 
   async function toggleStageShare() {
+    const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent);
     if (stageStream) {
       stageStream.getTracks().forEach((t) => t.stop());
       setStageStream(null);
@@ -420,48 +446,75 @@ export default function World() {
     if (isLiveKitConfigured() && lkStageRef.current && user) {
       const ok = await lkStageRef.current.connect(user.id || 'guest', user.display_name || 'Guest');
       if (ok) {
-        const ms = await lkStageRef.current.setScreenShareEnabled(true);
-        if (ms) {
-          setStageStream(ms);
+        const res = await lkStageRef.current.setScreenShareEnabled(true);
+        if (res.stream) {
+          setStageStream(res.stream);
           toast({
-            title: 'Broadcasting HD Screen + Sound!',
-            description: 'Tip: tick "Share tab/system audio" in the picker so everyone hears it.',
+            title: res.hasAudio ? 'Broadcasting HD Screen + Sound!' : 'Broadcasting HD Screen (No Audio)',
+            description: res.hasAudio
+              ? 'Everyone can watch and hear your shared screen!'
+              : isMac
+              ? 'On Mac: use Chrome, pick a "Chrome Tab", tick "Share tab audio" (or enable System Audio Recording in System Settings).'
+              : 'Tip: tick "Share tab/system audio" in the picker so everyone hears it.',
             variant: 'success',
           });
           return;
         }
+        // User pressed Cancel in picker — do NOT pop up a second screen-share dialog!
+        if (res.cancelled) {
+          if (isMac) {
+            toast({
+              title: 'Screen share cancelled or blocked',
+              description: 'On Mac: allow Screen & System Audio Recording for your browser in System Settings → Privacy & Security.',
+              variant: 'default',
+            });
+          }
+          return;
+        }
       }
     }
-    try {
-      const ds = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          width: { ideal: 1920, max: 1920 },
-          height: { ideal: 1080, max: 1080 },
-          frameRate: { ideal: 30, max: 60 },
-        },
-        audio: {
-          autoGainControl: false,
-          echoCancellation: false,
-          noiseSuppression: false,
-        },
-      });
-      const track = ds.getVideoTracks()[0];
-      if ('contentHint' in track) track.contentHint = 'motion';
-      track.onended = () => {
-        setStageStream(null);
-        stageMgrRef.current?.stopPresenting();
-      };
-      setStageStream(ds);
-      const viewers = (useStore.getState().remoteUsers || []).map((u) => u.socketId);
-      void stageMgrRef.current?.startPresenting(ds, viewers);
-      toast({
-        title: 'Broadcasting HD Screen + Sound!',
-        description: 'Tip: tick "Share tab/system audio" in the picker so everyone hears it.',
-        variant: 'success',
-      });
-    } catch {
-      // cancelled
+    // Progressive P2P fallback (never throws hard on Safari / macOS audio constraints!)
+    const audioTries: Array<boolean | MediaTrackConstraints> = [
+      { autoGainControl: false, echoCancellation: false, noiseSuppression: false },
+      true,
+      false,
+    ];
+    let ds: MediaStream | null = null;
+    for (const aOpt of audioTries) {
+      try {
+        ds = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            frameRate: { ideal: 30, max: 60 },
+          },
+          audio: aOpt,
+        });
+        break;
+      } catch (err: any) {
+        if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') return;
+      }
     }
+    if (!ds) return;
+    const track = ds.getVideoTracks()[0];
+    if ('contentHint' in track) track.contentHint = 'motion';
+    const hasAudio = ds.getAudioTracks().length > 0;
+    track.onended = () => {
+      setStageStream(null);
+      stageMgrRef.current?.stopPresenting();
+    };
+    setStageStream(ds);
+    const viewers = (useStore.getState().remoteUsers || []).map((u) => u.socketId);
+    void stageMgrRef.current?.startPresenting(ds, viewers);
+    toast({
+      title: hasAudio ? 'Broadcasting HD Screen + Sound!' : 'Broadcasting HD Screen (No Audio)',
+      description: hasAudio
+        ? 'Everyone can watch and hear your shared screen!'
+        : isMac
+        ? 'On Mac: use Chrome, pick a "Chrome Tab", and tick "Share tab audio".'
+        : 'Tip: tick "Share tab/system audio" in the picker so everyone hears it.',
+      variant: 'success',
+    });
   }
 
   function triggerEmote(anim: string) {
@@ -956,7 +1009,10 @@ export default function World() {
         <div className="fixed top-20 right-5 z-30 flex items-center gap-2 pointer-events-auto">
           {remoteStageStream && !stageStream && (
             <button
-              onClick={() => setStageAudioMuted((v) => !v)}
+              onClick={() => {
+                void lkStageRef.current?.unlockAudio();
+                setStageAudioMuted((v) => !v);
+              }}
               title={stageAudioMuted ? 'Unmute screen audio' : 'Mute screen audio'}
               className={`px-3 py-2 rounded-2xl border backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-medium transition ${
                 stageAudioMuted
