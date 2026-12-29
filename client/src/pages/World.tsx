@@ -839,7 +839,7 @@ export default function World() {
         </div>
 
         {/* Camera Perspective Switcher (visible on BOTH desktop & mobile!) */}
-        <div className="flex items-center p-0.5 sm:p-1 rounded-2xl border border-white/15 bg-slate-950/75 backdrop-blur-xl shadow-xl w-fit">
+        <div data-tour="camera" className="flex items-center p-0.5 sm:p-1 rounded-2xl border border-white/15 bg-slate-950/75 backdrop-blur-xl shadow-xl w-fit">
           {(
             [
               { id: 'follow', label: 'Explore' },
@@ -903,6 +903,7 @@ export default function World() {
         </button>
         {canViewFeedback && (
           <button
+            data-tour="feedback"
             onClick={() => setShowFeedbackDashboard(true)}
             title="View User Feedback (Founder & Co-Founder)"
             className="px-2 py-1 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 text-xs font-medium flex items-center gap-1 transition"
@@ -918,6 +919,7 @@ export default function World() {
           {user?.display_name}
         </Link>
         <button
+          data-tour="help"
           onClick={() => setShowTutorial(true)}
           title="Controls & Button Guide"
           aria-label="Open quick tutorial"
@@ -1584,6 +1586,7 @@ export default function World() {
         className="fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 sm:gap-1.5 p-1.5 sm:p-2 max-w-[calc(100vw-16px)] overflow-x-auto no-scrollbar rounded-2xl border border-[#d4a373]/30 bg-slate-950/88 backdrop-blur-xl shadow-2xl pointer-events-auto"
       >
         <button
+          data-tour="mic"
           onClick={toggleMic}
           title={muted ? 'Enable spatial mic' : 'Mute mic'}
           className={`relative px-3 sm:px-3.5 h-10 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
@@ -1603,6 +1606,7 @@ export default function World() {
 
         {canScreenShare && (
           <button
+            data-tour="share"
             onClick={toggleStageShare}
             title="Broadcast screen to Amphitheater Stage"
             className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
@@ -1615,6 +1619,7 @@ export default function World() {
         )}
 
         <button
+          data-tour="emotes"
           onClick={() => {
             setShowEmotes((v) => !v);
             setShowPowers(false);
@@ -1629,6 +1634,7 @@ export default function World() {
 
         {myPowers.length > 0 && (
           <button
+            data-tour="powers"
             onClick={() => {
               setShowPowers((v) => !v);
               setShowEmotes(false);
@@ -1646,6 +1652,7 @@ export default function World() {
         )}
 
         <button
+          data-tour="character"
           onClick={() => setShowCharacterPicker(true)}
           title="Change Character"
           className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
@@ -1659,6 +1666,7 @@ export default function World() {
         <div className="w-px h-6 bg-white/15 mx-0.5" />
 
         <button
+          data-tour="people"
           onClick={() => togglePanel('people')}
           className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
             activePanel === 'people' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
@@ -1669,6 +1677,7 @@ export default function World() {
         </button>
 
         <button
+          data-tour="chat"
           onClick={() => togglePanel('chat')}
           className={`relative h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
             activePanel === 'chat' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
@@ -1684,6 +1693,7 @@ export default function World() {
         </button>
 
         <button
+          data-tour="circle"
           onClick={() => setShowCircleMenu((v) => !v)}
           title="Create a soundproof private voice circle"
           className={`h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
@@ -1711,6 +1721,7 @@ export default function World() {
         <div className="w-px h-6 bg-white/15 mx-0.5 shrink-0" />
 
         <button
+          data-tour="leave"
           onClick={requestLeave}
           title="Leave NetWorld"
           aria-label="Leave NetWorld"

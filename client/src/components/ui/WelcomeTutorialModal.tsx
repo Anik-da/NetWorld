@@ -1,25 +1,12 @@
-import { useEffect, useState } from 'react';
-import {
-  X,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  Eye,
-  Mic,
-  MonitorUp,
-  Smile,
-  Shirt,
-  Users,
-  MessageSquare,
-  CircleDot,
-  PhoneOff,
-  Zap,
-  Sparkles,
-  RotateCcw,
-  Presentation,
-  Footprints,
-  Headphones,
-} from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+
+export interface TourStep {
+  selector: string;
+  title: string;
+  body: string;
+  placement?: 'top' | 'bottom';
+}
 
 interface WelcomeTutorialModalProps {
   userName?: string;
@@ -28,299 +15,341 @@ interface WelcomeTutorialModalProps {
   onClose: () => void;
 }
 
-const TOTAL_STEPS = 4;
+const ALL_STEPS: TourStep[] = [
+  {
+    selector: '[data-tour="camera"]',
+    title: 'Camera Views',
+    body: 'Switch between Explore view, Eagle View (drag to pan, 2-finger swipe ↔ to rotate, pinch/scroll to zoom, dbl-click reset), and Stage view.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="mic"]',
+    title: 'Voice Mic',
+    body: 'Turn your spatial microphone on or off. You automatically hear people standing near you.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="share"]',
+    title: 'Share Screen',
+    body: 'Broadcast your screen (with sound) straight onto the Amphitheater Stage wall in HD.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="emotes"]',
+    title: 'Actions & Emotes',
+    body: 'Make your character wave, clap, cheer, dance, sit, bow, spin, or nod.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="powers"]',
+    title: 'Signature Powers',
+    body: 'Exclusive Founder & Co-Founder actions! Click here or press keys 1–4.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="character"]',
+    title: 'Change Character',
+    body: 'Switch your avatar outfit or character anytime.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="people"]',
+    title: 'People',
+    body: 'See everyone online, which island they are on, teleport to Meet them, or watch them in Eagle View.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="chat"]',
+    title: 'Chat & DMs',
+    body: 'Send world messages or private DMs. A red badge counts messages you have not read yet.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="circle"]',
+    title: 'Voice Circle',
+    body: 'Start a soundproof private voice ring with unlimited friends.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="feedback"]',
+    title: 'Live Feedback',
+    body: 'Read user feedback streaming in real time from Supabase (Founder & Co-Founder only).',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="leave"]',
+    title: 'Leave World',
+    body: 'Tap the red button when you are done — you can share quick feedback on what to improve next!',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="help"]',
+    title: 'Replay Guide Anytime',
+    body: 'You are all set! Click this ? button whenever you want to see these button pointers again.',
+    placement: 'bottom',
+  },
+];
+
+interface RectBox {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+const PAD = 6;
+const CARD_MAX_W = 310;
+const EDGE_MARGIN = 12;
 
 export default function WelcomeTutorialModal({
-  userName,
-  hasPowers = false,
-  isMobile = false,
   onClose,
 }: WelcomeTutorialModalProps) {
-  const [step, setStep] = useState(0);
-  const firstName = userName?.trim().split(/\s+/)[0] || 'Explorer';
+  const [stepIdx, setStepIdx] = useState(0);
+  const [rect, setRect] = useState<RectBox | null>(null);
+  const [vp, setVp] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
+  const [cardHeight, setCardHeight] = useState(148);
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
+  // Only include buttons currently visible in the DOM (e.g., skips Powers for Explorers, Share on unsupported phones)
+  const steps = useMemo(() => {
+    if (typeof document === 'undefined') return ALL_STEPS;
+    const found = ALL_STEPS.filter((s) => {
+      const el = document.querySelector(s.selector) as HTMLElement | null;
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    return found.length > 0 ? found : ALL_STEPS;
+  }, []);
+
+  const safeIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
+  const current = steps[safeIdx];
+  const isLast = safeIdx >= steps.length - 1;
+
+  // Measure and follow the highlighted button (including auto-scrolling mobile dock!)
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight') setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1));
-      else if (e.key === 'ArrowLeft') setStep((s) => Math.max(0, s - 1));
+    if (!current) return;
+    let rafId = 0;
+    let settleTimer = 0;
+
+    const measure = () => {
+      const el = document.querySelector(current.selector) as HTMLElement | null;
+      if (!el) {
+        setRect(null);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      setRect({
+        top: Math.max(0, r.top - PAD),
+        left: Math.max(0, r.left - PAD),
+        width: r.width + PAD * 2,
+        height: r.height + PAD * 2,
+      });
+      setVp({ w: window.innerWidth, h: window.innerHeight });
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
-  const dockItems = [
-    {
-      icon: Mic,
-      label: 'Mic Off / Live',
-      desc: 'Turn on proximity voice chat to talk with people nearby.',
-      color: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30',
-    },
-    {
-      icon: MonitorUp,
-      label: 'Share',
-      desc: 'Broadcast your screen (with sound) onto the Amphitheater Stage.',
-      color: 'text-[#f3d4aa] bg-[#d4a373]/15 border-[#d4a373]/30',
-    },
-    {
-      icon: Smile,
-      label: 'Emotes',
-      desc: 'Wave, clap, cheer, dance, sit, bow, or spin.',
-      color: 'text-sky-300 bg-sky-500/15 border-sky-400/30',
-    },
-    ...(hasPowers
-      ? [
-          {
-            icon: Zap,
-            label: 'Powers (1–4)',
-            desc: 'Your exclusive Founder / Co-Founder signature actions.',
-            color: 'text-amber-300 bg-amber-400/15 border-amber-400/35',
-          },
-        ]
-      : []),
-    {
-      icon: Shirt,
-      label: 'Character',
-      desc: 'Change your avatar look anytime.',
-      color: 'text-violet-300 bg-violet-500/15 border-violet-400/30',
-    },
-    {
-      icon: Users,
-      label: 'People',
-      desc: 'See who is online, which island they are on, Meet them, or watch in Eagle View.',
-      color: 'text-cyan-300 bg-cyan-500/15 border-cyan-400/30',
-    },
-    {
-      icon: MessageSquare,
-      label: 'Chat',
-      desc: 'World chat & private DMs. Shows a red badge for unread messages.',
-      color: 'text-pink-300 bg-pink-500/15 border-pink-400/30',
-    },
-    {
-      icon: CircleDot,
-      label: 'Circle',
-      desc: 'Start a soundproof private voice ring with unlimited friends.',
-      color: 'text-teal-300 bg-teal-500/15 border-teal-400/30',
-    },
-    {
-      icon: PhoneOff,
-      label: 'Leave',
-      desc: 'Red button to exit the world and share quick feedback.',
-      color: 'text-rose-300 bg-rose-500/15 border-rose-400/30',
-    },
-  ];
+    const el = document.querySelector(current.selector) as HTMLElement | null;
+    if (el) {
+      // Smoothly bring off-screen dock buttons into view on mobile
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+    measure();
 
-  const isLast = step === TOTAL_STEPS - 1;
+    // Track smoothly while any horizontal dock scroll finishes (~320ms)
+    const start = performance.now();
+    const tick = () => {
+      measure();
+      if (performance.now() - start < 380) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    settleTimer = window.setTimeout(measure, 420);
+
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(settleTimer);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [current]);
+
+  useLayoutEffect(() => {
+    if (cardRef.current) {
+      setCardHeight(cardRef.current.offsetHeight || 148);
+    }
+  }, [safeIdx, rect?.width, vp.w]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.preventDefault();
+        if (isLast) onClose();
+        else setStepIdx((i) => Math.min(steps.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setStepIdx((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isLast, onClose, steps.length]);
+
+  if (!current) return null;
+
+  // Smart tooltip positioning + arrow pointing straight at the button center
+  const cardWidth = Math.min(CARD_MAX_W, vp.w - EDGE_MARGIN * 2);
+  let cardLeft = vp.w / 2 - cardWidth / 2;
+  let cardTop = vp.h / 2 - cardHeight / 2;
+  let arrowDir: 'up' | 'down' = 'down';
+  let arrowLeft = cardWidth / 2;
+
+  if (rect) {
+    const cx = rect.left + rect.width / 2;
+    const spaceAbove = rect.top;
+    const spaceBelow = vp.h - (rect.top + rect.height);
+    const preferTop = current.placement === 'top';
+    const placeAbove = preferTop ? spaceAbove > cardHeight + 18 : spaceBelow < cardHeight + 18 && spaceAbove > spaceBelow;
+
+    cardLeft = Math.max(EDGE_MARGIN, Math.min(vp.w - cardWidth - EDGE_MARGIN, cx - cardWidth / 2));
+    arrowLeft = Math.max(22, Math.min(cardWidth - 22, cx - cardLeft));
+
+    if (placeAbove) {
+      arrowDir = 'down';
+      cardTop = Math.max(EDGE_MARGIN, rect.top - cardHeight - 14);
+    } else {
+      arrowDir = 'up';
+      cardTop = Math.min(vp.h - cardHeight - EDGE_MARGIN, rect.top + rect.height + 14);
+    }
+  }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 pointer-events-auto">
-      <div className="w-full max-w-lg rounded-3xl border border-[#d4a373]/40 bg-[#0b1120]/96 backdrop-blur-2xl shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-start justify-between px-5 pt-4 pb-3 border-b border-white/10">
+    <div className="fixed inset-0 z-50 pointer-events-auto" role="dialog" aria-modal="true" aria-label="Interactive controls tour">
+      {/* Dark backdrop with real cutout spotlight around the active button */}
+      <svg
+        className="fixed inset-0 w-full h-full pointer-events-auto"
+        width={vp.w}
+        height={vp.h}
+        onClick={onClose}
+      >
+        <defs>
+          <mask id="nw-tour-spotlight-mask">
+            <rect x={0} y={0} width={vp.w} height={vp.h} fill="white" />
+            {rect && (
+              <rect
+                x={rect.left}
+                y={rect.top}
+                width={rect.width}
+                height={rect.height}
+                rx={14}
+                ry={14}
+                fill="black"
+              />
+            )}
+          </mask>
+        </defs>
+        <rect
+          x={0}
+          y={0}
+          width={vp.w}
+          height={vp.h}
+          fill="rgba(5, 9, 18, 0.70)"
+          mask="url(#nw-tour-spotlight-mask)"
+        />
+      </svg>
+
+      {/* Glowing pulsing golden ring framing the exact button */}
+      {rect && (
+        <div
+          style={{
+            top: rect.top,
+            left: rect.left,
+            width: rect.width,
+            height: rect.height,
+            transition: 'top 180ms ease-out, left 180ms ease-out, width 180ms ease-out, height 180ms ease-out',
+          }}
+          className="fixed rounded-[14px] border-2 border-[#f3c68f] shadow-[0_0_0_4px_rgba(212,163,115,0.22),0_0_24px_rgba(212,163,115,0.65)] pointer-events-none"
+        />
+      )}
+
+      {/* Floating Callout Card with real arrow pointing straight at the button */}
+      <div
+        ref={cardRef}
+        style={{
+          top: cardTop,
+          left: cardLeft,
+          width: cardWidth,
+          transition: 'top 180ms ease-out, left 180ms ease-out',
+        }}
+        className="fixed rounded-2xl border border-[#d4a373]/55 bg-[#0c1322]/96 backdrop-blur-2xl shadow-2xl p-4 text-white"
+      >
+        {/* Directional Pointer Arrow */}
+        {rect && (
+          <div
+            style={{ left: arrowLeft - 7 }}
+            className={`absolute w-3.5 h-3.5 bg-[#0c1322] border-[#d4a373]/55 rotate-45 ${
+              arrowDir === 'down'
+                ? '-bottom-[8px] border-r border-b'
+                : '-top-[8px] border-l border-t'
+            }`}
+          />
+        )}
+
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d4a373]">
-              <Sparkles className="w-3.5 h-3.5" /> Quick Guide · Step {step + 1} of {TOTAL_STEPS}
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#d4a373]">
+              Step {safeIdx + 1} of {steps.length}
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-white mt-0.5">
-              {step === 0 && `Welcome to NetWorld, ${firstName}!`}
-              {step === 1 && 'Camera Views & Eagle View'}
-              {step === 2 && 'What Each Bottom Button Does'}
-              {step === 3 && 'Explore Islands & Party Stage'}
-            </h2>
+            <h3 className="text-sm font-bold text-white leading-tight mt-0.5">
+              {current.title}
+            </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close tutorial"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition"
+            aria-label="Skip tutorial"
+            className="p-1 -m-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-3">
-          {step === 0 && (
-            <>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Here is a quick 20-second tour of how to walk around, talk, and use the main buttons.
-                You can reopen this anytime from the <span className="font-semibold text-white">?</span> button at the top-right.
-              </p>
+        <p className="text-xs text-slate-200 leading-relaxed mt-2">
+          {current.body}
+        </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#f3d4aa]">
-                    <Footprints className="w-4 h-4" /> Moving Around
-                  </div>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    {isMobile ? (
-                      <>Use the <b className="text-white">thumb joystick</b> on the bottom-left to walk, or tap any floor spot.</>
-                    ) : (
-                      <>Use <b className="text-white">WASD / Arrow keys</b> to move, hold <b className="text-white">Shift</b> to run, or click the floor to walk there.</>
-                    )}
-                  </p>
-                </div>
+        <div className="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-white/10">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[11px] font-medium text-slate-400 hover:text-white transition px-1"
+          >
+            Skip
+          </button>
 
-                <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#f3d4aa]">
-                    <Compass className="w-4 h-4" /> Looking & Zooming
-                  </div>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    {isMobile ? (
-                      <>Drag anywhere to look around and <b className="text-white">pinch</b> with two fingers to zoom.</>
-                    ) : (
-                      <><b className="text-white">Drag</b> (or double-click) to look around, and <b className="text-white">scroll</b> or press <b className="text-white">+ / −</b> to zoom.</>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-100 leading-relaxed">
-                <b className="text-emerald-300">Interact tip:</b> Walk up to benches, sofas, pets, or DJ Solaris on Party Island and press <b className="text-white">E</b> (or tap the pop-up button) to sit, pet/hold, or queue songs!
-              </div>
-            </>
-          )}
-
-          {step === 1 && (
-            <div className="space-y-2.5">
-              <p className="text-xs text-slate-300">
-                Use the view switcher at the <b className="text-white">top-left</b> to change how you see the world:
-              </p>
-
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-[#d4a373]/20 text-[#f3d4aa] shrink-0">
-                  <Compass className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-white">Explore</div>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                    Normal third-person view following your character across islands and bridges.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-sky-500/20 text-sky-300 shrink-0">
-                  <Eye className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-white flex items-center gap-2">
-                    Aerial (Eagle View)
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-medium text-sky-200">
-                      <RotateCcw className="w-2.5 h-2.5" /> Q / E
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                    Free-pan overhead map to inspect any island live. Drag to pan, <b className="text-white">2-finger swipe ↔</b> (or <b className="text-white">Q / E</b>) to rotate, pinch or scroll to zoom, and <b className="text-white">double-click</b> to reset.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-violet-500/20 text-violet-300 shrink-0">
-                  <Presentation className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-white">Stage</div>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                    Snaps directly to the Amphitheater screen wall in crisp Full-HD whenever someone shares their screen.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {dockItems.map(({ icon: Icon, label, desc, color }) => (
-                <div
-                  key={label}
-                  className="p-2.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-start gap-2.5"
-                >
-                  <div className={`p-2 rounded-xl border shrink-0 ${color}`}>
-                    <Icon className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-white leading-tight">{label}</div>
-                    <p className="text-[10.5px] text-slate-300 leading-snug mt-0.5">{desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-2.5">
-              <div className="p-3.5 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-400/30 flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-fuchsia-500/20 text-fuchsia-200 shrink-0">
-                  <Headphones className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-fuchsia-200">Party Island · DJ Solaris</div>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                    Visit the giant night-theme festival island to paste YouTube song links into the shared queue — everyone hears the music and dances together!
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-                <div className="text-xs font-bold text-[#f3d4aa]">13 Connected Islands</div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Walk across the bridges from the central <b className="text-white">Welcome Plaza</b> to explore Startup, Creator, Career, Innovation, Learning, Global Community, Relaxation, and Party islands.
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-[#d4a373]/10 border border-[#d4a373]/30 space-y-1">
-                <div className="text-xs font-bold text-[#f3d4aa]">Share your thoughts when leaving</div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  When you click the red <b className="text-white">Leave</b> button, you can tell us what you loved and what to improve next — we read every note!
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-white/10 bg-white/[0.02]">
           <div className="flex items-center gap-1.5">
-            {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Go to step ${i + 1}`}
-                onClick={() => setStep(i)}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === step ? 'w-6 bg-[#d4a373]' : 'w-1.5 bg-white/20 hover:bg-white/40'
-                }`}
-              />
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {step === 0 ? (
+            {safeIdx > 0 && (
               <button
                 type="button"
-                onClick={onClose}
-                className="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-medium text-slate-300 transition"
-              >
-                Skip
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setStep((s) => Math.max(0, s - 1))}
-                className="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-medium text-slate-200 flex items-center gap-1 transition"
+                onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+                className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-medium text-slate-100 flex items-center gap-0.5 transition"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Back
               </button>
             )}
-
             <button
               type="button"
-              onClick={() => (isLast ? onClose() : setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1)))}
-              className="px-4 py-2 rounded-xl bg-[#d4a373] hover:bg-[#e2b486] text-slate-950 text-xs font-bold flex items-center gap-1 transition"
+              onClick={() => (isLast ? onClose() : setStepIdx((i) => Math.min(steps.length - 1, i + 1)))}
+              className="px-3.5 py-1.5 rounded-xl bg-[#d4a373] hover:bg-[#e2b486] text-slate-950 text-[11px] font-bold flex items-center gap-0.5 transition"
             >
-              {isLast ? "Let's Explore!" : 'Next'}
+              {isLast ? 'Done' : 'Next'}
               {!isLast && <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           </div>
