@@ -39,6 +39,8 @@ export class RealtimeSyncSocket implements RTSocketLike {
   private circleMemberCache = new Map<string, Set<string>>(); // circleId -> Set<socketId>
   private socketCircleCache = new Map<string, string>(); // socketId -> circleId
   private heartbeatTimer: number | null = null;
+  private otherOnlineCount = 0;
+  private clearedEmptyChatOnJoin = false;
   private stateSnapshot = {
     position: { x: 0, y: 0, z: 14 },
     rotation: { x: 0, y: Math.PI, z: 0 },
@@ -143,6 +145,15 @@ export class RealtimeSyncSocket implements RTSocketLike {
       }
 
       const nextIds = new Set<string>();
+      const othersCount = Array.from(freshestByUid.values()).filter((u) => u.socketId !== this.id).length;
+      this.otherOnlineCount = othersCount;
+      // Auto-delete stale chat when entering an empty world (no other users present!)
+      if (!this.clearedEmptyChatOnJoin) {
+        this.clearedEmptyChatOnJoin = true;
+        if (othersCount === 0) {
+          remove(ref(rtdb, 'chat')).catch(() => {});
+        }
+      }
       for (const u of freshestByUid.values()) {
         const sid = u.socketId;
         nextIds.add(sid);
@@ -605,6 +616,10 @@ export class RealtimeSyncSocket implements RTSocketLike {
     remove(ref(rtdb, `domains/${this.id}`)).catch(() => {});
     remove(ref(rtdb, `invites/${this.id}`)).catch(() => {});
     remove(ref(rtdb, `signals/${this.id}`)).catch(() => {});
+    // When the last member leaves the world, wipe global chat cleanly!
+    if (this.otherOnlineCount === 0) {
+      remove(ref(rtdb, 'chat')).catch(() => {});
+    }
     this.refs.forEach((r) => off(r));
     this.refs = [];
     this.fire('disconnect');

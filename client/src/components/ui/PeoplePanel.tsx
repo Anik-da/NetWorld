@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, UserPlus, Check, MessageSquare, Video, Compass, X } from 'lucide-react';
+import { Search, UserPlus, Check, MessageSquare, Video, Compass, X, MapPin, Navigation, Eye } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui/Toast';
+import { detectCurrentIsland } from '@/components/3d/chunks/RegionChunk';
 
 interface PeoplePanelProps {
   onClose: () => void;
   onVideoCall: (target: { socketId: string; userId: string; displayName: string }) => void;
   onMessageUser: (user: { id: string; display_name: string }) => void;
   onTravelToRegion: (regionId: string) => void;
+  onWatchInEagle?: (pos: { x: number; z: number }, name: string) => void;
 }
 
-export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTravelToRegion }: PeoplePanelProps) {
+export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTravelToRegion, onWatchInEagle }: PeoplePanelProps) {
   const { user, remoteUsers } = useStore();
   const [tab, setTab] = useState<'nearby' | 'directory'>('nearby');
   const [query, setQuery] = useState('');
@@ -126,6 +128,9 @@ export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTra
           ) : (
             nearby.map((p) => {
               const conn = getConn(p.userId);
+              const px = p.position?.x ?? 0;
+              const pz = p.position?.z ?? 0;
+              const loc = detectCurrentIsland(px, pz);
               return (
                 <div key={p.socketId} className="p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/8 transition">
                   <div className="flex items-center gap-2.5">
@@ -135,23 +140,52 @@ export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTra
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
                         {p.display_name}
-                        <span className={`w-1.5 h-1.5 rounded-full ${p.speaking ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-500/70'}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.speaking ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-500/70'}`} />
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">{p.profession || p.headline || 'In this district'}</div>
+                      <div className="text-[11px] text-slate-400 truncate">{p.profession || p.headline || 'Explorer'}</div>
+                      <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#d4a373]/15 border border-[#d4a373]/30 text-[10px] font-medium text-[#f3d4aa] max-w-full">
+                        <MapPin className="w-2.5 h-2.5 shrink-0" />
+                        <span className="truncate">{loc.name}</span>
+                      </div>
                     </div>
                   </div>
                   <div className="mt-2.5 flex items-center gap-1.5">
                     <button
-                      onClick={() => onVideoCall({ socketId: p.socketId, userId: p.userId, displayName: p.display_name })}
-                      className="flex-1 py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 text-[11px] font-medium flex items-center justify-center gap-1"
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('nw-teleport', { detail: { x: px + 1.6, z: pz + 1.6 } }));
+                        toast({ title: `Meeting ${p.display_name}`, description: `Teleported to ${loc.name}`, variant: 'success' });
+                        onClose();
+                      }}
+                      title={`Go meet ${p.display_name} at ${loc.name}`}
+                      className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[11px] font-medium flex items-center justify-center gap-1"
                     >
-                      <Video className="w-3 h-3" /> Video
+                      <Navigation className="w-3 h-3" /> Meet
+                    </button>
+                    {onWatchInEagle && (
+                      <button
+                        onClick={() => {
+                          onWatchInEagle({ x: px, z: pz }, p.display_name);
+                          onClose();
+                        }}
+                        title={`Spot ${p.display_name} in Eagle View`}
+                        className="py-1.5 px-2 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 text-[11px] font-medium flex items-center justify-center gap-1"
+                      >
+                        <Eye className="w-3 h-3" />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => onVideoCall({ socketId: p.socketId, userId: p.userId, displayName: p.display_name })}
+                      title="Video call"
+                      className="py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 text-[11px] font-medium flex items-center justify-center gap-1"
+                    >
+                      <Video className="w-3 h-3" />
                     </button>
                     <button
                       onClick={() => onMessageUser({ id: p.userId, display_name: p.display_name })}
-                      className="flex-1 py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 text-[11px] font-medium flex items-center justify-center gap-1"
+                      title="Chat"
+                      className="py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 text-[11px] font-medium flex items-center justify-center gap-1"
                     >
-                      <MessageSquare className="w-3 h-3" /> Chat
+                      <MessageSquare className="w-3 h-3" />
                     </button>
                     {!conn && (
                       <button

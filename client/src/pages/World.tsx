@@ -46,7 +46,8 @@ import type { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
 import { LiveKitCircleClient, LiveKitStageClient, isLiveKitConfigured } from '@/lib/livekitVoice';
 import { AmbientAudio, type IslandAudioType } from '@/lib/ambientAudio';
-import { firebaseUpdateProfile, firebaseSignOut } from '@/lib/firebase';
+import { ref as rtdbRef, onValue as rtdbOnValue, off as rtdbOff } from 'firebase/database';
+import { firebaseUpdateProfile, firebaseSignOut, rtdb } from '@/lib/firebase';
 
 type PanelId = null | 'people' | 'chat' | 'events';
 
@@ -88,6 +89,47 @@ export default function World() {
   const ambientRef = useRef<AmbientAudio | null>(null);
 
   const [activePanel, setActivePanel] = useState<PanelId>(null);
+  const activePanelRef = useRef<PanelId>(null);
+  activePanelRef.current = activePanel;
+  const seenChatIdsRef = useRef<Set<string>>(new Set());
+  const seededChatRef = useRef(false);
+
+  // Google Meet–style real-time unread chat counter for ALL group & DM messages on Firebase RTDB!
+  useEffect(() => {
+    if (!token?.startsWith('fb:') || !user?.id) return;
+    const chatRoot = rtdbRef(rtdb, 'chat');
+    const handler = (snap: any) => {
+      const root = snap.val() || {};
+      let addedUnread = 0;
+      const allNow = new Set<string>();
+      for (const convId of Object.keys(root)) {
+        const isDm = convId.startsWith('dm:');
+        if (isDm && !convId.includes(user.id)) continue;
+        const msgs = root[convId] || {};
+        for (const msgKey of Object.keys(msgs)) {
+          const fullId = `${convId}/${msgKey}`;
+          allNow.add(fullId);
+          if (!seededChatRef.current) continue;
+          if (!seenChatIdsRef.current.has(fullId)) {
+            const m = msgs[msgKey];
+            if (m && m.sender_id !== user.id && activePanelRef.current !== 'chat') {
+              addedUnread++;
+            }
+          }
+        }
+      }
+      seenChatIdsRef.current = allNow;
+      if (!seededChatRef.current) {
+        seededChatRef.current = true;
+        return;
+      }
+      if (addedUnread > 0) {
+        useStore.setState((s) => ({ unreadChat: s.unreadChat + addedUnread }));
+      }
+    };
+    rtdbOnValue(chatRoot, handler);
+    return () => rtdbOff(chatRoot);
+  }, [token, user?.id]);
   const [showEmotes, setShowEmotes] = useState(false);
   const [showPowers, setShowPowers] = useState(false);
   const [activeDialogue, setActiveDialogue] = useState<{ name: string; icon: string; text: string; color: string } | null>(null);
@@ -750,7 +792,7 @@ export default function World() {
           {(
             [
               { id: 'follow', label: 'Explore' },
-              { id: 'aerial', label: 'Aerial' },
+              { id: 'aerial', label: 'Eagle' },
               { id: 'stage', label: 'Stage' },
             ] as const
           ).map((m) => (
@@ -940,8 +982,10 @@ export default function World() {
 
       {/* Subtle Navigation Hint */}
       <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
-        <span className="px-3 py-1 rounded-full bg-slate-950/45 backdrop-blur text-[10px] text-[#f4ede2]/85 border border-white/10">
-          WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom
+        <span className="px-3 py-1 rounded-full bg-slate-950/55 backdrop-blur text-[10px] text-[#f4ede2]/90 border border-white/10">
+          {cameraMode === 'aerial'
+            ? '🦅 Eagle View · Drag to pan anywhere · Scroll / +/- to zoom deep · WASD move view · Right-drag to rotate'
+            : 'WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom'}
         </span>
       </div>
 
@@ -1219,6 +1263,12 @@ export default function World() {
             setActivePanel('chat');
           }}
           onTravelToRegion={travel}
+          onWatchInEagle={(p) => {
+            setCameraMode('aerial');
+            window.setTimeout(() => {
+              window.dispatchEvent(new CustomEvent('nw-eagle-focus', { detail: p }));
+            }, 60);
+          }}
         />
       )}
       {activePanel === 'chat' && (
@@ -1557,8 +1607,8 @@ export default function World() {
           <MessageSquare className="w-4 h-4" />
           <span className="hidden sm:inline">Chat</span>
           {unreadChat > 0 && activePanel !== 'chat' && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center font-bold">
-              {Math.min(unreadChat, 9)}
+            <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-none flex items-center justify-center font-bold shadow-lg ring-2 ring-slate-950">
+              {unreadChat > 99 ? '99+' : unreadChat}
             </span>
           )}
         </button>

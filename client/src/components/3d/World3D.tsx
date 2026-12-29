@@ -951,8 +951,50 @@ export default function World3D({
     const isWalkablePoint = (x: number, z: number) =>
       isPointOnAnyIsland(x, z, 0.8) || isPointOnAnyBridge(x, z, 0.25);
 
+    // Interactive free-pan, deep-zoom Eagle Eye camera state (watch ANY spot live while standing in one place!)
+    const eagle = {
+      panX: 0,
+      panZ: 0,
+      targetPanX: 0,
+      targetPanZ: 0,
+      zoom: 128,
+      targetZoom: 128,
+      yaw: 0.65,
+      targetYaw: 0.65,
+      pitch: 0.92,
+      targetPitch: 0.92,
+      rotating: false,
+    };
+    const panEagle = (dxScreen: number, dyScreen: number, scaleMult = 1.0) => {
+      const panSpeed = Math.max(0.05, eagle.zoom * 0.00145) * scaleMult;
+      const rightX = Math.cos(eagle.yaw);
+      const rightZ = -Math.sin(eagle.yaw);
+      const fwdX = -Math.sin(eagle.yaw);
+      const fwdZ = -Math.cos(eagle.yaw);
+      eagle.targetPanX = Math.max(-235, Math.min(235, eagle.targetPanX - dxScreen * panSpeed * rightX + dyScreen * panSpeed * fwdX));
+      eagle.targetPanZ = Math.max(-235, Math.min(235, eagle.targetPanZ - dxScreen * panSpeed * rightZ + dyScreen * panSpeed * fwdZ));
+    };
+    const onEagleFocusEvent = (e: Event) => {
+      const tgt = (e as CustomEvent<{ x: number; z: number }>).detail;
+      if (!tgt) return;
+      eagle.targetPanX = Math.max(-235, Math.min(235, tgt.x));
+      eagle.targetPanZ = Math.max(-235, Math.min(235, tgt.z));
+      eagle.targetZoom = 46; // Dive right in to watch that person clearly!
+    };
+    const onContextMenu = (e: MouseEvent) => {
+      if (cameraModeRef.current === 'aerial') e.preventDefault();
+    };
+
     const onMouseDown = (e: MouseEvent) => {
+      if (cameraModeRef.current === 'aerial' && (e.button === 2 || (e.button === 0 && e.shiftKey))) {
+        eagle.rotating = true;
+        inputRef.current.dragging = true;
+        inputRef.current.lastX = e.clientX;
+        inputRef.current.lastY = e.clientY;
+        return;
+      }
       if (e.button !== 0) return;
+      eagle.rotating = false;
       inputRef.current.dragging = true;
       inputRef.current.downX = e.clientX;
       inputRef.current.downY = e.clientY;
@@ -965,6 +1007,7 @@ export default function World3D({
       const moved = Math.hypot(e.clientX - inp.downX, e.clientY - inp.downY);
       const held = performance.now() - inp.downTime;
       inp.dragging = false;
+      eagle.rotating = false;
 
       // Short left-click on floor = smooth click-to-walk destination!
       if (!inp.pointerLocked && cameraModeRef.current === 'follow' && e.button === 0 && moved < 5 && held < 300) {
@@ -998,6 +1041,15 @@ export default function World3D({
         const dy = e.clientY - inp.lastY;
         inp.lastX = e.clientX;
         inp.lastY = e.clientY;
+        if (cameraModeRef.current === 'aerial') {
+          if (eagle.rotating) {
+            eagle.targetYaw -= dx * 0.0055;
+            eagle.targetPitch = Math.max(0.45, Math.min(1.42, eagle.targetPitch + dy * 0.0042));
+          } else {
+            panEagle(dx, dy, 1.0);
+          }
+          return;
+        }
         if (Math.hypot(dx, dy) > 0.5) {
           inp.targetYaw -= dx * 0.0055;
           inp.targetPitch = Math.max(-0.04, Math.min(1.08, inp.targetPitch + dy * 0.004));
@@ -1006,6 +1058,12 @@ export default function World3D({
       }
     };
     const onWheel = (e: WheelEvent) => {
+      if (cameraModeRef.current === 'aerial') {
+        if (e.ctrlKey) e.preventDefault();
+        const mult = e.ctrlKey ? 0.55 : 0.14;
+        eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + e.deltaY * mult));
+        return;
+      }
       // On MacBook trackpads, 2-finger pinch sends wheel events with ctrlKey=true — prevent webpage zoom!
       if (e.ctrlKey) {
         e.preventDefault();
@@ -1055,8 +1113,13 @@ export default function World3D({
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const dist = Math.hypot(dx, dy);
         if (pinchPrevDist > 0) {
-          const delta = (pinchPrevDist - dist) * 0.045;
-          inp.targetDistance = Math.max(2.6, Math.min(22, inp.targetDistance + delta));
+          if (cameraModeRef.current === 'aerial') {
+            const delta = (pinchPrevDist - dist) * 0.5;
+            eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + delta));
+          } else {
+            const delta = (pinchPrevDist - dist) * 0.045;
+            inp.targetDistance = Math.max(2.6, Math.min(22, inp.targetDistance + delta));
+          }
         }
         pinchPrevDist = dist;
         return;
@@ -1070,9 +1133,13 @@ export default function World3D({
         touchLastY = t.clientY;
         if (Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY) > 6) {
           e.preventDefault();
-          inp.targetYaw -= dx * 0.0072;
-          inp.targetPitch = Math.max(-0.04, Math.min(1.08, inp.targetPitch + dy * 0.0052));
-          inp.lastOrbitMs = performance.now();
+          if (cameraModeRef.current === 'aerial') {
+            panEagle(dx, dy, 1.15);
+          } else {
+            inp.targetYaw -= dx * 0.0072;
+            inp.targetPitch = Math.max(-0.04, Math.min(1.08, inp.targetPitch + dy * 0.0052));
+            inp.lastOrbitMs = performance.now();
+          }
         }
       }
     };
@@ -1104,7 +1171,11 @@ export default function World3D({
     };
     const onZoomEvent = (e: Event) => {
       const delta = (e as CustomEvent<number>).detail || 0;
-      inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + delta));
+      if (cameraModeRef.current === 'aerial') {
+        eagle.targetZoom = Math.max(20, Math.min(230, eagle.targetZoom + delta * 14));
+      } else {
+        inputRef.current.targetDistance = Math.max(2.6, Math.min(22, inputRef.current.targetDistance + delta));
+      }
     };
     const onLockChange = () => {
       inputRef.current.pointerLocked = document.pointerLockElement === renderer.domElement;
@@ -1272,6 +1343,8 @@ export default function World3D({
     window.addEventListener('nw-teleport', onTeleportEvent);
     window.addEventListener('nw-power-action', onPowerActionEvent);
     window.addEventListener('nw-joystick', onJoystickEvent);
+    window.addEventListener('nw-eagle-focus', onEagleFocusEvent);
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     renderer.domElement.addEventListener('dblclick', onDblClick);
     renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -1401,11 +1474,17 @@ export default function World3D({
       let rotY = curState.rotation?.y ?? Math.PI;
       let anim = curState.animation || 'idle';
 
-      // Keyboard steering (W/S/A/D) OR mobile thumb joystick relative to camera forward direction!
-      const joyMag = joystick.active ? Math.hypot(joystick.x, joystick.y) : 0;
+      // In Eagle View, WASD / Arrow keys pan the eagle camera across the world while your avatar stays still!
+      const inEagleMode = cameraModeRef.current === 'aerial';
+      const joyMag = !inEagleMode && joystick.active ? Math.hypot(joystick.x, joystick.y) : 0;
       const useJoy = joyMag > 0.14;
-      const forwardIn = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
-      const turnIn = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+      const keyFwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      const keySide = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+      if (inEagleMode && (keyFwd !== 0 || keySide !== 0)) {
+        panEagle(keySide * 480 * dt, keyFwd * 480 * dt, 1.0);
+      }
+      const forwardIn = inEagleMode ? 0 : keyFwd;
+      const turnIn = inEagleMode ? 0 : keySide;
       const manualInput = forwardIn !== 0 || turnIn !== 0 || useJoy;
       if (manualInput) {
         inp.walkTarget = null;
@@ -1745,7 +1824,7 @@ export default function World3D({
         bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.98, partyNightMix);
       } else {
         fog.color.copy(dayFogCol);
-        fog.density = 0.0020;
+        fog.density = cameraModeRef.current === 'aerial' ? 0.00075 : 0.0020;
         skyUniforms.topColor.value.copy(dayTopCol);
         skyUniforms.midColor.value.copy(dayMidCol);
         skyUniforms.horizonColor.value.copy(dayHorCol);
@@ -1841,15 +1920,34 @@ export default function World3D({
 
       const { yaw, pitch, distance } = inp;
 
-      // Camera modes: Explore (over-the-shoulder chase) / Aerial / Stage (zero-GC pre-allocated target vectors)
+      // Camera modes: Explore (over-the-shoulder chase) / Eagle (free-pan, deep-zoom, zero z-fighting!) / Stage
       const mode = cameraModeRef.current;
+      // Dynamically sharpen Z-buffer precision in Eagle View (eliminates ALL high-altitude blinking/z-fighting!)
+      const wantNear = mode === 'aerial' ? 2.0 : 0.1;
+      const wantFar = mode === 'aerial' ? 950 : 1200;
+      if (camera.near !== wantNear || camera.far !== wantFar) {
+        camera.near = wantNear;
+        camera.far = wantFar;
+        camera.updateProjectionMatrix();
+      }
       if (mode === 'aerial') {
+        const k = 1 - Math.exp(-9 * dt);
+        eagle.panX = THREE.MathUtils.lerp(eagle.panX, eagle.targetPanX, k);
+        eagle.panZ = THREE.MathUtils.lerp(eagle.panZ, eagle.targetPanZ, k);
+        eagle.zoom = THREE.MathUtils.lerp(eagle.zoom, eagle.targetZoom, k);
+        let eYawDiff = eagle.targetYaw - eagle.yaw;
+        while (eYawDiff > Math.PI) eYawDiff -= Math.PI * 2;
+        while (eYawDiff < -Math.PI) eYawDiff += Math.PI * 2;
+        eagle.yaw += eYawDiff * k;
+        eagle.pitch = THREE.MathUtils.lerp(eagle.pitch, eagle.targetPitch, k);
+        const horiz = Math.cos(eagle.pitch) * eagle.zoom;
+        const elev = Math.max(12, Math.sin(eagle.pitch) * eagle.zoom);
         _tgtCamPos.set(
-          Math.sin(yaw * 0.5 + 0.65) * 245,
-          178,
-          Math.cos(yaw * 0.5 + 0.65) * 245
+          eagle.panX + Math.sin(eagle.yaw) * horiz,
+          elev,
+          eagle.panZ + Math.cos(eagle.yaw) * horiz
         );
-        _tgtLook.set(0, 0, 0);
+        _tgtLook.set(eagle.panX, 0.5, eagle.panZ);
       } else if (mode === 'stage') {
         // Frame the 3D Stage wall screen dead-center & large inside the metallic bezel for razor-sharp clarity!
         const scr = stageScreenRef.current;
@@ -2412,6 +2510,8 @@ export default function World3D({
       window.removeEventListener('nw-teleport', onTeleportEvent);
       window.removeEventListener('nw-power-action', onPowerActionEvent);
       window.removeEventListener('nw-joystick', onJoystickEvent);
+      window.removeEventListener('nw-eagle-focus', onEagleFocusEvent);
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('nw-domains-updated', onDomainsUpdated);
       powerVFX.dispose();
       window.removeEventListener('nw-party-burst', onPartyBurst);
