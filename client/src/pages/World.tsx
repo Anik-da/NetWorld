@@ -24,6 +24,7 @@ import {
   Zap,
   Maximize2,
   X,
+  MessageSquareText,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useStore } from '@/lib/store';
@@ -36,8 +37,10 @@ import VideoCall from '@/components/ui/VideoCall';
 import CharacterPicker from '@/components/ui/CharacterPicker';
 import DJQueueModal from '@/components/ui/DJQueueModal';
 import MobileJoystick from '@/components/ui/MobileJoystick';
+import FeedbackModal from '@/components/ui/FeedbackModal';
+import FeedbackDashboardModal from '@/components/ui/FeedbackDashboardModal';
 import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
-import { canUserUseCharacter, type CharacterPreset } from '@/lib/characters';
+import { canUserUseCharacter, resolveExclusiveGroup, type CharacterPreset } from '@/lib/characters';
 import { getCharacterPowers, findCharacterPower, type CharacterPower } from '@/lib/characterPowers';
 import { triggerPowerAudio, prewarmPowerAudio, playDomainShatterSFX } from '@/lib/powerAudio';
 import type { ActiveDomainInfo } from '@/components/3d/PowerVFX';
@@ -138,6 +141,16 @@ export default function World() {
   const myPowers = getCharacterPowers(user?.avatar_style);
   const [showCircleMenu, setShowCircleMenu] = useState(false);
   const [showCircleInvite, setShowCircleInvite] = useState(false);
+  const [showFeedbackExit, setShowFeedbackExit] = useState(false);
+  const [showFeedbackDashboard, setShowFeedbackDashboard] = useState(false);
+  const exclusiveGroup = resolveExclusiveGroup(user?.email, user?.exclusive_role);
+  const userRole: 'Founder' | 'Co-Founder' | 'Explorer' =
+    exclusiveGroup?.badgeLabel === 'Founder'
+      ? 'Founder'
+      : exclusiveGroup?.badgeLabel === 'Co-Founder'
+      ? 'Co-Founder'
+      : 'Explorer';
+  const canViewFeedback = userRole === 'Founder' || userRole === 'Co-Founder';
   const [circleInviteIn, setCircleInviteIn] = useState<{ circleId: string; circleName: string; fromName: string } | null>(null);
   const [circleName, setCircleName] = useState('');
   const [showCharacterPicker, setShowCharacterPicker] = useState(
@@ -735,7 +748,17 @@ export default function World() {
     setActivePanel(null);
   }
 
+  function requestLeave() {
+    // Ask Explorers & Co-Founders for quick 20-sec feedback before signing out (Founder leaves directly)
+    if (userRole === 'Founder') {
+      void handleSignOut();
+      return;
+    }
+    setShowFeedbackExit(true);
+  }
+
   async function handleSignOut() {
+    setShowFeedbackExit(false);
     await firebaseSignOut();
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
@@ -850,6 +873,16 @@ export default function World() {
         >
           {ambientOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
         </button>
+        {canViewFeedback && (
+          <button
+            onClick={() => setShowFeedbackDashboard(true)}
+            title="View User Feedback (Founder & Co-Founder)"
+            className="px-2 py-1 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 text-xs font-medium flex items-center gap-1 transition"
+          >
+            <MessageSquareText className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Feedback</span>
+          </button>
+        )}
         <Link
           to={`/profile/${user?.id}`}
           className="hidden sm:inline-block px-2.5 py-1 rounded-xl hover:bg-white/10 text-xs font-medium text-[#f8f5ef] transition"
@@ -1641,7 +1674,7 @@ export default function World() {
         <div className="w-px h-6 bg-white/15 mx-0.5 shrink-0" />
 
         <button
-          onClick={handleSignOut}
+          onClick={requestLeave}
           title="Leave NetWorld"
           aria-label="Leave NetWorld"
           className="h-10 px-4 sm:px-5 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center gap-1.5 shadow-lg shadow-rose-900/40 shrink-0 transition"
@@ -1650,6 +1683,21 @@ export default function World() {
           <span className="hidden md:inline text-xs font-semibold">Leave</span>
         </button>
       </div>
+
+      {/* Short 20-sec Exit Feedback Modal (for Explorers & Co-Founders on Leave) */}
+      {showFeedbackExit && (
+        <FeedbackModal
+          user={user}
+          userRole={userRole}
+          onFinishLeave={() => void handleSignOut()}
+          onCancel={() => setShowFeedbackExit(false)}
+        />
+      )}
+
+      {/* Feedback Dashboard (Founder & Co-Founders Only) */}
+      {showFeedbackDashboard && canViewFeedback && (
+        <FeedbackDashboardModal onClose={() => setShowFeedbackDashboard(false)} />
+      )}
     </div>
   );
 }
