@@ -987,16 +987,42 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       addWayfindingMonolith(group, 'SKY CONSERVATORY', 'Fireside Lounge & Group Huddles', [cx - 15, 0, cz - 7], Math.PI / 2);
     } else if (type === 'conference') {
-      placeGLB(group, colliders, swayingTrees, 'conference_stage', cx, cz - 13, Math.PI, 1.0, [9.5, 3.8]);
+      colliders.push({ minX: cx - 9.5, maxX: cx + 9.5, minZ: cz - 13 - 3.8, maxZ: cz - 13 + 3.8 });
+      loadModel('conference_stage')
+        .then((stageObj) => {
+          stageObj.position.set(cx, 0, cz - 13);
+          stageObj.rotation.y = Math.PI;
+          // Remove 5 inner wooden slats on each side (Fin_±14..±18) to frame a much bigger cinema screen,
+          // keep 4 outer slats per side, widen bezel/backing, and slide podium clear of the screen.
+          const hideFins = new Set([
+            'Fin_14', 'Fin_15', 'Fin_16', 'Fin_17', 'Fin_18',
+            'Fin_-14', 'Fin_-15', 'Fin_-16', 'Fin_-17', 'Fin_-18',
+          ]);
+          stageObj.traverse((child) => {
+            if (hideFins.has(child.name)) {
+              child.visible = false;
+            } else if (child.name === 'ScreenBezel') {
+              child.position.y = 4.42;
+              child.scale.set(13.4 / 10.6, 7.22 / 5.94, 1);
+            } else if (child.name === 'ScreenBack') {
+              child.position.y = 4.42;
+              child.scale.set(13.2 / 10.3, 7.06 / 5.72, 1);
+            } else if (child.name === 'PodBase' || child.name === 'PodBody' || child.name === 'PodTop') {
+              child.position.x -= 3.0;
+            }
+          });
+          group.add(stageObj);
+        })
+        .catch(() => {});
       const tex = createSlideCanvasTexture(
         'Welcome to The Solarium',
         'Live Keynotes · Screen Broadcast · Audience Q&A · Walk freely across all 5 islands.'
       );
       stageScreenMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(10.2, 5.65),
+        new THREE.PlaneGeometry(13.1, 7.0),
         makeMat(0xffffff, { map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.65, roughness: 0.18 })
       );
-      stageScreenMesh.position.set(cx, 4.35, cz - 15.68);
+      stageScreenMesh.position.set(cx, 4.42, cz - 15.68);
       stageScreenMesh.userData = { procedural: true };
       group.add(stageScreenMesh);
 

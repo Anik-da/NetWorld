@@ -1995,20 +1995,20 @@ export default function World3D({
         );
         _tgtLook.set(eagle.panX, 0.5, eagle.panZ);
       } else if (mode === 'stage') {
-        // Frame the 3D Stage wall screen dead-center & large inside the metallic bezel for razor-sharp clarity!
+        // Frame the enlarged 13.1m × 7.0m 3D Stage screen dead-center inside the gold bezel across any aspect ratio!
         const scr = stageScreenRef.current;
-        const dist = Math.max(
-          6.45,
-          (10.3 / (2 * Math.tan(THREE.MathUtils.degToRad(28)) * Math.max(0.65, camera.aspect))) * 1.02
-        );
+        const vFovTan = Math.tan(THREE.MathUtils.degToRad((camera.fov || 56) * 0.5));
+        const fitH = (7.25 / (2 * vFovTan)) * 1.22;
+        const fitW = (13.4 / (2 * vFovTan * Math.max(0.65, camera.aspect))) * 1.08;
+        const dist = Math.max(fitH, fitW);
         if (scr) {
           scr.getWorldPosition(_scrCenter);
           _tgtCamPos.set(_scrCenter.x, _scrCenter.y, _scrCenter.z + dist);
           _tgtLook.set(_scrCenter.x, _scrCenter.y, _scrCenter.z);
         } else {
           const conf = CAMPUS_ISLANDS.find((i) => i.type === 'conference')!;
-          _tgtCamPos.set(conf.cx, 4.35, conf.cz - 15.68 + dist);
-          _tgtLook.set(conf.cx, 4.35, conf.cz - 15.68);
+          _tgtCamPos.set(conf.cx, 4.42, conf.cz - 15.68 + dist);
+          _tgtLook.set(conf.cx, 4.42, conf.cz - 15.68);
         }
       } else {
         // Place look target slightly ahead of character so avatar sits cleanly in lower-third
@@ -2462,8 +2462,8 @@ export default function World3D({
           scrMesh.updateMatrixWorld();
           const geoParams = (scrMesh.geometry as THREE.PlaneGeometry).parameters;
           const inset = 0.015;
-          const halfW = (geoParams?.width ?? 10.2) * 0.5 - inset;
-          const halfH = (geoParams?.height ?? 5.65) * 0.5 - inset;
+          const halfW = (geoParams?.width ?? 13.1) * 0.5 - inset;
+          const halfH = (geoParams?.height ?? 7.0) * 0.5 - inset;
 
           scrMesh.getWorldPosition(_scrCenter);
           scrMesh.getWorldQuaternion(_scrQuat);
