@@ -91,6 +91,8 @@ export default function World() {
   const lkCircleRef = useRef<LiveKitCircleClient | null>(null);
   const lkStageRef = useRef<LiveKitStageClient | null>(null);
   const lkActiveRef = useRef(false);
+  const lkConnectingRef = useRef(false);
+  const lkUnavailableRef = useRef(false);
   const ambientRef = useRef<AmbientAudio | null>(null);
 
   const [activePanel, setActivePanel] = useState<PanelId>(null);
@@ -328,7 +330,9 @@ export default function World() {
     if (isLiveKitConfigured()) {
       lkCircleRef.current = new LiveKitCircleClient(({ connected, participantCount, speaking: lkSpeak }) => {
         lkActiveRef.current = connected;
+        (window as any).__nwLkConnected = connected;
         if (connected) {
+          lkUnavailableRef.current = false;
           const st = useStore.getState();
           if (st.speaking !== lkSpeak) {
             st.setSpeaking(lkSpeak);
@@ -451,19 +455,31 @@ export default function World() {
   // Automatically switch LiveKit SFU between soundproof circle:<id> & open roaming proximity room!
   useEffect(() => {
     const lk = lkCircleRef.current;
-    if (!lk || !user) return;
-    if (!activeCircleId) {
-      void lk.joinOpenWorld(user.id || 'guest', user.display_name || 'Guest', !muted);
-      return;
-    }
-    void lk.joinCircle(activeCircleId, user.id || 'guest', user.display_name || 'Guest', !muted);
+    if (!lk || !user || lkUnavailableRef.current) return;
+    const run = async () => {
+      const ok = activeCircleId
+        ? await lk.joinCircle(activeCircleId, user.id || 'guest', user.display_name || 'Guest', !muted)
+        : await lk.joinOpenWorld(user.id || 'guest', user.display_name || 'Guest', !muted);
+      if (!ok && lk.isQuotaExceeded()) {
+        lkUnavailableRef.current = true;
+        (window as any).__nwLkConnected = false;
+      }
+    };
+    void run();
   }, [activeCircleId, user?.id, user?.display_name]);
 
-  // Connect Stage LiveKit viewer room cleanly on mount when configured
+  // Connect Stage LiveKit viewer room only if LiveKit is NOT quota-blocked (saves 50% of monthly LiveKit minutes!)
   useEffect(() => {
     const stg = lkStageRef.current;
-    if (!stg || !user) return;
-    void stg.connect(user.id || 'guest', user.display_name || 'Guest');
+    if (!stg || !user || lkUnavailableRef.current) return;
+    if (lkCircleRef.current?.isQuotaExceeded()) return;
+    // Defer slightly so circle check catches HTTP 429 first before touching Stage room
+    const t = window.setTimeout(() => {
+      if (!lkUnavailableRef.current && !lkCircleRef.current?.isQuotaExceeded()) {
+        void stg.connect(user.id || 'guest', user.display_name || 'Guest');
+      }
+    }, 2500);
+    return () => window.clearTimeout(t);
   }, [user?.id, user?.display_name]);
 
   async function toggleMic() {
@@ -471,52 +487,67 @@ export default function World() {
     void lkStageRef.current?.unlockAudio();
     const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent);
     const lk = lkCircleRef.current;
-    if (lk) {
+    if (lk && !lkUnavailableRef.current && !lk.isQuotaExceeded()) {
       const nextUnmuted = muted;
-      // If LiveKit hasn't finished connecting yet (or dropped on Wi-Fi), connect right now on click!
       if (!lk.isConnected()) {
+        // Prevent stacked duplicate "Connecting voice…" toasts when clicking rapidly!
+        if (lkConnectingRef.current) return;
+        lkConnectingRef.current = true;
         toast({ title: 'Connecting voice…', variant: 'default' });
-        const ok = activeCircleId
-          ? await lk.joinCircle(activeCircleId, user?.id || 'guest', user?.display_name || 'Guest', false)
-          : await lk.joinOpenWorld(user?.id || 'guest', user?.display_name || 'Guest', false);
-        if (!ok || !lk.isConnected()) {
+        try {
+          const ok = activeCircleId
+            ? await lk.joinCircle(activeCircleId, user?.id || 'guest', user?.display_name || 'Guest', false)
+            : await lk.joinOpenWorld(user?.id || 'guest', user?.display_name || 'Guest', false);
+          if (!ok || !lk.isConnected()) {
+            lkUnavailableRef.current = true;
+            (window as any).__nwLkConnected = false;
+          } else {
+            lkActiveRef.current = true;
+            (window as any).__nwLkConnected = true;
+          }
+        } finally {
+          lkConnectingRef.current = false;
+        }
+      }
+      if (lk.isConnected()) {
+        const res = await lk.setMicEnabled(nextUnmuted);
+        if (!res.ok) {
           toast({
-            title: 'Voice could not connect',
-            description: lk.getLastError() || 'Check your internet or try again in a moment.',
+            title: 'Microphone blocked',
+            description: isMac
+              ? 'On Mac: allow Microphone in browser site settings AND System Settings → Privacy & Security → Microphone.'
+              : 'Allow microphone permission in your browser to speak.',
             variant: 'destructive',
           });
           return;
         }
-        lkActiveRef.current = true;
-      }
-      const res = await lk.setMicEnabled(nextUnmuted);
-      if (!res.ok) {
-        toast({
-          title: 'Microphone blocked',
-          description: isMac
-            ? 'On Mac: allow Microphone in browser site settings AND System Settings → Privacy & Security → Microphone.'
-            : 'Allow microphone permission in your browser to speak.',
-          variant: 'destructive',
-        });
+        setMuted(!nextUnmuted);
+        wmRef.current?.setVoiceState(!nextUnmuted, false);
+        if (nextUnmuted) {
+          window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 350);
+          window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 1100);
+        }
         return;
       }
-      setMuted(!nextUnmuted);
-      wmRef.current?.setVoiceState(!nextUnmuted, false);
-      // macOS / Safari pauses background YouTube iframes when CoreAudio enables the mic — re-resume automatically!
-      if (nextUnmuted) {
-        window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 350);
-        window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 1100);
-      }
-      return;
     }
+    // Seamless FREE WebRTC P2P proximity voice fallback (Firebase RTDB signaling — zero monthly minute limits!)
     if (!voiceRef.current) {
       toast({ title: 'Audio still connecting…', variant: 'default' });
       return;
     }
     const enabled = await voiceRef.current.toggleMute();
+    setMuted(!enabled);
+    wmRef.current?.setVoiceState(!enabled, false);
     if (enabled) {
       window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 350);
       window.setTimeout(() => ambientRef.current?.resumeAfterMicToggle(), 1100);
+      if (lkUnavailableRef.current) {
+        toast({
+          title: 'Mic Live (P2P Mode)',
+          description: 'Using free direct proximity voice (LiveKit monthly minutes reached).',
+          variant: 'success',
+        });
+      }
     }
     if (muted && !enabled) {
       toast({

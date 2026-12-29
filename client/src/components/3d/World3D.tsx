@@ -27,7 +27,6 @@ import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } fro
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
 import { createAvatar, updateAvatar, getSongDanceProfile, getSongSyncedDanceMove } from './Avatar';
 import { ProximityVoiceManager } from '@/lib/proximityVoice';
-import { isLiveKitConfigured } from '@/lib/livekitVoice';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui/Toast';
 
@@ -763,8 +762,11 @@ export default function World3D({
     manager.connect();
 
     const sock = manager.getSocket();
-    if (sock && !isLiveKitConfigured()) {
+    if (sock) {
+      // ALWAYS initialize free Firebase WebRTC P2P ProximityVoiceManager as instant fallback
+      // if LiveKit Cloud hits quota (HTTP 429) or fails on a user's network!
       const voice = new ProximityVoiceManager(sock, ({ muted, speaking, nearbyCount, connectedPeers, failedPeers }) => {
+        if ((window as any).__nwLkConnected) return;
         const s = useStore.getState();
         if (s.muted !== muted) s.setMuted(muted);
         if (s.speaking !== speaking) s.setSpeaking(speaking);

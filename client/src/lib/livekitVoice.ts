@@ -46,6 +46,25 @@ export function isLiveKitConfigured(): boolean {
  * - Handles dozens–hundreds of simultaneous listeners & speakers in one circle
  * - Strict isolation: each circle maps to its own LiveKit room `circle:<circleId>`
  */
+export function isLiveKitQuotaError(errOrMsg: unknown): boolean {
+  const s = String((errOrMsg as any)?.message || errOrMsg || '').toLowerCase();
+  return s.includes('429') || s.includes('limit exceeded') || s.includes('quota') || s.includes('minutes limit');
+}
+
+async function precheckLiveKitQuota(url: string, token: string): Promise<string | null> {
+  try {
+    const httpUrl = `${url.replace(/^wss:\/\//i, 'https://').replace(/^ws:\/\//i, 'http://')}/rtc/validate?access_token=${encodeURIComponent(token)}`;
+    const r = await fetch(httpUrl);
+    if (r.status === 429) {
+      const body = await r.text().catch(() => '');
+      return `429: ${body || 'LiveKit connection minutes limit exceeded'}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export class LiveKitCircleClient {
   private room: Room | null = null;
   private currentRoomName: string | null = null;
@@ -54,6 +73,7 @@ export class LiveKitCircleClient {
   private joinSeq = 0;
   private pendingJoin: Promise<boolean> | null = null;
   private lastError: string | null = null;
+  private quotaExceeded = false;
   private audioHost: HTMLDivElement;
   private attachedEls = new Map<string, HTMLMediaElement>();
   private onStatus?: (st: { connected: boolean; participantCount: number; speaking: boolean }) => void;
@@ -78,6 +98,10 @@ export class LiveKitCircleClient {
 
   getLastError(): string | null {
     return this.lastError;
+  }
+
+  isQuotaExceeded(): boolean {
+    return this.quotaExceeded;
   }
 
   async joinCircle(circleId: string, identity: string, name: string, publishMic: boolean): Promise<boolean> {
@@ -121,6 +145,13 @@ export class LiveKitCircleClient {
           if (this.destroyed || seq !== this.joinSeq) return false;
           if (!creds?.url || !creds?.token) {
             throw new Error('Could not reach voice token server');
+          }
+
+          // Fast-fail on HTTP 429 (free monthly minutes limit reached) so we fall back to free WebRTC P2P immediately!
+          const quotaErr = await precheckLiveKitQuota(creds.url, creds.token);
+          if (quotaErr) {
+            this.quotaExceeded = true;
+            throw new Error(quotaErr);
           }
 
           const room = new Room({
@@ -188,9 +219,14 @@ export class LiveKitCircleClient {
           return true;
         } catch (err: any) {
           this.lastError = err?.message || 'Voice connection failed';
+          if (isLiveKitQuotaError(err) || this.quotaExceeded) {
+            this.quotaExceeded = true;
+            console.warn('[LiveKit] quota reached — switching to free WebRTC P2P voice:', this.lastError);
+            break;
+          }
           console.warn(`[LiveKit] join attempt ${attempt}/${maxAttempts} failed:`, this.lastError);
           if (attempt < maxAttempts && !this.destroyed && seq === this.joinSeq) {
-            await new Promise((r) => setTimeout(r, attempt * 1200));
+            await new Promise((r) => setTimeout(r, attempt * 1000));
           }
         }
       }
@@ -347,7 +383,12 @@ export class LiveKitStageClient {
   async connect(identity: string, name: string): Promise<boolean> {
     if (this.room?.state === 'connected') return true;
     const creds = await fetchLiveKitToken({ room: 'solarium-stage', identity, name, canPublish: true });
-    if (!creds) return false;
+    if (!creds?.url || !creds?.token) return false;
+    const quotaErr = await precheckLiveKitQuota(creds.url, creds.token);
+    if (quotaErr) {
+      console.warn('[LiveKitStage] quota reached — using free P2P stage fallback:', quotaErr);
+      return false;
+    }
 
     const room = new Room({ adaptiveStream: true, dynacast: true });
 
@@ -382,9 +423,15 @@ export class LiveKitStageClient {
       }
     });
 
-    await room.connect(creds.url, creds.token);
-    this.room = room;
-    return true;
+    try {
+      await room.connect(creds.url, creds.token);
+      this.room = room;
+      return true;
+    } catch (err: any) {
+      console.warn('[LiveKitStage] connect failed — using free P2P stage fallback:', err?.message || err);
+      await room.disconnect().catch(() => {});
+      return false;
+    }
   }
 
   async setScreenShareEnabled(enabled: boolean): Promise<{
