@@ -9,13 +9,11 @@ import {
   MonitorUp,
   Smile,
   Settings,
-  PhoneIncoming,
   PhoneOff,
   Volume2,
   VolumeX,
   Eye,
   Presentation,
-  Video,
   Shirt,
   CircleDot,
   Lock,
@@ -34,7 +32,6 @@ import World3D, { type CameraMode } from '@/components/3d/World3D';
 import PeoplePanel from '@/components/ui/PeoplePanel';
 import ChatPanel from '@/components/ui/ChatPanel';
 import EventsPanel from '@/components/ui/EventsPanel';
-import VideoCall from '@/components/ui/VideoCall';
 import CharacterPicker from '@/components/ui/CharacterPicker';
 import DJQueueModal from '@/components/ui/DJQueueModal';
 import MobileJoystick from '@/components/ui/MobileJoystick';
@@ -77,11 +74,9 @@ export default function World() {
     speaking,
     nearbyVoiceCount,
     unreadChat,
-    incomingCall,
     activeEvent,
     circles,
     activeCircleId,
-    setIncomingCall,
     setMuted,
   } = useStore();
 
@@ -195,7 +190,6 @@ export default function World() {
   const [ambientOn, setAmbientOn] = useState(false);
   const [huddle, setHuddle] = useState<HuddleMember[]>([]);
   const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
-  const [callTarget, setCallTarget] = useState<{ socketId: string; userId: string; displayName: string; isInitiator: boolean } | null>(null);
   const [stageStream, setStageStream] = useState<MediaStream | null>(null);
   const [remoteStageStream, setRemoteStageStream] = useState<MediaStream | null>(null);
   const [stagePresenter, setStagePresenter] = useState<StagePresenterInfo | null>(null);
@@ -377,14 +371,13 @@ export default function World() {
   }, []);
 
   useEffect(() => {
-    // Duck music ONLY while someone is actually speaking or on a 1:1 call — NOT just because the mic button is Live!
+    // Duck music ONLY while someone is actually speaking — NOT just because the mic button is Live!
     // (Prevents MacBook / CoreAudio from crushing the song to inaudible volume when mic turns on.)
     const talking =
       speaking ||
-      Boolean(callTarget) ||
       huddle.some((m) => m.speaking && !m.muted);
     ambientRef.current?.setVoiceActive(talking);
-  }, [speaking, callTarget, huddle]);
+  }, [speaking, huddle]);
 
   const handleManagerReady = useCallback((wm: WorldManager, voice: ProximityVoiceManager | null) => {
     wmRef.current = wm;
@@ -851,8 +844,6 @@ export default function World() {
 
   if (isLoading) return null;
 
-  const firstOtherInHuddle = huddle.find((m) => m.userId !== user?.id);
-
   return (
     <div className="fixed inset-0 bg-[#1a3a5e] overflow-hidden">
       <World3D
@@ -1006,21 +997,6 @@ export default function World() {
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               Active Huddle · {huddle.length}
             </div>
-            {firstOtherInHuddle && (
-              <button
-                onClick={() =>
-                  setCallTarget({
-                    socketId: firstOtherInHuddle.socketId,
-                    userId: firstOtherInHuddle.userId,
-                    displayName: firstOtherInHuddle.display_name,
-                    isInitiator: true,
-                  })
-                }
-                className="px-2 py-0.5 rounded-lg bg-[#d4a373]/25 hover:bg-[#d4a373]/40 text-[#f8e7c8] text-[10px] font-medium flex items-center gap-1"
-              >
-                <Video className="w-3 h-3" /> Video
-              </button>
-            )}
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {huddle.map((m) => (
@@ -1374,10 +1350,6 @@ export default function World() {
       {activePanel === 'people' && (
         <PeoplePanel
           onClose={() => setActivePanel(null)}
-          onVideoCall={(target) => {
-            setCallTarget({ ...target, isInitiator: true });
-            setActivePanel(null);
-          }}
           onMessageUser={(u) => {
             setDmTarget(u);
             setActivePanel('chat');
@@ -1475,52 +1447,6 @@ export default function World() {
             setShowCharacterPicker(false);
           }}
         />
-      )}
-
-      {/* Video Call Floating Window */}
-      {callTarget && (
-        <VideoCall
-          target={callTarget}
-          socket={wmRef.current?.getSocket() || null}
-          isInitiator={callTarget.isInitiator}
-          onEnd={() => setCallTarget(null)}
-        />
-      )}
-
-      {/* Incoming Call Toast Banner */}
-      {incomingCall && !callTarget && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-2xl border border-emerald-400/40 bg-slate-950/92 backdrop-blur-xl shadow-2xl flex items-center gap-4 pointer-events-auto">
-          <PhoneIncoming className="w-5 h-5 text-emerald-400 animate-bounce" />
-          <div className="text-xs">
-            <div className="font-semibold text-white">{incomingCall.fromName}</div>
-            <div className="text-slate-400">Incoming video call</div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => {
-                setCallTarget({
-                  socketId: incomingCall.from,
-                  userId: incomingCall.fromUserId,
-                  displayName: incomingCall.fromName,
-                  isInitiator: false,
-                });
-                setIncomingCall(null);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-medium"
-            >
-              Accept
-            </button>
-            <button
-              onClick={() => {
-                wmRef.current?.getSocket()?.emit('call_decline', { to: incomingCall.from });
-                setIncomingCall(null);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-200 text-xs font-medium flex items-center gap-1"
-            >
-              <PhoneOff className="w-3.5 h-3.5" /> Decline
-            </button>
-          </div>
-        </div>
       )}
 
       {/* Active Domain Expansion Dimension Banner & Caster Release Control! */}

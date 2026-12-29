@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, UserPlus, Check, MessageSquare, Video, Compass, X, MapPin, Navigation, Eye } from 'lucide-react';
+import { Search, UserPlus, Check, MessageSquare, Compass, X, MapPin, Navigation, Eye } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui/Toast';
 import { detectCurrentIsland } from '@/components/3d/chunks/RegionChunk';
 
 interface PeoplePanelProps {
   onClose: () => void;
-  onVideoCall: (target: { socketId: string; userId: string; displayName: string }) => void;
   onMessageUser: (user: { id: string; display_name: string }) => void;
   onTravelToRegion: (regionId: string) => void;
   onWatchInEagle?: (pos: { x: number; z: number }, name: string) => void;
 }
 
-export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTravelToRegion, onWatchInEagle }: PeoplePanelProps) {
+export default function PeoplePanel({ onClose, onMessageUser, onTravelToRegion, onWatchInEagle }: PeoplePanelProps) {
   const { user, remoteUsers } = useStore();
   const [tab, setTab] = useState<'nearby' | 'directory'>('nearby');
   const [query, setQuery] = useState('');
@@ -173,13 +172,6 @@ export default function PeoplePanel({ onClose, onVideoCall, onMessageUser, onTra
                         <Eye className="w-3 h-3" />
                       </button>
                     )}
-                    <button
-                      onClick={() => onVideoCall({ socketId: p.socketId, userId: p.userId, displayName: p.display_name })}
-                      title="Video call"
-                      className="py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 text-[11px] font-medium flex items-center justify-center gap-1"
-                    >
-                      <Video className="w-3 h-3" />
-                    </button>
                     <button
                       onClick={() => onMessageUser({ id: p.userId, display_name: p.display_name })}
                       title="Chat"
