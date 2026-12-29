@@ -981,6 +981,17 @@ export default function World3D({
       eagle.targetPanZ = Math.max(-235, Math.min(235, tgt.z));
       eagle.targetZoom = 46; // Dive right in to watch that person clearly!
     };
+    const onEagleRotateEvent = (e: Event) => {
+      const deltaYaw = (e as CustomEvent<number>).detail || 0;
+      eagle.targetYaw += deltaYaw;
+    };
+    const onEagleResetEvent = () => {
+      eagle.targetPanX = 0;
+      eagle.targetPanZ = 0;
+      eagle.targetZoom = 128;
+      eagle.targetYaw = 0.65;
+      eagle.targetPitch = 0.92;
+    };
     const onContextMenu = (e: MouseEvent) => {
       if (cameraModeRef.current === 'aerial') e.preventDefault();
     };
@@ -1344,6 +1355,8 @@ export default function World3D({
     window.addEventListener('nw-power-action', onPowerActionEvent);
     window.addEventListener('nw-joystick', onJoystickEvent);
     window.addEventListener('nw-eagle-focus', onEagleFocusEvent);
+    window.addEventListener('nw-eagle-rotate', onEagleRotateEvent);
+    window.addEventListener('nw-eagle-reset', onEagleResetEvent);
     renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     renderer.domElement.addEventListener('dblclick', onDblClick);
@@ -1482,6 +1495,10 @@ export default function World3D({
       const keySide = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
       if (inEagleMode && (keyFwd !== 0 || keySide !== 0)) {
         panEagle(keySide * 480 * dt, keyFwd * 480 * dt, 1.0);
+      }
+      if (inEagleMode) {
+        const rotKey = (keys['KeyQ'] ? 1 : 0) - (keys['KeyE'] ? 1 : 0);
+        if (rotKey !== 0) eagle.targetYaw += rotKey * 1.55 * dt;
       }
       const forwardIn = inEagleMode ? 0 : keyFwd;
       const turnIn = inEagleMode ? 0 : keySide;
@@ -2511,6 +2528,8 @@ export default function World3D({
       window.removeEventListener('nw-power-action', onPowerActionEvent);
       window.removeEventListener('nw-joystick', onJoystickEvent);
       window.removeEventListener('nw-eagle-focus', onEagleFocusEvent);
+      window.removeEventListener('nw-eagle-rotate', onEagleRotateEvent);
+      window.removeEventListener('nw-eagle-reset', onEagleResetEvent);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('nw-domains-updated', onDomainsUpdated);
       powerVFX.dispose();

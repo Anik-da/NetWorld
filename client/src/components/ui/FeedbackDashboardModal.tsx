@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Star, RefreshCw, X, Bug, MessageSquareText, ThumbsUp, Smartphone } from 'lucide-react';
-import { fetchAllFeedback, type FeedbackRow } from '@/lib/supabase';
+import { fetchAllFeedback, supabase, type FeedbackRow } from '@/lib/supabase';
 
 interface FeedbackDashboardModalProps {
   onClose: () => void;
@@ -25,6 +25,22 @@ export default function FeedbackDashboardModal({ onClose }: FeedbackDashboardMod
 
   useEffect(() => {
     void load();
+    // Real-time live updates whenever anyone submits feedback to Supabase!
+    const channel = supabase
+      .channel('nw-feedback-live')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'feedback' },
+        (payload) => {
+          const row = payload.new as FeedbackRow;
+          if (!row?.id) return;
+          setRows((prev) => (prev.some((r) => r.id === row.id) ? prev : [row, ...prev]));
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
   }, []);
 
   const stats = useMemo(() => {
@@ -73,8 +89,9 @@ export default function FeedbackDashboardModal({ onClose }: FeedbackDashboardMod
                 Founder & Co-Founder Only
               </span>
             </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Live responses stored in Supabase · newest first
+            <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live realtime updates from Supabase · newest first
             </p>
           </div>
           <div className="flex items-center gap-1.5">
