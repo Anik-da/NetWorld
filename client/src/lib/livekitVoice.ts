@@ -50,6 +50,10 @@ export class LiveKitCircleClient {
   private room: Room | null = null;
   private currentRoomName: string | null = null;
   private isOpenWorldRoom = false;
+  private destroyed = false;
+  private joinSeq = 0;
+  private pendingJoin: Promise<boolean> | null = null;
+  private lastError: string | null = null;
   private audioHost: HTMLDivElement;
   private attachedEls = new Map<string, HTMLMediaElement>();
   private onStatus?: (st: { connected: boolean; participantCount: number; speaking: boolean }) => void;
@@ -68,6 +72,14 @@ export class LiveKitCircleClient {
     document.body.appendChild(this.audioHost);
   }
 
+  isConnected(): boolean {
+    return Boolean(this.room && this.room.state === 'connected');
+  }
+
+  getLastError(): string | null {
+    return this.lastError;
+  }
+
   async joinCircle(circleId: string, identity: string, name: string, publishMic: boolean): Promise<boolean> {
     return this._joinRoom(`circle:${circleId}`, false, identity, name, publishMic);
   }
@@ -83,69 +95,127 @@ export class LiveKitCircleClient {
     name: string,
     publishMic: boolean
   ): Promise<boolean> {
+    if (this.destroyed) return false;
     if (this.currentRoomName === roomName && this.room?.state === 'connected') {
-      await this.setMicEnabled(publishMic);
+      if (publishMic) await this.setMicEnabled(true);
       return true;
     }
-    await this.leave();
-
-    const creds = await fetchLiveKitToken({ room: roomName, identity, name, canPublish: true });
-    if (!creds) return false;
-
-    const room = new Room({
-      adaptiveStream: true,
-      dynacast: true,
-      audioCaptureDefaults: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    });
-
-    const emit = () => {
-      this.onStatus?.({
-        connected: room.state === 'connected',
-        participantCount: room.remoteParticipants.size + 1,
-        speaking: room.localParticipant.isSpeaking,
-      });
-    };
-
-    room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-      if (track.kind === Track.Kind.Audio) {
-        const el = track.attach();
-        el.autoplay = true;
-        el.setAttribute('playsinline', 'true');
-        el.volume = isOpen ? 0 : 1.0; // Open-world fades in smoothly by distance!
-        this.audioHost.appendChild(el);
-        this.attachedEls.set(`${participant.identity}:${pub.trackSid}`, el);
-        el.play().catch(() => {});
-      }
-      emit();
-    });
-
-    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-      track.detach().forEach((el) => el.remove());
-      this.attachedEls.delete(`${participant.identity}:${pub.trackSid}`);
-      emit();
-    });
-
-    room.on(RoomEvent.ParticipantConnected, emit);
-    room.on(RoomEvent.ParticipantDisconnected, emit);
-    room.on(RoomEvent.ActiveSpeakersChanged, emit);
-    room.on(RoomEvent.Disconnected, () => {
-      this.onStatus?.({ connected: false, participantCount: 0, speaking: false });
-    });
-
-    await room.connect(creds.url, creds.token);
-    this.room = room;
-    this.currentRoomName = roomName;
-    this.isOpenWorldRoom = isOpen;
-
-    if (publishMic) {
-      await room.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+    // If already joining this exact room, reuse the in-flight connection promise instead of aborting it!
+    if (this.currentRoomName === roomName && this.pendingJoin) {
+      return this.pendingJoin;
     }
-    emit();
-    return true;
+
+    const seq = ++this.joinSeq;
+    this.currentRoomName = roomName;
+    this.lastError = null;
+
+    const task = (async (): Promise<boolean> => {
+      await this._disconnectCurrentOnly();
+      if (this.destroyed || seq !== this.joinSeq) return false;
+
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (this.destroyed || seq !== this.joinSeq) return false;
+        try {
+          const creds = await fetchLiveKitToken({ room: roomName, identity, name, canPublish: true });
+          if (this.destroyed || seq !== this.joinSeq) return false;
+          if (!creds?.url || !creds?.token) {
+            throw new Error('Could not reach voice token server');
+          }
+
+          const room = new Room({
+            adaptiveStream: true,
+            dynacast: true,
+            audioCaptureDefaults: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+
+          const emit = () => {
+            if (this.destroyed || this.room !== room) return;
+            this.onStatus?.({
+              connected: room.state === 'connected',
+              participantCount: room.remoteParticipants.size + 1,
+              speaking: room.localParticipant.isSpeaking,
+            });
+          };
+
+          room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+            if (track.kind === Track.Kind.Audio) {
+              const el = track.attach();
+              el.autoplay = true;
+              el.setAttribute('playsinline', 'true');
+              el.volume = isOpen ? 0 : 1.0; // Open-world fades in smoothly by distance!
+              this.audioHost.appendChild(el);
+              this.attachedEls.set(`${participant.identity}:${pub.trackSid}`, el);
+              el.play().catch(() => {});
+            }
+            emit();
+          });
+
+          room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+            track.detach().forEach((el) => el.remove());
+            this.attachedEls.delete(`${participant.identity}:${pub.trackSid}`);
+            emit();
+          });
+
+          room.on(RoomEvent.ParticipantConnected, emit);
+          room.on(RoomEvent.ParticipantDisconnected, emit);
+          room.on(RoomEvent.ActiveSpeakersChanged, emit);
+          room.on(RoomEvent.Reconnected, emit);
+          room.on(RoomEvent.Disconnected, () => {
+            if (this.room === room) {
+              this.onStatus?.({ connected: false, participantCount: 0, speaking: false });
+            }
+          });
+
+          await room.connect(creds.url, creds.token);
+          if (this.destroyed || seq !== this.joinSeq) {
+            await room.disconnect().catch(() => {});
+            return false;
+          }
+
+          this.room = room;
+          this.isOpenWorldRoom = isOpen;
+          this.lastError = null;
+
+          if (publishMic) {
+            await room.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+          }
+          emit();
+          return true;
+        } catch (err: any) {
+          this.lastError = err?.message || 'Voice connection failed';
+          console.warn(`[LiveKit] join attempt ${attempt}/${maxAttempts} failed:`, this.lastError);
+          if (attempt < maxAttempts && !this.destroyed && seq === this.joinSeq) {
+            await new Promise((r) => setTimeout(r, attempt * 1200));
+          }
+        }
+      }
+      if (seq === this.joinSeq) {
+        this.currentRoomName = null;
+      }
+      return false;
+    })();
+
+    this.pendingJoin = task;
+    try {
+      return await task;
+    } finally {
+      if (this.pendingJoin === task) this.pendingJoin = null;
+    }
+  }
+
+  private async _disconnectCurrentOnly() {
+    if (this.room) {
+      const old = this.room;
+      this.room = null;
+      await old.disconnect().catch(() => {});
+    }
+    this.attachedEls.forEach((el) => el.remove());
+    this.attachedEls.clear();
   }
 
   /**
@@ -222,17 +292,15 @@ export class LiveKitCircleClient {
   }
 
   async leave() {
+    this.joinSeq++;
     this.currentRoomName = null;
-    if (this.room) {
-      await this.room.disconnect().catch(() => {});
-      this.room = null;
-    }
-    this.attachedEls.forEach((el) => el.remove());
-    this.attachedEls.clear();
+    this.pendingJoin = null;
+    await this._disconnectCurrentOnly();
     this.onStatus?.({ connected: false, participantCount: 0, speaking: false });
   }
 
   destroy() {
+    this.destroyed = true;
     void this.leave();
     this.audioHost.remove();
   }

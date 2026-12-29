@@ -327,8 +327,8 @@ export default function World() {
     // Initialize LiveKit SFU clients (Google Meet-grade voice circles & HD stage screen share!)
     if (isLiveKitConfigured()) {
       lkCircleRef.current = new LiveKitCircleClient(({ connected, participantCount, speaking: lkSpeak }) => {
+        lkActiveRef.current = connected;
         if (connected) {
-          lkActiveRef.current = true;
           const st = useStore.getState();
           if (st.speaking !== lkSpeak) {
             st.setSpeaking(lkSpeak);
@@ -470,9 +470,26 @@ export default function World() {
     void lkCircleRef.current?.unlockAudio();
     void lkStageRef.current?.unlockAudio();
     const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent);
-    if (lkActiveRef.current && lkCircleRef.current) {
+    const lk = lkCircleRef.current;
+    if (lk) {
       const nextUnmuted = muted;
-      const res = await lkCircleRef.current.setMicEnabled(nextUnmuted);
+      // If LiveKit hasn't finished connecting yet (or dropped on Wi-Fi), connect right now on click!
+      if (!lk.isConnected()) {
+        toast({ title: 'Connecting voice…', variant: 'default' });
+        const ok = activeCircleId
+          ? await lk.joinCircle(activeCircleId, user?.id || 'guest', user?.display_name || 'Guest', false)
+          : await lk.joinOpenWorld(user?.id || 'guest', user?.display_name || 'Guest', false);
+        if (!ok || !lk.isConnected()) {
+          toast({
+            title: 'Voice could not connect',
+            description: lk.getLastError() || 'Check your internet or try again in a moment.',
+            variant: 'destructive',
+          });
+          return;
+        }
+        lkActiveRef.current = true;
+      }
+      const res = await lk.setMicEnabled(nextUnmuted);
       if (!res.ok) {
         toast({
           title: 'Microphone blocked',
