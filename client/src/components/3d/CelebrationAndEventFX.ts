@@ -258,8 +258,10 @@ export function buildCelebrationTheme(): CelebrationRig {
   const disposables: Array<{ dispose: () => void }> = [];
   const swayingLanterns: Array<{ obj: THREE.Object3D; phase: number; baseRotZ: number }> = [];
   const loader = new GLTFLoader();
+  // Decorate EVERY island EXCEPT Solaris Party Arena (keeps Party Island's neon festival untouched!)
+  const FESTIVE_ISLANDS = CAMPUS_ISLANDS.filter((isl) => isl.type !== 'party');
 
-  // 1) Vibrant Rangoli Mandalas at Welcome Plaza & 4 Primary Hub entrances
+  // 1) Vibrant Rangoli Mandalas at ALL 12 non-party islands!
   const rangoliTex = createRangoliTexture();
   const rangoliMat = new THREE.MeshBasicMaterial({
     map: rangoliTex,
@@ -269,19 +271,26 @@ export function buildCelebrationTheme(): CelebrationRig {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  const rangoliGeo = new THREE.PlaneGeometry(5.8, 5.8);
+  const rangoliGeo = new THREE.PlaneGeometry(5.6, 5.6);
   rangoliGeo.rotateX(-Math.PI / 2);
   disposables.push(rangoliTex, rangoliMat, rangoliGeo);
 
   const rangoliSpots: Array<[number, number, number, number]> = [
     [0, 0.04, 15.8, 1.05],
-    [0, 0.04, -15.8, 0.92],
-    [15.8, 0.04, 0, 0.92],
-    [-15.8, 0.04, 0, 0.92],
-    [0, 0.04, 84, 1.0],
-    [84, 0.04, 15.5, 0.85],
-    [-84, 0.04, 15.5, 0.85],
+    [0, 0.04, -15.8, 0.90],
+    [15.8, 0.04, 0, 0.90],
+    [-15.8, 0.04, 0, 0.90],
+    [0, 0.04, 98.5, 0.95],
+    [84, 0.04, 15.5, 0.88],
+    [-84, 0.04, 16.5, 0.88],
     [0, 0.04, -67.5, 0.95],
+    [-56, 0.04, -162.5, 0.92],
+    [56, 0.04, -145.5, 0.92],
+    [-45.5, 0.04, 168.5, 0.90],
+    [45.5, 0.04, 168.5, 0.90],
+    [148.5, 0.04, 68.0, 0.90],
+    [-158, 0.04, -43.5, 0.92],
+    [-158, 0.04, 68.5, 0.92],
   ];
   rangoliSpots.forEach(([x, y, z, s]) => {
     const m = new THREE.Mesh(rangoliGeo, rangoliMat);
@@ -323,12 +332,26 @@ export function buildCelebrationTheme(): CelebrationRig {
   archGroup.add(banner);
   group.add(archGroup);
 
-  // 3) Glowing Brass Diyas circling Welcome Plaza & primary bridge entrances (Instanced)
+  // 3) Glowing Brass Diyas lining ALL 12 non-party islands + primary bridge entrances (Instanced!)
   const diyaPositions: Array<[number, number, number]> = [];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     diyaPositions.push([Math.cos(a) * 11.8, 0.08, -2 + Math.sin(a) * 11.8]);
   }
+  FESTIVE_ISLANDS.forEach((isl) => {
+    if (isl.type === 'plaza') return;
+    const h = getIslandHalf(isl) - 1.6;
+    // 12 warm glowing diyas framing every single island's 4 corners & edges!
+    const offs = [-16, 0, 16];
+    offs.forEach((o) => {
+      diyaPositions.push(
+        [isl.cx + o, 0.09, isl.cz + h],
+        [isl.cx + o, 0.09, isl.cz - h],
+        [isl.cx + h, 0.09, isl.cz + o],
+        [isl.cx - h, 0.09, isl.cz + o]
+      );
+    });
+  });
   for (let d = 28; d <= 56; d += 7) {
     diyaPositions.push([-3.3, 0.14, d], [3.3, 0.14, d]);
     diyaPositions.push([-3.3, 0.14, -d], [3.3, 0.14, -d]);
@@ -358,7 +381,7 @@ export function buildCelebrationTheme(): CelebrationRig {
   flames.instanceMatrix.needsUpdate = true;
   group.add(bowls, flames);
 
-  // 4) Marigold & Saffron/Gold Fairy-Light Toran Garlands (Instanced)
+  // 4) Marigold & Saffron/Gold Fairy-Light Toran Garlands on ALL 12 non-party islands + main bridges (Instanced!)
   const garlandPts: Array<{ x: number; y: number; z: number; col: number }> = [];
   const marigoldPalette = [0xff9800, 0xffc107, 0xff5722, 0xffe082, 0xe91e63];
   for (let i = 0; i < 64; i++) {
@@ -371,6 +394,21 @@ export function buildCelebrationTheme(): CelebrationRig {
       col: marigoldPalette[i % marigoldPalette.length],
     });
   }
+  // Festive perimeter fairy-light string garlands bordering EVERY non-party island!
+  FESTIVE_ISLANDS.forEach((isl, idx) => {
+    const h = getIslandHalf(isl) - 0.8;
+    const step = 6.0;
+    for (let o = -h + 4; o <= h - 4; o += step) {
+      const droop = Math.abs(Math.sin((o / h) * Math.PI * 2)) * 0.35;
+      const col = marigoldPalette[(idx + Math.round(Math.abs(o))) % marigoldPalette.length];
+      garlandPts.push(
+        { x: isl.cx + o, y: 2.35 - droop, z: isl.cz + h, col },
+        { x: isl.cx + o, y: 2.35 - droop, z: isl.cz - h, col },
+        { x: isl.cx + h, y: 2.35 - droop, z: isl.cz + o, col },
+        { x: isl.cx - h, y: 2.35 - droop, z: isl.cz + o, col }
+      );
+    }
+  });
   const addBridgeArc = (axis: 'x' | 'z', sign: number) => {
     for (let s = 26; s <= 58; s += 3.2) {
       const t = (s - 26) / 32;
@@ -413,9 +451,9 @@ export function buildCelebrationTheme(): CelebrationRig {
           c.receiveShadow = true;
         }
       });
-      // Place crates along the outer edges of Welcome Plaza + 4 primary hubs (exact launch sites!)
+      // Place firecracker crates along the outer edges of ALL 12 non-party islands!
       const placements: Array<[number, number, number]> = [];
-      CAMPUS_ISLANDS.slice(0, 5).forEach((isl) => {
+      FESTIVE_ISLANDS.forEach((isl) => {
         const edge = getIslandHalf(isl) - 1.3;
         placements.push(
           [isl.cx + edge, isl.cz + 10, -Math.PI / 2],
@@ -463,6 +501,37 @@ export function buildCelebrationTheme(): CelebrationRig {
           hangingSpots.push([bx, 4.2, -3.3, 1.15], [bx, 4.2, 3.3, 1.15]);
         }
       });
+      // Ornate golden corner lamp posts + hanging brass lanterns on ALL 11 other non-party islands!
+      const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 4.6, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0xc9932e, metalness: 0.8, roughness: 0.3 });
+      disposables.push(poleGeo, poleMat);
+      const cornerCoords: Array<[number, number]> = [];
+      FESTIVE_ISLANDS.forEach((isl) => {
+        if (isl.type === 'plaza') return;
+        const c = getIslandHalf(isl) - 2.2;
+        cornerCoords.push(
+          [isl.cx + c, isl.cz + c],
+          [isl.cx - c, isl.cz + c],
+          [isl.cx + c, isl.cz - c],
+          [isl.cx - c, isl.cz - c]
+        );
+        hangingSpots.push(
+          [isl.cx + c, 3.85, isl.cz + c, 1.2],
+          [isl.cx - c, 3.85, isl.cz + c, 1.2],
+          [isl.cx + c, 3.85, isl.cz - c, 1.2],
+          [isl.cx - c, 3.85, isl.cz - c, 1.2]
+        );
+      });
+      const polesMesh = new THREE.InstancedMesh(poleGeo, poleMat, cornerCoords.length);
+      const _pm = new THREE.Matrix4();
+      const _pq = new THREE.Quaternion();
+      const _ps = new THREE.Vector3(1, 1, 1);
+      cornerCoords.forEach(([px, pz], i) => {
+        _pm.compose(new THREE.Vector3(px, 2.3, pz), _pq, _ps);
+        polesMesh.setMatrixAt(i, _pm);
+      });
+      polesMesh.instanceMatrix.needsUpdate = true;
+      group.add(polesMesh);
       // Flanking the Happy New Year 2027 Arch!
       hangingSpots.push([-4.9, 4.6, -17.6, 1.5], [4.9, 4.6, -17.6, 1.5]);
 
