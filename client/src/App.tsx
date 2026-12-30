@@ -9,6 +9,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
 const World = lazy(() => import('@/pages/World'));
+const Lobby = lazy(() => import('@/pages/Lobby'));
 const Onboarding = lazy(() => import('@/pages/Onboarding'));
 const Profile = lazy(() => import('@/pages/Profile'));
 const Settings = lazy(() => import('@/pages/Settings'));
@@ -100,6 +101,10 @@ export default function App() {
                     requireAuth()
                   )
                 }
+              />
+              <Route
+                path="/lobby"
+                element={isAuthenticated ? <Lobby /> : requireAuth()}
               />
               <Route path="/profile" element={isAuthenticated ? <Profile /> : requireAuth()} />
               <Route path="/profile/:id" element={isAuthenticated ? <Profile /> : requireAuth()} />

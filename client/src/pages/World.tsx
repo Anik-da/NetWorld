@@ -49,7 +49,7 @@ import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroad
 import { LiveKitCircleClient, LiveKitStageClient, isLiveKitConfigured } from '@/lib/livekitVoice';
 import { AmbientAudio, type IslandAudioType } from '@/lib/ambientAudio';
 import { ref as rtdbRef, onValue as rtdbOnValue, off as rtdbOff } from 'firebase/database';
-import { firebaseUpdateProfile, firebaseSignOut, rtdb } from '@/lib/firebase';
+import { firebaseUpdateProfile, rtdb } from '@/lib/firebase';
 
 type PanelId = null | 'people' | 'chat' | 'events';
 
@@ -62,7 +62,7 @@ interface HuddleMember {
 }
 
 export default function World() {
-  const { user, token, logout, isLoading } = useAuth();
+  const { user, token, isLoading } = useAuth();
   const navigate = useNavigate();
   const { add: toast } = useToast();
 
@@ -818,24 +818,22 @@ export default function World() {
   }
 
   function requestLeave() {
-    // Ask Explorers & Co-Founders for quick 20-sec feedback before signing out (Founder leaves directly)
+    // Ask Explorers & Co-Founders for quick 20-sec feedback before exiting the world (Founder exits directly)
     if (userRole === 'Founder') {
-      void handleSignOut();
+      handleLeaveWorld();
       return;
     }
     setShowFeedbackExit(true);
   }
 
-  async function handleSignOut() {
+  function handleLeaveWorld() {
+    // Keep the user signed into Google/Firebase so they NEVER have to log in again!
+    // Unmounting World cleanly frees WebGL/GPU, stops audio & mic, and removes RTDB presence.
     setShowFeedbackExit(false);
-    await firebaseSignOut();
-    try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    } catch {
-      // ignore
-    }
-    logout();
-    navigate('/login');
+    setMuted(true);
+    useStore.getState().setActiveCircleId(null);
+    sessionStorage.removeItem('nw_pick_character');
+    navigate('/lobby');
   }
 
   function togglePanel(id: Exclude<PanelId, null>) {
@@ -1711,7 +1709,7 @@ export default function World() {
         <FeedbackModal
           user={user}
           userRole={userRole}
-          onFinishLeave={() => void handleSignOut()}
+          onFinishLeave={handleLeaveWorld}
           onCancel={() => setShowFeedbackExit(false)}
         />
       )}
