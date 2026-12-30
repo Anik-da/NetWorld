@@ -56,8 +56,9 @@ export interface TreasureClue {
 }
 
 /**
- * 8 carefully placed walkable clue locations spanning the branching 1 + 4 + 8 island network
- * so players explore Central Hub, Gardens, Cultural, Relaxation, Lounge, Creator, Party, & Stage!
+ * Complete built-in 13-island Grand Pre-Launch Treasure Hunt!
+ * Every single clue is placed on verified open walkable ground across the entire
+ * 1 + 4 + 8 branching island network — Founder just clicks Launch Now (or sets a time)!
  */
 export const TREASURE_CLUES: TreasureClue[] = [
   {
@@ -65,7 +66,7 @@ export const TREASURE_CLUES: TreasureClue[] = [
     islandId: 'region-plaza-1',
     islandName: 'Welcome Plaza',
     title: 'The First Spark',
-    riddle: 'Every journey starts beneath the golden ring. Look along the south promenade in front of the central fountain.',
+    riddle: 'Your quest begins beneath the golden ring! Walk to the south promenade in front of the central fountain.',
     x: 0,
     z: 15.8,
   },
@@ -74,7 +75,7 @@ export const TREASURE_CLUES: TreasureClue[] = [
     islandId: 'region-outdoor-1',
     islandName: 'Outdoor Gardens',
     title: 'Lotus in the Garden',
-    riddle: 'Cross the southern bridge where green meadows bloom and friendly critters roam. Check the southern walkway.',
+    riddle: 'Cross the south bridge where green meadows bloom and bunnies roam. Seek the golden lotus on the southern path.',
     x: 0,
     z: 98.5,
   },
@@ -83,8 +84,8 @@ export const TREASURE_CLUES: TreasureClue[] = [
     islandId: 'region-community-1',
     islandName: 'Global Community Island',
     title: 'Unity Emblem',
-    riddle: 'Follow the southwest branch from the gardens to where cultures and communities from around the globe gather.',
-    x: -46.5,
+    riddle: 'Take the southwest branch from the gardens to the island where cultures and communities from around the world meet.',
+    x: -45.5,
     z: 168.5,
   },
   {
@@ -92,8 +93,8 @@ export const TREASURE_CLUES: TreasureClue[] = [
     islandId: 'region-relaxation-1',
     islandName: 'Relaxation Island',
     title: 'Calm Waters Relic',
-    riddle: 'Walk to the peaceful southeast island of quiet lounges and soothing gardens to uncover the next clue.',
-    x: 46.5,
+    riddle: 'Head to the peaceful southeast sanctuary of calm pools and serene lounges — look along the sunny southern edge.',
+    x: 45.5,
     z: 168.5,
   },
   {
@@ -101,7 +102,7 @@ export const TREASURE_CLUES: TreasureClue[] = [
     islandId: 'region-lounge-1',
     islandName: 'Networking Lounge',
     title: 'Glasshouse Secret',
-    riddle: 'Head back to the center and take the east bridge toward the Sky Conservatory where founders meet and chat.',
+    riddle: 'Return to the center and cross east to the Sky Conservatory where coffee, sofas, and conversations flow.',
     x: 84,
     z: 15.5,
   },
@@ -110,25 +111,70 @@ export const TREASURE_CLUES: TreasureClue[] = [
     islandId: 'region-creator-1',
     islandName: 'Creator Island',
     title: 'Spotlight Token',
-    riddle: 'From the lounge, venture to the southeast Creator Island of studios, cameras, and storytellers.',
-    x: 149.5,
-    z: 65.5,
+    riddle: 'From the lounge, follow the southeast branch to the studios of filmmakers, podcasters, and storytellers.',
+    x: 148.5,
+    z: 68.0,
   },
   {
     id: 'clue-7-party',
     islandId: 'region-party-1',
     islandName: 'Solaris Party Arena',
     title: 'Festival Gem',
-    riddle: 'Follow the neon skyline to the biggest island in the ocean! Claim the glowing gem on the festival floor.',
+    riddle: 'Chase the neon lights to the biggest island in the ocean! Claim the shining gem in front of the festival dance floor.',
     x: 178,
     z: -48.5,
   },
   {
-    id: 'clue-8-stage',
+    id: 'clue-8-hub',
+    islandId: 'region-hub-1',
+    islandName: 'Innovation Hub',
+    title: 'Spark of Collaboration',
+    riddle: 'Cross all the way west past the central plaza to the bustling hub of team tables and whiteboards.',
+    x: -84,
+    z: 16.5,
+  },
+  {
+    id: 'clue-9-learning',
+    islandId: 'region-learning-1',
+    islandName: 'Learning Island',
+    title: 'Key of Wisdom',
+    riddle: 'Take the southwest branch from the Innovation Hub to where open classrooms and mentors shape the future.',
+    x: -158,
+    z: 68.5,
+  },
+  {
+    id: 'clue-10-innovation',
+    islandId: 'region-innovation-1',
+    islandName: 'Innovation Island',
+    title: 'Future Core',
+    riddle: 'Follow the northwest branch to the futuristic lab of AI demos, robotics, and tomorrow’s prototypes.',
+    x: -158,
+    z: -43.5,
+  },
+  {
+    id: 'clue-11-startup',
+    islandId: 'region-startup-1',
+    islandName: 'Startup & Founder Island',
+    title: 'Founder’s Compass',
+    riddle: 'Journey to the northwest pitch island where bold founders unveil big ideas beneath the spotlight stage.',
+    x: -56,
+    z: -162.5,
+  },
+  {
+    id: 'clue-12-career',
+    islandId: 'region-career-1',
+    islandName: 'Career & Opportunity Island',
+    title: 'Golden Horizon',
+    riddle: 'Cross east at the far north to the island of opportunities, interviews, and mentors near the reflection pool.',
+    x: 56,
+    z: -145.5,
+  },
+  {
+    id: 'clue-13-stage',
     islandId: 'region-conference-1',
     islandName: 'Conference Center',
     title: 'Crown of The Solarium',
-    riddle: 'Final clue! Return north to the grand Amphitheater stage promenade to finish your Treasure Hunt!',
+    riddle: 'Final clue! Return to the grand Amphitheater stage promenade to claim your Treasure Hunt victory crown!',
     x: 0,
     z: -67.5,
   },

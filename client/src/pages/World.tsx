@@ -198,7 +198,11 @@ export default function World() {
         setMyCompletedMs(null);
       }
       if (ht.active && !lastHuntActiveRef.current) {
-        toast({ title: `🏆 ${ht.title} is LIVE!`, description: 'Follow the golden beacon to find all 8 clues!', variant: 'success' });
+        toast({
+          title: `🏆 ${ht.title} is LIVE!`,
+          description: `Follow the golden beacon to find all ${TREASURE_CLUES.length} clues across every island!`,
+          variant: 'success',
+        });
         playEventSFX('clue');
       }
       lastHuntActiveRef.current = ht.active;

@@ -349,8 +349,11 @@ export default function PreLaunchEventUI({
           {/* 3. Treasure Hunt Launch / Schedule */}
           <div className="space-y-2.5 pt-2 border-t border-white/10">
             <div className="text-[11px] font-semibold text-slate-200 flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-amber-300" /> Treasure Hunt ({totalClues} clues)
+              <Trophy className="w-3.5 h-3.5 text-amber-300" /> Treasure Hunt ({totalClues} built-in clues)
             </div>
+            <p className="text-[10.5px] text-slate-400 leading-snug">
+              All {totalClues} island riddles &amp; golden beacons are pre-loaded automatically — just press <b className="text-emerald-300">Launch Now</b> or pick a start time!
+            </p>
 
             <input
               value={huntTitle}
