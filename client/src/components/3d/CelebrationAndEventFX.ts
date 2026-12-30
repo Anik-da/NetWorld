@@ -670,7 +670,7 @@ export interface IslandFireworksRig {
   dispose: () => void;
 }
 
-const MAX_FW_SPARKS = 4800;
+const MAX_FW_SPARKS = 10000;
 const FW_COLORS = [0xffc107, 0xff5722, 0xe91e63, 0x00e5ff, 0x76ff03, 0xc51162, 0xfff59d, 0xd500f9];
 
 /**
@@ -688,12 +688,12 @@ export function buildIslandFireworks(): IslandFireworksRig {
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const mat = new THREE.PointsMaterial({
-    size: 1.9,
+    size: 2.45,
     map: glowTex,
     alphaTest: 0.01,
     vertexColors: true,
     transparent: true,
-    opacity: 0.98,
+    opacity: 0.99,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -739,24 +739,24 @@ export function buildIslandFireworks(): IslandFireworksRig {
   const explode = (r: ActiveRocket) => {
     flashLight.position.set(r.x, r.y, r.z);
     flashLight.color.copy(r.color);
-    flashLight.intensity = 10;
+    flashLight.intensity = 15;
 
     const secondary = new THREE.Color(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]);
     if (r.style === 'willow') {
-      // Shimmering long golden drooping waterfall willow!
+      // Massive shimmering golden drooping waterfall willow!
       const gold = new THREE.Color(0xffd268);
-      for (let i = 0; i < 160; i++) {
+      for (let i = 0; i < 240; i++) {
         if (sparks.length >= MAX_FW_SPARKS) sparks.shift();
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.acos(2 * Math.random() - 1);
-        const speed = 6 + Math.random() * 14;
+        const speed = 7 + Math.random() * 17;
         sparks.push({
           x: r.x, y: r.y, z: r.z,
           vx: Math.sin(phi) * Math.cos(theta) * speed,
-          vy: Math.cos(phi) * speed * 0.8 + 4.0,
+          vy: Math.cos(phi) * speed * 0.85 + 4.8,
           vz: Math.sin(phi) * Math.sin(theta) * speed,
-          life: 0, maxLife: 2.3 + Math.random() * 1.1,
-          gravity: 5.8,
+          life: 0, maxLife: 2.6 + Math.random() * 1.2,
+          gravity: 5.4,
           color: i % 4 === 0 ? new THREE.Color(0xfffde7) : gold,
         });
       }
@@ -764,12 +764,12 @@ export function buildIslandFireworks(): IslandFireworksRig {
     }
 
     if (r.style === 'ring') {
-      // Crisp double-ring peony explosion!
-      const ringTilt = (Math.random() - 0.5) * 0.6;
-      for (let ring = 0; ring < 2; ring++) {
-        const count = ring === 0 ? 72 : 48;
-        const spd = ring === 0 ? 15 : 8.5;
-        const col = ring === 0 ? r.color : secondary;
+      // Crisp triple-layer peony ring explosion!
+      const ringTilt = (Math.random() - 0.5) * 0.65;
+      for (let ring = 0; ring < 3; ring++) {
+        const count = ring === 0 ? 84 : ring === 1 ? 60 : 36;
+        const spd = ring === 0 ? 18 : ring === 1 ? 11.5 : 5.5;
+        const col = ring === 0 ? r.color : ring === 1 ? secondary : new THREE.Color(0xfffde7);
         for (let i = 0; i < count; i++) {
           if (sparks.length >= MAX_FW_SPARKS) sparks.shift();
           const a = (i / count) * Math.PI * 2;
@@ -778,9 +778,9 @@ export function buildIslandFireworks(): IslandFireworksRig {
           const vz = Math.sin(a) * spd * Math.cos(ringTilt);
           sparks.push({
             x: r.x, y: r.y, z: r.z,
-            vx, vy: vy + 1.5, vz,
-            life: 0, maxLife: 1.7 + Math.random() * 0.5,
-            gravity: 6.2,
+            vx, vy: vy + 1.8, vz,
+            life: 0, maxLife: 1.9 + Math.random() * 0.6,
+            gravity: 6.0,
             color: col,
           });
         }
@@ -788,44 +788,68 @@ export function buildIslandFireworks(): IslandFireworksRig {
       return;
     }
 
-    // Grand Chrysanthemum sphere with bright inner core
-    for (let i = 0; i < 155; i++) {
+    // Grand Chrysanthemum sphere with bright inner core & crackle tips
+    for (let i = 0; i < 220; i++) {
       if (sparks.length >= MAX_FW_SPARKS) sparks.shift();
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const inner = i < 45;
-      const speed = inner ? 4 + Math.random() * 6 : 11 + Math.random() * 12;
+      const inner = i < 65;
+      const speed = inner ? 4 + Math.random() * 7 : 12 + Math.random() * 15;
       sparks.push({
         x: r.x, y: r.y, z: r.z,
         vx: Math.sin(phi) * Math.cos(theta) * speed,
-        vy: Math.cos(phi) * speed + 2.2,
+        vy: Math.cos(phi) * speed + 2.8,
         vz: Math.sin(phi) * Math.sin(theta) * speed,
-        life: 0, maxLife: 1.65 + Math.random() * 0.9,
-        gravity: 7.2,
+        life: 0, maxLife: 1.85 + Math.random() * 1.0,
+        gravity: 7.0,
         color: inner ? secondary : r.color,
       });
     }
   };
 
+  let ambientTimer = 1.5;
+
   return {
     group,
     launchAroundIsland(cx: number, cz: number, half: number) {
-      // BIG 12-rocket staggered 3-wave volley from ALL 4 outer sides of the island!
-      for (let wave = 0; wave < 3; wave++) {
+      // MASSIVE 32-rocket 4-wave sky show from ALL sides of the current island + nearby horizon hubs!
+      for (let wave = 0; wave < 4; wave++) {
         for (let side = 0; side < 4; side++) {
-          spawnRocketFromEdge(cx, cz, half, side, wave * 0.42 + side * 0.08);
+          spawnRocketFromEdge(cx, cz, half, side, wave * 0.34 + side * 0.06);
         }
       }
+      // Bonus outer skyline bursts across surrounding hubs so the entire 360° sky lights up!
+      CAMPUS_ISLANDS.slice(0, 5).forEach((isl, idx) => {
+        if (Math.hypot(isl.cx - cx, isl.cz - cz) < 12) return;
+        for (let k = 0; k < 4; k++) {
+          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, 0.25 + k * 0.38);
+        }
+      });
     },
     launchCelebrationSalvo() {
-      // MASSIVE 20-rocket multi-island finale across Welcome Plaza & all 4 hubs!
-      CAMPUS_ISLANDS.slice(0, 5).forEach((isl, idx) => {
-        for (let k = 0; k < 4; k++) {
-          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, k * 0.32 + idx * 0.12);
+      // GRAND 48-rocket New Year's Eve finale across Welcome Plaza, 4 hubs & Party Island!
+      const showIslands = CAMPUS_ISLANDS.filter((i) =>
+        ['plaza', 'conference', 'outdoor', 'lounge', 'hub', 'party'].includes(i.type)
+      );
+      showIslands.forEach((isl, idx) => {
+        for (let k = 0; k < 8; k++) {
+          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, k * 0.28 + idx * 0.1);
         }
       });
     },
     update(dt: number) {
+      // Gentle ongoing background sky show whenever Celebration Theme is ON!
+      if ((window as any).__nwCelebrationTheme) {
+        ambientTimer -= dt;
+        if (ambientTimer <= 0) {
+          ambientTimer = 2.6 + Math.random() * 2.2;
+          const isl = CAMPUS_ISLANDS[Math.floor(Math.random() * 5)];
+          for (let k = 0; k < 3; k++) {
+            spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), Math.floor(Math.random() * 4), k * 0.22);
+          }
+        }
+      }
+
       flashLight.intensity *= Math.exp(-8.5 * dt);
       if (flashLight.intensity < 0.05) flashLight.intensity = 0;
 
@@ -840,16 +864,16 @@ export function buildIslandFireworks(): IslandFireworksRig {
         r.z += r.vz * dt;
         r.vy -= 4.2 * dt;
         // Dense glowing launch trail
-        for (let tr = 0; tr < 2; tr++) {
+        for (let tr = 0; tr < 3; tr++) {
           if (sparks.length < MAX_FW_SPARKS) {
             sparks.push({
-              x: r.x + (Math.random() - 0.5) * 0.18,
-              y: r.y - tr * 0.28,
-              z: r.z + (Math.random() - 0.5) * 0.18,
-              vx: (Math.random() - 0.5) * 1.4,
-              vy: -3.0,
-              vz: (Math.random() - 0.5) * 1.4,
-              life: 0, maxLife: 0.42,
+              x: r.x + (Math.random() - 0.5) * 0.22,
+              y: r.y - tr * 0.30,
+              z: r.z + (Math.random() - 0.5) * 0.22,
+              vx: (Math.random() - 0.5) * 1.6,
+              vy: -3.2,
+              vz: (Math.random() - 0.5) * 1.6,
+              life: 0, maxLife: 0.48,
               gravity: 2.0,
               color: r.color,
             });
