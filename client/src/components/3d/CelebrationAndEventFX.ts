@@ -1,6 +1,26 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMPUS_ISLANDS, getIslandHalf } from './chunks/RegionChunk';
 import { TREASURE_CLUES, type TreasureClue } from '@/lib/eventSystem';
+
+/** Soft glowing circular radial sprite texture for realistic fireworks (zero harsh square pixels!) */
+function createGlowSpriteTexture(): THREE.CanvasTexture {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.28, 'rgba(255,245,210,0.9)');
+  g.addColorStop(0.62, 'rgba(255,210,120,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 /** Creates a vibrant Indian Rangoli mandala texture (lotus, saffron, magenta, emerald, gold) */
 function createRangoliTexture(): THREE.CanvasTexture {
@@ -13,7 +33,6 @@ function createRangoliTexture(): THREE.CanvasTexture {
   const cy = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Outer deep maroon halo
   const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 240);
   bg.addColorStop(0, 'rgba(130, 18, 56, 0.92)');
   bg.addColorStop(0.65, 'rgba(92, 16, 48, 0.78)');
@@ -24,11 +43,11 @@ function createRangoliTexture(): THREE.CanvasTexture {
   ctx.fill();
 
   const rings: Array<{ count: number; r: number; len: number; wid: number; color: string; stroke?: string }> = [
-    { count: 24, r: 178, len: 56, wid: 18, color: '#ff9933', stroke: '#ffe699' }, // saffron outer petals
-    { count: 16, r: 138, len: 48, wid: 22, color: '#e91e63', stroke: '#ffd54f' }, // rani magenta
-    { count: 16, r: 100, len: 40, wid: 16, color: '#00bfa5', stroke: '#fff59d' }, // emerald peacock
-    { count: 12, r: 66, len: 34, wid: 18, color: '#ffca28', stroke: '#ff6f00' },  // marigold gold
-    { count: 8, r: 34, len: 24, wid: 14, color: '#ff5722', stroke: '#fff8e1' },   // inner vermilion lotus
+    { count: 24, r: 178, len: 56, wid: 18, color: '#ff9933', stroke: '#ffe699' },
+    { count: 16, r: 138, len: 48, wid: 22, color: '#e91e63', stroke: '#ffd54f' },
+    { count: 16, r: 100, len: 40, wid: 16, color: '#00bfa5', stroke: '#fff59d' },
+    { count: 12, r: 66, len: 34, wid: 18, color: '#ffca28', stroke: '#ff6f00' },
+    { count: 8, r: 34, len: 24, wid: 14, color: '#ff5722', stroke: '#fff8e1' },
   ];
 
   rings.forEach((ring, ri) => {
@@ -53,7 +72,6 @@ function createRangoliTexture(): THREE.CanvasTexture {
     }
   });
 
-  // Sparkling white & gold dot border
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * Math.PI * 2;
     ctx.fillStyle = i % 2 === 0 ? '#fffde7' : '#ffd54f';
@@ -85,7 +103,6 @@ function createNewYearBannerTexture(): THREE.CanvasTexture {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 256);
 
-  // Ornamental gold double border
   ctx.strokeStyle = '#ffd54f';
   ctx.lineWidth = 8;
   ctx.strokeRect(12, 12, 1000, 232);
@@ -93,7 +110,6 @@ function createNewYearBannerTexture(): THREE.CanvasTexture {
   ctx.lineWidth = 3;
   ctx.strokeRect(24, 24, 976, 208);
 
-  // Decorative sparkle stars
   const stars = [[88, 72], [140, 190], [886, 70], [935, 190], [210, 56], [810, 56]];
   stars.forEach(([x, y]) => {
     ctx.fillStyle = '#ffe082';
@@ -124,6 +140,103 @@ function createNewYearBannerTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Gorgeous 16:9 Stage Wall texture shown automatically when Celebration Theme is ON! */
+export function createCelebrationStageTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1280;
+  c.height = 720;
+  const ctx = c.getContext('2d')!;
+
+  // Rich festive Diwali-meets-New-Year-Eve radial backdrop
+  const bg = ctx.createRadialGradient(640, 320, 60, 640, 360, 760);
+  bg.addColorStop(0, '#5a1647');
+  bg.addColorStop(0.45, '#22114a');
+  bg.addColorStop(1, '#0d0720');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Subtle translucent golden mandala halo behind headline
+  ctx.save();
+  ctx.translate(640, 360);
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.16)';
+  ctx.lineWidth = 3;
+  for (let r = 130; r <= 310; r += 60) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 120, Math.sin(a) * 120);
+    ctx.lineTo(Math.cos(a) * 330, Math.sin(a) * 330);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Golden spark firework bursts painted in corners
+  const drawCornerBurst = (bx: number, by: number, col: string) => {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const len = i % 2 === 0 ? 85 : 52;
+      const grad = ctx.createLinearGradient(bx, by, bx + Math.cos(a) * len, by + Math.sin(a) * len);
+      grad.addColorStop(0, '#fffde7');
+      grad.addColorStop(1, col);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx + Math.cos(a) * 10, by + Math.sin(a) * 10);
+      ctx.lineTo(bx + Math.cos(a) * len, by + Math.sin(a) * len);
+      ctx.stroke();
+    }
+  };
+  drawCornerBurst(180, 165, 'rgba(255,152,0,0.0)');
+  drawCornerBurst(1100, 165, 'rgba(233,30,99,0.0)');
+  drawCornerBurst(230, 560, 'rgba(0,229,255,0.0)');
+  drawCornerBurst(1050, 560, 'rgba(255,213,79,0.0)');
+
+  // Ornate double gold frame
+  ctx.strokeStyle = '#ffd54f';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(24, 24, 1232, 672);
+  ctx.strokeStyle = '#ff9800';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(42, 42, 1196, 636);
+
+  // Typography
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffcc80';
+  ctx.font = '700 28px "Inter", system-ui, sans-serif';
+  ctx.fillText('✦  NETWORLD · THE SOLARIUM  ·  PRE-LAUNCH NIGHT  ✦', 640, 170);
+
+  const g = ctx.createLinearGradient(250, 220, 1030, 390);
+  g.addColorStop(0, '#ffe082');
+  g.addColorStop(0.5, '#ffffff');
+  g.addColorStop(1, '#ffab40');
+  ctx.fillStyle = g;
+  ctx.font = '900 94px "Inter", system-ui, sans-serif';
+  ctx.fillText('Happy New Year', 640, 305);
+
+  ctx.font = '900 128px "Inter", system-ui, sans-serif';
+  ctx.fillStyle = '#ffd54f';
+  ctx.fillText('2027', 640, 445);
+
+  ctx.fillStyle = '#f8bbd0';
+  ctx.font = '600 32px "Inter", system-ui, sans-serif';
+  ctx.fillText('A New Year · A New Virtual World · Celebrated Together', 640, 535);
+
+  ctx.fillStyle = '#ffe082';
+  ctx.font = '600 26px "Inter", system-ui, sans-serif';
+  ctx.fillText('🪔  LIGHTS   ·   🗺️  TREASURE HUNT   ·   🎆  FIREWORKS   ·   🎧  PARTY ISLAND', 640, 610);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
 export interface CelebrationRig {
   group: THREE.Group;
   update: (t: number, dt: number) => void;
@@ -132,9 +245,10 @@ export interface CelebrationRig {
 }
 
 /**
- * Festive Indian Celebration (Diwali/Marigold Torans, Brass Diyas, Rangoli Mandalas,
- * Floating Sky Lanterns) + Happy New Year 2027 Banner Arch!
- * Hidden instantaneously (`visible = false`) when Founder switches back to Normal theme.
+ * Festive Indian Celebration + Happy New Year 2027 World Decorations:
+ * - REAL Blender-modeled Firecracker Mortar Crates (`firecracker_box.glb`) lining island edges!
+ * - REAL Blender-modeled Hanging Brass Filigree Lanterns (`festive_lantern.glb`) around Rotunda & bridges!
+ * - Glowing Brass Diyas, Rangoli Mandalas, Marigold Garlands, Sky Lanterns & New Year 2027 Arch!
  */
 export function buildCelebrationTheme(): CelebrationRig {
   const group = new THREE.Group();
@@ -142,10 +256,11 @@ export function buildCelebrationTheme(): CelebrationRig {
   group.visible = false;
 
   const disposables: Array<{ dispose: () => void }> = [];
+  const swayingLanterns: Array<{ obj: THREE.Object3D; phase: number; baseRotZ: number }> = [];
+  const loader = new GLTFLoader();
 
   // 1) Vibrant Rangoli Mandalas at Welcome Plaza & 4 Primary Hub entrances
   const rangoliTex = createRangoliTexture();
-  disposables.push(rangoliTex);
   const rangoliMat = new THREE.MeshBasicMaterial({
     map: rangoliTex,
     transparent: true,
@@ -154,10 +269,9 @@ export function buildCelebrationTheme(): CelebrationRig {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  disposables.push(rangoliMat);
   const rangoliGeo = new THREE.PlaneGeometry(5.8, 5.8);
   rangoliGeo.rotateX(-Math.PI / 2);
-  disposables.push(rangoliGeo);
+  disposables.push(rangoliTex, rangoliMat, rangoliGeo);
 
   const rangoliSpots: Array<[number, number, number, number]> = [
     [0, 0.04, 15.8, 1.05],
@@ -176,7 +290,7 @@ export function buildCelebrationTheme(): CelebrationRig {
     group.add(m);
   });
 
-  // 2) Happy New Year 2027 Festive Arch on the north promenade facing Welcome Plaza spawn!
+  // 2) Happy New Year 2027 Festive Arch on the north promenade facing Welcome Plaza spawn
   const archGroup = new THREE.Group();
   archGroup.position.set(0, 0, -18.5);
   const pillarMat = new THREE.MeshStandardMaterial({
@@ -209,13 +323,12 @@ export function buildCelebrationTheme(): CelebrationRig {
   archGroup.add(banner);
   group.add(archGroup);
 
-  // 3) Glowing Brass Diyas circling Welcome Plaza & primary bridge entrances (Instanced for 0 lag!)
+  // 3) Glowing Brass Diyas circling Welcome Plaza & primary bridge entrances (Instanced)
   const diyaPositions: Array<[number, number, number]> = [];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     diyaPositions.push([Math.cos(a) * 11.8, 0.08, -2 + Math.sin(a) * 11.8]);
   }
-  // Along the 4 main bridges from Welcome Plaza
   for (let d = 28; d <= 56; d += 7) {
     diyaPositions.push([-3.3, 0.14, d], [3.3, 0.14, d]);
     diyaPositions.push([-3.3, 0.14, -d], [3.3, 0.14, -d]);
@@ -245,13 +358,12 @@ export function buildCelebrationTheme(): CelebrationRig {
   flames.instanceMatrix.needsUpdate = true;
   group.add(bowls, flames);
 
-  // 4) Marigold & Saffron/Gold Fairy-Light Toran Garlands draped across Welcome Plaza + bridges (Instanced!)
+  // 4) Marigold & Saffron/Gold Fairy-Light Toran Garlands (Instanced)
   const garlandPts: Array<{ x: number; y: number; z: number; col: number }> = [];
   const marigoldPalette = [0xff9800, 0xffc107, 0xff5722, 0xffe082, 0xe91e63];
-  // Rotunda circle garland
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    const droop = Math.sin((i % 8) / 8 * Math.PI) * 0.55;
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const droop = Math.sin(((i % 8) / 8) * Math.PI) * 0.55;
     garlandPts.push({
       x: Math.cos(a) * 10.6,
       y: 4.9 - droop,
@@ -259,15 +371,14 @@ export function buildCelebrationTheme(): CelebrationRig {
       col: marigoldPalette[i % marigoldPalette.length],
     });
   }
-  // Overhead fairy light arcs on the 4 main bridges
   const addBridgeArc = (axis: 'x' | 'z', sign: number) => {
-    for (let s = 26; s <= 58; s += 4) {
+    for (let s = 26; s <= 58; s += 3.2) {
       const t = (s - 26) / 32;
-      const arch = 3.9 + Math.sin(t * Math.PI) * 1.1;
+      const arch = 3.9 + Math.sin(t * Math.PI) * 1.15;
       for (const side of [-3.3, 3.3]) {
         const px = axis === 'x' ? s * sign : side;
         const pz = axis === 'z' ? s * sign : side;
-        garlandPts.push({ x: px, y: arch, z: pz, col: s % 8 === 0 ? 0xffe082 : 0xff9800 });
+        garlandPts.push({ x: px, y: arch, z: pz, col: marigoldPalette[Math.round(s) % marigoldPalette.length] });
       }
     }
   };
@@ -276,7 +387,7 @@ export function buildCelebrationTheme(): CelebrationRig {
   addBridgeArc('x', 1);
   addBridgeArc('x', -1);
 
-  const orbGeo = new THREE.SphereGeometry(0.18, 8, 8);
+  const orbGeo = new THREE.SphereGeometry(0.17, 8, 8);
   const orbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   disposables.push(orbGeo, orbMat);
   const garlands = new THREE.InstancedMesh(orbGeo, orbMat, garlandPts.length);
@@ -291,32 +402,107 @@ export function buildCelebrationTheme(): CelebrationRig {
   if (garlands.instanceColor) garlands.instanceColor.needsUpdate = true;
   group.add(garlands);
 
-  // 5) Floating Diwali Sky Lanterns drifting magically over the ocean around the hubs!
-  const lanternCount = 60;
+  // 5) REAL Blender-modeled Firecracker Mortar Crates (`firecracker_box.glb`) lining island outer sides!
+  loader.load(
+    '/models/firecracker_box.glb',
+    (gltf) => {
+      const proto = gltf.scene;
+      proto.traverse((c: any) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      // Place crates along the outer edges of Welcome Plaza + 4 primary hubs (exact launch sites!)
+      const placements: Array<[number, number, number]> = [];
+      CAMPUS_ISLANDS.slice(0, 5).forEach((isl) => {
+        const edge = getIslandHalf(isl) - 1.3;
+        placements.push(
+          [isl.cx + edge, isl.cz + 10, -Math.PI / 2],
+          [isl.cx + edge, isl.cz - 10, -Math.PI / 2],
+          [isl.cx - edge, isl.cz + 10, Math.PI / 2],
+          [isl.cx - edge, isl.cz - 10, Math.PI / 2],
+          [isl.cx + 10, isl.cz + edge, Math.PI],
+          [isl.cx - 10, isl.cz + edge, Math.PI],
+          [isl.cx + 10, isl.cz - edge, 0],
+          [isl.cx - 10, isl.cz - edge, 0]
+        );
+      });
+      placements.forEach(([x, z, rotY]) => {
+        const inst = proto.clone(true);
+        inst.position.set(x, 0.02, z);
+        inst.rotation.y = rotY;
+        inst.scale.setScalar(1.35);
+        group.add(inst);
+      });
+    },
+    undefined,
+    () => {}
+  );
+
+  // 6) REAL Blender-modeled Hanging Brass Filigree Lanterns (`festive_lantern.glb`) around Rotunda & bridges!
+  loader.load(
+    '/models/festive_lantern.glb',
+    (gltf) => {
+      const proto = gltf.scene;
+      const hangingSpots: Array<[number, number, number, number]> = [];
+      // 8 ornate brass lanterns circling Welcome Plaza Rotunda
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        hangingSpots.push([Math.cos(a) * 10.6, 4.1, -2 + Math.sin(a) * 10.6, 1.35]);
+      }
+      // Hanging along the 4 main bridges from Welcome Plaza
+      const bridgePairs = [
+        [0, 34], [0, 50], [0, -34], [0, -50],
+        [34, 0], [50, 0], [-34, 0], [-50, 0],
+      ];
+      bridgePairs.forEach(([bx, bz]) => {
+        if (bx === 0) {
+          hangingSpots.push([-3.3, 4.2, bz, 1.15], [3.3, 4.2, bz, 1.15]);
+        } else {
+          hangingSpots.push([bx, 4.2, -3.3, 1.15], [bx, 4.2, 3.3, 1.15]);
+        }
+      });
+      // Flanking the Happy New Year 2027 Arch!
+      hangingSpots.push([-4.9, 4.6, -17.6, 1.5], [4.9, 4.6, -17.6, 1.5]);
+
+      hangingSpots.forEach(([x, y, z, sc], idx) => {
+        const inst = proto.clone(true);
+        inst.position.set(x, y, z);
+        inst.scale.setScalar(sc);
+        group.add(inst);
+        swayingLanterns.push({ obj: inst, phase: idx * 0.8, baseRotZ: 0 });
+      });
+    },
+    undefined,
+    () => {}
+  );
+
+  // 7) Floating Diwali Sky Lanterns drifting over the ocean
+  const lanternCount = 72;
   const lanternGeo = new THREE.CylinderGeometry(0.32, 0.24, 0.62, 8);
   const lanternMat = new THREE.MeshBasicMaterial({
     color: 0xffc66d,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
   });
   disposables.push(lanternGeo, lanternMat);
   const lanterns = new THREE.InstancedMesh(lanternGeo, lanternMat, lanternCount);
   const lanternData = Array.from({ length: lanternCount }, (_, i) => {
     const a = (i / lanternCount) * Math.PI * 2 + Math.random() * 0.5;
-    const rad = 22 + Math.random() * 145;
+    const rad = 22 + Math.random() * 155;
     return {
       x: Math.cos(a) * rad,
       z: Math.sin(a) * rad,
-      baseY: 5 + Math.random() * 34,
+      baseY: 5 + Math.random() * 36,
       speed: 0.6 + Math.random() * 0.9,
       phase: Math.random() * Math.PI * 2,
-      scale: 0.75 + Math.random() * 0.85,
+      scale: 0.78 + Math.random() * 0.85,
     };
   });
   group.add(lanterns);
 
-  // Warm ambient celebration point light above Welcome Plaza
-  const plazaGlow = new THREE.PointLight(0xffb347, 2.2, 42, 1.4);
+  const plazaGlow = new THREE.PointLight(0xffb347, 2.8, 48, 1.3);
   plazaGlow.position.set(0, 8, 2);
   group.add(plazaGlow);
 
@@ -327,31 +513,33 @@ export function buildCelebrationTheme(): CelebrationRig {
     },
     update(t: number, dt: number) {
       if (!group.visible) return;
-      // Gentle living flicker on brass diya flames
       const flick = 0.88 + Math.sin(t * 9.5) * 0.1 + Math.sin(t * 17.3) * 0.06;
-      flames.scale.setScalar(1);
       for (let i = 0; i < diyaPositions.length; i++) {
         const [x, y, z] = diyaPositions[i];
         const f = flick + Math.sin(t * 6.5 + i * 1.7) * 0.08;
-        _s.set(f, f * 1.05, f);
+        _s.set(f, f * 1.08, f);
         _m.compose(new THREE.Vector3(x, y + 0.19, z), _q, _s);
         flames.setMatrixAt(i, _m);
       }
       flames.instanceMatrix.needsUpdate = true;
 
-      // Sky lanterns gently rising & resetting
       for (let i = 0; i < lanternCount; i++) {
         const l = lanternData[i];
         l.baseY += l.speed * dt;
-        if (l.baseY > 44) l.baseY = 4 + Math.random() * 4;
-        const swayX = l.x + Math.sin(t * 0.45 + l.phase) * 1.8;
-        const swayZ = l.z + Math.cos(t * 0.35 + l.phase) * 1.8;
+        if (l.baseY > 46) l.baseY = 4 + Math.random() * 4;
+        const swayX = l.x + Math.sin(t * 0.45 + l.phase) * 1.9;
+        const swayZ = l.z + Math.cos(t * 0.35 + l.phase) * 1.9;
         _s.setScalar(l.scale);
         _m.compose(new THREE.Vector3(swayX, l.baseY, swayZ), _q, _s);
         lanterns.setMatrixAt(i, _m);
       }
       lanterns.instanceMatrix.needsUpdate = true;
-      plazaGlow.intensity = 2.0 + Math.sin(t * 3.1) * 0.25;
+
+      for (let i = 0; i < swayingLanterns.length; i++) {
+        const sl = swayingLanterns[i];
+        sl.obj.rotation.z = sl.baseRotZ + Math.sin(t * 1.6 + sl.phase) * 0.055;
+      }
+      plazaGlow.intensity = 2.6 + Math.sin(t * 3.1) * 0.35;
     },
     dispose() {
       disposables.forEach((d) => d.dispose());
@@ -367,7 +555,6 @@ export interface TreasureHuntBeaconRig {
   dispose: () => void;
 }
 
-/** Single glowing golden relic beacon shown at the player's current active Treasure Hunt clue! */
 export function buildTreasureHuntBeacon(): TreasureHuntBeaconRig {
   const group = new THREE.Group();
   group.name = 'nw-treasure-clue-beacon';
@@ -397,7 +584,6 @@ export function buildTreasureHuntBeacon(): TreasureHuntBeaconRig {
   ring.position.y = 0.08;
   group.add(ring);
 
-  // Tall soft golden skybeam so players spot their clue across islands!
   const beamGeo = new THREE.CylinderGeometry(0.22, 0.75, 28, 16, 1, true);
   const beamMat = new THREE.MeshBasicMaterial({
     color: 0xffca28,
@@ -436,8 +622,7 @@ export function buildTreasureHuntBeacon(): TreasureHuntBeaconRig {
       gem.rotation.y = t * 2.2;
       gem.rotation.x = Math.sin(t * 1.6) * 0.22;
       gem.position.y = 1.9 + Math.sin(t * 3.0) * 0.28;
-      const rs = 1.0 + Math.sin(t * 4.0) * 0.14;
-      ring.scale.setScalar(rs);
+      ring.scale.setScalar(1.0 + Math.sin(t * 4.0) * 0.14);
       beamMat.opacity = 0.18 + Math.sin(t * 2.6) * 0.07;
     },
     dispose() {
@@ -459,6 +644,8 @@ interface ActiveRocket {
   vy: number;
   vz: number;
   targetY: number;
+  delay: number;
+  style: 'chrysanthemum' | 'willow' | 'ring';
   color: THREE.Color;
 }
 
@@ -471,6 +658,7 @@ interface ActiveSpark {
   vz: number;
   life: number;
   maxLife: number;
+  gravity: number;
   color: THREE.Color;
 }
 
@@ -482,27 +670,30 @@ export interface IslandFireworksRig {
   dispose: () => void;
 }
 
-const MAX_FW_SPARKS = 1400;
-const FW_COLORS = [0xffc107, 0xff5722, 0xe91e63, 0x00e5ff, 0x76ff03, 0xaa00ff, 0xfff59d, 0xff4081];
+const MAX_FW_SPARKS = 4800;
+const FW_COLORS = [0xffc107, 0xff5722, 0xe91e63, 0x00e5ff, 0x76ff03, 0xc51162, 0xfff59d, 0xd500f9];
 
 /**
- * Pooled GPU Points fireworks launched strictly from the SIDES / EDGES of the islands!
- * Zero lag even when many members launch celebratory salvos simultaneously.
+ * Grand realistic multi-wave fireworks launched from the SIDES/EDGES of the islands!
+ * Soft radial-glow sprites, Chrysanthemum + Golden Willow + Double-Ring bursts, and sky flash!
  */
 export function buildIslandFireworks(): IslandFireworksRig {
   const group = new THREE.Group();
   group.name = 'nw-island-fireworks';
 
+  const glowTex = createGlowSpriteTexture();
   const positions = new Float32Array(MAX_FW_SPARKS * 3);
   const colors = new Float32Array(MAX_FW_SPARKS * 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const mat = new THREE.PointsMaterial({
-    size: 0.95,
+    size: 1.9,
+    map: glowTex,
+    alphaTest: 0.01,
     vertexColors: true,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.98,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -511,12 +702,17 @@ export function buildIslandFireworks(): IslandFireworksRig {
   pts.frustumCulled = false;
   group.add(pts);
 
+  // Brief bright explosion flash light illuminating the sky & ocean
+  const flashLight = new THREE.PointLight(0xffd54f, 0, 85, 1.2);
+  group.add(flashLight);
+
   const rockets: ActiveRocket[] = [];
   const sparks: ActiveSpark[] = [];
+  const styles: Array<'chrysanthemum' | 'willow' | 'ring'> = ['chrysanthemum', 'willow', 'ring'];
 
-  const spawnRocketFromEdge = (cx: number, cz: number, half: number, sideIndex: number) => {
-    const offset = (Math.random() - 0.5) * half * 1.4;
-    const margin = half + 2.2;
+  const spawnRocketFromEdge = (cx: number, cz: number, half: number, sideIndex: number, delay = 0) => {
+    const offset = (Math.random() - 0.5) * half * 1.45;
+    const margin = half + 1.8;
     let rx = cx;
     let rz = cz;
     const s = sideIndex % 4;
@@ -528,35 +724,85 @@ export function buildIslandFireworks(): IslandFireworksRig {
     const colHex = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
     rockets.push({
       x: rx,
-      y: 0.5,
+      y: 0.8,
       z: rz,
-      vx: (Math.random() - 0.5) * 3.0,
-      vy: 23 + Math.random() * 9,
-      vz: (Math.random() - 0.5) * 3.0,
-      targetY: 22 + Math.random() * 14,
+      vx: (Math.random() - 0.5) * 3.5,
+      vy: 25 + Math.random() * 11,
+      vz: (Math.random() - 0.5) * 3.5,
+      targetY: 22 + Math.random() * 18,
+      delay,
+      style: styles[Math.floor(Math.random() * styles.length)],
       color: new THREE.Color(colHex),
     });
   };
 
   const explode = (r: ActiveRocket) => {
-    const count = 78;
+    flashLight.position.set(r.x, r.y, r.z);
+    flashLight.color.copy(r.color);
+    flashLight.intensity = 10;
+
     const secondary = new THREE.Color(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]);
-    for (let i = 0; i < count; i++) {
+    if (r.style === 'willow') {
+      // Shimmering long golden drooping waterfall willow!
+      const gold = new THREE.Color(0xffd268);
+      for (let i = 0; i < 160; i++) {
+        if (sparks.length >= MAX_FW_SPARKS) sparks.shift();
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 6 + Math.random() * 14;
+        sparks.push({
+          x: r.x, y: r.y, z: r.z,
+          vx: Math.sin(phi) * Math.cos(theta) * speed,
+          vy: Math.cos(phi) * speed * 0.8 + 4.0,
+          vz: Math.sin(phi) * Math.sin(theta) * speed,
+          life: 0, maxLife: 2.3 + Math.random() * 1.1,
+          gravity: 5.8,
+          color: i % 4 === 0 ? new THREE.Color(0xfffde7) : gold,
+        });
+      }
+      return;
+    }
+
+    if (r.style === 'ring') {
+      // Crisp double-ring peony explosion!
+      const ringTilt = (Math.random() - 0.5) * 0.6;
+      for (let ring = 0; ring < 2; ring++) {
+        const count = ring === 0 ? 72 : 48;
+        const spd = ring === 0 ? 15 : 8.5;
+        const col = ring === 0 ? r.color : secondary;
+        for (let i = 0; i < count; i++) {
+          if (sparks.length >= MAX_FW_SPARKS) sparks.shift();
+          const a = (i / count) * Math.PI * 2;
+          const vx = Math.cos(a) * spd;
+          const vy = Math.sin(a) * spd * Math.sin(ringTilt);
+          const vz = Math.sin(a) * spd * Math.cos(ringTilt);
+          sparks.push({
+            x: r.x, y: r.y, z: r.z,
+            vx, vy: vy + 1.5, vz,
+            life: 0, maxLife: 1.7 + Math.random() * 0.5,
+            gravity: 6.2,
+            color: col,
+          });
+        }
+      }
+      return;
+    }
+
+    // Grand Chrysanthemum sphere with bright inner core
+    for (let i = 0; i < 155; i++) {
       if (sparks.length >= MAX_FW_SPARKS) sparks.shift();
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 7 + Math.random() * 13;
-      const col = i % 3 === 0 ? secondary : r.color;
+      const inner = i < 45;
+      const speed = inner ? 4 + Math.random() * 6 : 11 + Math.random() * 12;
       sparks.push({
-        x: r.x,
-        y: r.y,
-        z: r.z,
+        x: r.x, y: r.y, z: r.z,
         vx: Math.sin(phi) * Math.cos(theta) * speed,
-        vy: Math.cos(phi) * speed + 2.5,
+        vy: Math.cos(phi) * speed + 2.2,
         vz: Math.sin(phi) * Math.sin(theta) * speed,
-        life: 0,
-        maxLife: 1.4 + Math.random() * 0.9,
-        color: col,
+        life: 0, maxLife: 1.65 + Math.random() * 0.9,
+        gravity: 7.2,
+        color: inner ? secondary : r.color,
       });
     }
   };
@@ -564,46 +810,57 @@ export function buildIslandFireworks(): IslandFireworksRig {
   return {
     group,
     launchAroundIsland(cx: number, cz: number, half: number) {
-      // Launch 4 rockets simultaneously from all 4 outer sides of the island!
-      for (let i = 0; i < 4; i++) {
-        spawnRocketFromEdge(cx, cz, half, i);
+      // BIG 12-rocket staggered 3-wave volley from ALL 4 outer sides of the island!
+      for (let wave = 0; wave < 3; wave++) {
+        for (let side = 0; side < 4; side++) {
+          spawnRocketFromEdge(cx, cz, half, side, wave * 0.42 + side * 0.08);
+        }
       }
     },
     launchCelebrationSalvo() {
-      // Grand multi-island side salvo (Welcome Plaza + 4 hubs)
+      // MASSIVE 20-rocket multi-island finale across Welcome Plaza & all 4 hubs!
       CAMPUS_ISLANDS.slice(0, 5).forEach((isl, idx) => {
-        spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx);
-        spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + 2);
+        for (let k = 0; k < 4; k++) {
+          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, k * 0.32 + idx * 0.12);
+        }
       });
     },
     update(dt: number) {
-      // Advance rockets & leave shimmering launch tails
+      flashLight.intensity *= Math.exp(-8.5 * dt);
+      if (flashLight.intensity < 0.05) flashLight.intensity = 0;
+
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
+        if (r.delay > 0) {
+          r.delay -= dt;
+          continue;
+        }
         r.x += r.vx * dt;
         r.y += r.vy * dt;
         r.z += r.vz * dt;
-        r.vy -= 4.5 * dt;
-        if (sparks.length < MAX_FW_SPARKS) {
-          sparks.push({
-            x: r.x,
-            y: r.y,
-            z: r.z,
-            vx: (Math.random() - 0.5) * 1.4,
-            vy: -2.0,
-            vz: (Math.random() - 0.5) * 1.4,
-            life: 0,
-            maxLife: 0.35,
-            color: r.color,
-          });
+        r.vy -= 4.2 * dt;
+        // Dense glowing launch trail
+        for (let tr = 0; tr < 2; tr++) {
+          if (sparks.length < MAX_FW_SPARKS) {
+            sparks.push({
+              x: r.x + (Math.random() - 0.5) * 0.18,
+              y: r.y - tr * 0.28,
+              z: r.z + (Math.random() - 0.5) * 0.18,
+              vx: (Math.random() - 0.5) * 1.4,
+              vy: -3.0,
+              vz: (Math.random() - 0.5) * 1.4,
+              life: 0, maxLife: 0.42,
+              gravity: 2.0,
+              color: r.color,
+            });
+          }
         }
-        if (r.y >= r.targetY || r.vy <= 1.5) {
+        if (r.y >= r.targetY || r.vy <= 1.2) {
           explode(r);
           rockets.splice(i, 1);
         }
       }
 
-      // Advance explosion sparks with gravity & smooth fade-out
       let activeCount = 0;
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
@@ -615,14 +872,14 @@ export function buildIslandFireworks(): IslandFireworksRig {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.z += s.vz * dt;
-        s.vy -= 7.8 * dt;
-        s.vx *= 0.985;
-        s.vz *= 0.985;
+        s.vy -= s.gravity * dt;
+        s.vx *= 0.982;
+        s.vz *= 0.982;
       }
 
       for (let i = 0; i < sparks.length; i++) {
         const s = sparks[i];
-        const fade = Math.max(0, 1 - s.life / s.maxLife);
+        const fade = Math.pow(Math.max(0, 1 - s.life / s.maxLife), 1.35);
         positions[i * 3] = s.x;
         positions[i * 3 + 1] = s.y;
         positions[i * 3 + 2] = s.z;
@@ -638,6 +895,7 @@ export function buildIslandFireworks(): IslandFireworksRig {
     dispose() {
       geo.dispose();
       mat.dispose();
+      glowTex.dispose();
     },
   };
 }

@@ -1029,6 +1029,7 @@ export default function World() {
         onHuddleChange={setHuddle}
         stageStream={stageStream || remoteStageStream}
         stageVideoBoxRef={stageInlineBoxRef}
+        celebrationTheme={eventState.celebrationTheme}
       />
 
       {/* Top-Left Refined Champagne-Gold Solarium Pill + Camera Mode Switcher (safe-area aware on phones!) */}

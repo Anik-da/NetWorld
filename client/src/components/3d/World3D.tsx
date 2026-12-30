@@ -27,6 +27,7 @@ import {
   buildCelebrationTheme,
   buildTreasureHuntBeacon,
   buildIslandFireworks,
+  createCelebrationStageTexture,
 } from './CelebrationAndEventFX';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
@@ -257,6 +258,7 @@ interface World3DProps {
   onHuddleChange?: (members: HuddleMember[]) => void;
   stageStream?: MediaStream | null;
   stageVideoBoxRef?: React.RefObject<HTMLDivElement | null>;
+  celebrationTheme?: boolean;
 }
 
 // Exact 2D projective homography mapping (0..w, 0..h) to viewport quad (TL, TR, BR, BL)
@@ -336,6 +338,7 @@ export default function World3D({
   onHuddleChange,
   stageStream,
   stageVideoBoxRef,
+  celebrationTheme = false,
 }: World3DProps) {
   const stageVideoBoxRefHolder = useRef(stageVideoBoxRef);
   stageVideoBoxRefHolder.current = stageVideoBoxRef;
@@ -430,11 +433,13 @@ export default function World3D({
       };
     }
 
-    const tex = createSlideCanvasTexture(
-      activeEvent?.slide_title || activeEvent?.title || 'Welcome to The Solarium',
-      activeEvent?.slide_body || activeEvent?.description || 'Live Keynotes · Screen Broadcast · Audience Q&A · Walk freely across all 5 islands.',
-      Boolean(activeEvent?.is_live)
-    );
+    const tex = celebrationTheme
+      ? createCelebrationStageTexture()
+      : createSlideCanvasTexture(
+          activeEvent?.slide_title || activeEvent?.title || 'Welcome to The Solarium',
+          activeEvent?.slide_body || activeEvent?.description || 'Live Keynotes · Screen Broadcast · Audience Q&A · Walk freely across all 5 islands.',
+          Boolean(activeEvent?.is_live)
+        );
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
@@ -444,7 +449,7 @@ export default function World3D({
       mat.dispose();
       tex.dispose();
     };
-  }, [activeEvent, stageStream]);
+  }, [activeEvent, stageStream, celebrationTheme]);
 
   useEffect(() => {
     if (!token || !containerRef.current) return;
