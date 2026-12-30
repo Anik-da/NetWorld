@@ -38,6 +38,25 @@ import MobileJoystick from '@/components/ui/MobileJoystick';
 import FeedbackModal from '@/components/ui/FeedbackModal';
 import FeedbackDashboardModal from '@/components/ui/FeedbackDashboardModal';
 import WelcomeTutorialModal from '@/components/ui/WelcomeTutorialModal';
+import PreLaunchEventUI from '@/components/ui/PreLaunchEventUI';
+import {
+  DEFAULT_EVENT_STATE,
+  DEFAULT_TREASURE_HUNT,
+  TREASURE_CLUES,
+  subscribeEventState,
+  subscribeTreasureHunt,
+  activateScheduledHuntIfDue,
+  subscribeLeaderboard,
+  updatePlayerProgress,
+  subscribeFireworkBursts,
+  triggerFireworkBurst,
+  playEventSFX,
+  formatElapsed,
+  type EventState,
+  type TreasureHuntState,
+  type LeaderboardEntry,
+} from '@/lib/eventSystem';
+import { CAMPUS_ISLANDS, getIslandHalf } from '@/components/3d/chunks/RegionChunk';
 import { subscribeDJState, advanceDJQueue, type DJState } from '@/lib/djQueue';
 import { canUserUseCharacter, resolveExclusiveGroup, type CharacterPreset } from '@/lib/characters';
 import { getCharacterPowers, findCharacterPower, type CharacterPower } from '@/lib/characterPowers';
@@ -152,6 +171,164 @@ export default function World() {
       ? 'Co-Founder'
       : 'Explorer';
   const canViewFeedback = userRole === 'Founder' || userRole === 'Co-Founder';
+  const isFounder = userRole === 'Founder';
+
+  // Pre-Launch Event State (Celebration Theme, Scheduled/Live Treasure Hunt, Live Leaderboard, Side-of-Island Fireworks)
+  const [eventState, setEventState] = useState<EventState>(DEFAULT_EVENT_STATE);
+  const [huntState, setHuntState] = useState<TreasureHuntState>(DEFAULT_TREASURE_HUNT);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [foundCount, setFoundCount] = useState(0);
+  const [myCompletedMs, setMyCompletedMs] = useState<number | null>(null);
+  const [nearClueDist, setNearClueDist] = useState(Infinity);
+  const [fireworkCooldownSec, setFireworkCooldownSec] = useState(0);
+  const lastRoundRef = useRef<string>('');
+  const lastHuntActiveRef = useRef(false);
+
+  // Subscribe to global Event State (Celebration theme + Fireworks permission)
+  useEffect(() => {
+    const unsubEvent = subscribeEventState((st) => {
+      setEventState(st);
+      (window as any).__nwCelebrationTheme = st.celebrationTheme;
+    });
+    const unsubHunt = subscribeTreasureHunt((ht) => {
+      setHuntState(ht);
+      if (ht.roundId !== lastRoundRef.current) {
+        lastRoundRef.current = ht.roundId;
+        setFoundCount(0);
+        setMyCompletedMs(null);
+      }
+      if (ht.active && !lastHuntActiveRef.current) {
+        toast({ title: `🏆 ${ht.title} is LIVE!`, description: 'Follow the golden beacon to find all 8 clues!', variant: 'success' });
+        playEventSFX('clue');
+      }
+      lastHuntActiveRef.current = ht.active;
+    });
+    const unsubFw = subscribeFireworkBursts((ev) => {
+      window.dispatchEvent(
+        new CustomEvent('nw-launch-fireworks', {
+          detail: { centerX: ev.centerX, centerZ: ev.centerZ, half: ev.half },
+        })
+      );
+      playEventSFX('firework');
+    });
+    const onClueDist = (e: Event) => {
+      const d = (e as CustomEvent<number>).detail;
+      if (typeof d === 'number') setNearClueDist(d);
+    };
+    window.addEventListener('nw-clue-dist', onClueDist);
+    return () => {
+      unsubEvent();
+      unsubHunt();
+      unsubFw();
+      window.removeEventListener('nw-clue-dist', onClueDist);
+      (window as any).__nwCelebrationTheme = false;
+    };
+  }, []);
+
+  // Auto-start scheduled Treasure Hunt the exact second the countdown reaches 0!
+  useEffect(() => {
+    if (huntState.active || !huntState.scheduledAt) return;
+    const check = () => {
+      if (huntState.scheduledAt && Date.now() >= huntState.scheduledAt) {
+        void activateScheduledHuntIfDue(huntState);
+      }
+    };
+    check();
+    const id = window.setInterval(check, 1000);
+    return () => window.clearInterval(id);
+  }, [huntState.active, huntState.scheduledAt, huntState.roundId]);
+
+  // Subscribe to live Completion-Time Leaderboard for the current round
+  useEffect(() => {
+    const unsub = subscribeLeaderboard(huntState.roundId, (rows) => {
+      setLeaderboard(rows);
+      if (user?.id) {
+        const mine = rows.find((r) => r.userId === user.id);
+        if (mine) {
+          setFoundCount((prev) => Math.max(prev, mine.foundCount));
+          if (typeof mine.elapsedMs === 'number' && mine.foundCount >= mine.totalClues) {
+            setMyCompletedMs(mine.elapsedMs);
+          }
+        } else if (rows.length === 0) {
+          setFoundCount(0);
+          setMyCompletedMs(null);
+        }
+      }
+    });
+    return () => unsub();
+  }, [huntState.roundId, user?.id]);
+
+  // Sync the active golden 3D clue beacon inside World3D
+  useEffect(() => {
+    const clue = huntState.active && foundCount < TREASURE_CLUES.length ? TREASURE_CLUES[foundCount] : null;
+    window.dispatchEvent(new CustomEvent('nw-set-active-clue', { detail: clue }));
+  }, [huntState.active, foundCount]);
+
+  // Fireworks cooldown ticker
+  useEffect(() => {
+    if (fireworkCooldownSec <= 0) return;
+    const t = window.setTimeout(() => setFireworkCooldownSec((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [fireworkCooldownSec]);
+
+  const handleCollectClue = useCallback(() => {
+    if (!huntState.active || !user?.id || foundCount >= TREASURE_CLUES.length) return;
+    if (nearClueDist > 4.6) return;
+    const nextCount = foundCount + 1;
+    const total = TREASURE_CLUES.length;
+    const finished = nextCount >= total;
+    const elapsedMs = finished && huntState.startedAt ? Math.max(0, Date.now() - huntState.startedAt) : null;
+    setFoundCount(nextCount);
+    if (finished && elapsedMs !== null) {
+      setMyCompletedMs(elapsedMs);
+      playEventSFX('victory');
+      window.dispatchEvent(new CustomEvent('nw-firework-salvo'));
+      toast({
+        title: `🎉 Treasure Hunt Complete!`,
+        description: `Time: ${formatElapsed(elapsedMs)} — You're on the Leaderboard!`,
+        variant: 'success',
+      });
+    } else {
+      playEventSFX('clue');
+      toast({
+        title: `✨ Clue ${nextCount}/${total} Found!`,
+        description: `Next hint: ${TREASURE_CLUES[nextCount].islandName}`,
+        variant: 'success',
+      });
+    }
+    void updatePlayerProgress(huntState.roundId, {
+      userId: user.id,
+      displayName: user.display_name || 'Explorer',
+      email: user.email,
+      role: userRole,
+      foundCount: nextCount,
+      totalClues: total,
+      completedAt: finished ? Date.now() : null,
+      elapsedMs,
+    });
+  }, [huntState.active, huntState.roundId, huntState.startedAt, user?.id, user?.display_name, user?.email, userRole, foundCount, nearClueDist, toast]);
+
+  // Allow pressing [E] to collect a nearby Treasure Hunt clue too!
+  useEffect(() => {
+    if (!huntState.active || nearClueDist > 4.2 || foundCount >= TREASURE_CLUES.length) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'e' || e.key === 'E') {
+        handleCollectClue();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [huntState.active, nearClueDist, foundCount, handleCollectClue]);
+
+  const handleLaunchFireworks = useCallback(() => {
+    if (fireworkCooldownSec > 0) return;
+    if (!isFounder && !eventState.fireworksAllowed) return;
+    const isl = CAMPUS_ISLANDS.find((i) => i.id === currentRegion?.id) || CAMPUS_ISLANDS[0];
+    setFireworkCooldownSec(3);
+    void triggerFireworkBurst(user?.display_name || 'Explorer', isl.cx, isl.cz, getIslandHalf(isl));
+  }, [fireworkCooldownSec, isFounder, eventState.fireworksAllowed, currentRegion?.id, user?.display_name]);
   const [circleInviteIn, setCircleInviteIn] = useState<{ circleId: string; circleName: string; fromName: string } | null>(null);
   const [circleName, setCircleName] = useState('');
   const [showCharacterPicker, setShowCharacterPicker] = useState(
@@ -1717,6 +1894,24 @@ export default function World() {
       {/* Feedback Dashboard (Founder & Co-Founders Only) */}
       {showFeedbackDashboard && canViewFeedback && (
         <FeedbackDashboardModal onClose={() => setShowFeedbackDashboard(false)} />
+      )}
+
+      {/* Pre-Launch Celebration Event Controls, Fireworks Button, Treasure Hunt Tracker & Live Leaderboard */}
+      {user?.id && (
+        <PreLaunchEventUI
+          isFounder={isFounder}
+          userId={user.id}
+          eventState={eventState}
+          huntState={huntState}
+          leaderboard={leaderboard}
+          foundCount={foundCount}
+          myCompletedMs={myCompletedMs}
+          nearClueDist={nearClueDist}
+          onCollectClue={handleCollectClue}
+          onLaunchFireworks={handleLaunchFireworks}
+          fireworkCooldownSec={fireworkCooldownSec}
+          onToast={(msg, variant = 'default') => toast({ title: msg, variant })}
+        />
       )}
 
       {/* First-Time Login Quick Tutorial (re-openable anytime from top-right ? button) */}

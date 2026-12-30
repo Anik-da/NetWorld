@@ -23,6 +23,11 @@ import {
 import { PARTY_STAGE_Y } from './chunks/PartyMegaIsland';
 import { findCharacterPower } from '@/lib/characterPowers';
 import { PowerVFXManager, type ActiveDomainInfo } from './PowerVFX';
+import {
+  buildCelebrationTheme,
+  buildTreasureHuntBeacon,
+  buildIslandFireworks,
+} from './CelebrationAndEventFX';
 import { createCoastalOcean, createGPUParticles, createVolumetricMistLayer } from '@/world/shaders';
 import { updateGardenLife, type AnimatedCritter } from './GardenLife';
 import { createAvatar, updateAvatar, getSongDanceProfile, getSongSyncedDanceMove } from './Avatar';
@@ -562,6 +567,13 @@ export default function World3D({
     const dayOceanFog = new THREE.Color('#b9afa0');
     const nightOceanFog = new THREE.Color('#0c0b24');
     let partyNightMix = 0;
+    let celebrationMix = 0;
+    const celebTopCol = new THREE.Color(0x1f0c3a); // royal indigo-violet dusk (Diwali + New Year Eve!)
+    const celebMidCol = new THREE.Color(0x521d4e); // festive magenta-plum sky
+    const celebHorCol = new THREE.Color(0xf29f4b); // warm marigold-gold horizon glow
+    const celebFogCol = new THREE.Color(0xd98a52);
+    const celebOceanSky = new THREE.Color(0x2d1845);
+    const celebOceanFog = new THREE.Color(0x9a5638);
     const mistLayer = createVolumetricMistLayer(uTime);
     scene.add(mistLayer);
     const horizonGroup = createDistantHorizon();
@@ -1262,6 +1274,25 @@ export default function World3D({
       manager.updatePosition({ x: tgt.x, y: gy, z: tgt.z }, { x: 0, y: Math.PI, z: 0 }, 'idle');
     };
     const powerVFX = new PowerVFXManager(scene);
+    const celebrationRig = buildCelebrationTheme();
+    const clueBeacon = buildTreasureHuntBeacon();
+    const fireworksRig = buildIslandFireworks();
+    scene.add(celebrationRig.group);
+    scene.add(clueBeacon.group);
+    scene.add(fireworksRig.group);
+    const onSetActiveClue = (e: Event) => {
+      clueBeacon.setActiveClue((e as CustomEvent<any>).detail || null);
+    };
+    const onLaunchFireworksEv = (e: Event) => {
+      const d = (e as CustomEvent<{ centerX: number; centerZ: number; half: number }>).detail;
+      if (d) fireworksRig.launchAroundIsland(d.centerX, d.centerZ, d.half);
+    };
+    const onFireworkSalvoEv = () => {
+      fireworksRig.launchCelebrationSalvo();
+    };
+    window.addEventListener('nw-set-active-clue', onSetActiveClue);
+    window.addEventListener('nw-launch-fireworks', onLaunchFireworksEv);
+    window.addEventListener('nw-firework-salvo', onFireworkSalvoEv);
     const _ownerPosTmp = new THREE.Vector3();
     const _domSkyCol = new THREE.Color();
     const _domFogCol = new THREE.Color();
@@ -1842,6 +1873,9 @@ export default function World3D({
       domainMix = THREE.MathUtils.lerp(domainMix, targetDomain, 1 - Math.exp(-3.6 * dt));
       const targetNight = activeIsl.type === 'party' ? 1.0 : 0.0;
       partyNightMix = THREE.MathUtils.lerp(partyNightMix, targetNight, 1 - Math.exp(-2.4 * dt));
+      const celebOn = Boolean((window as any).__nwCelebrationTheme);
+      celebrationMix = THREE.MathUtils.lerp(celebrationMix, celebOn ? 1.0 : 0.0, 1 - Math.exp(-2.2 * dt));
+      celebrationRig.setVisible(celebOn && !Boolean(activeDomAtmo));
       // REAL anime other-dimension transport: hide outside world chunks, ocean, pavilion & plants while inside a Domain!
       const inDomainNow = Boolean(activeDomAtmo);
       if (skyDome.visible === inDomainNow) {
@@ -1880,6 +1914,21 @@ export default function World3D({
         scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.14, partyNightMix);
         bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.36, partyNightMix);
         bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.98, partyNightMix);
+      } else if (celebrationMix > 0.002) {
+        // Festive Indian Celebration (Diwali dusk) + New Year 2027 Eve lighting!
+        fog.color.copy(dayFogCol).lerp(celebFogCol, celebrationMix);
+        fog.density = cameraModeRef.current === 'aerial' ? 0.00075 : THREE.MathUtils.lerp(0.0020, 0.0024, celebrationMix);
+        skyUniforms.topColor.value.copy(dayTopCol).lerp(celebTopCol, celebrationMix);
+        skyUniforms.midColor.value.copy(dayMidCol).lerp(celebMidCol, celebrationMix);
+        skyUniforms.horizonColor.value.copy(dayHorCol).lerp(celebHorCol, celebrationMix);
+        oceanUniforms.uSky.value.copy(dayOceanSky).lerp(celebOceanSky, celebrationMix);
+        oceanUniforms.uHorizonFog.value.copy(dayOceanFog).lerp(celebOceanFog, celebrationMix);
+        hemi.intensity = THREE.MathUtils.lerp(0.42, 0.30, celebrationMix);
+        sun.intensity = THREE.MathUtils.lerp(1.35, 0.72, celebrationMix);
+        coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.28, celebrationMix);
+        scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.32, celebrationMix);
+        bloomPass.strength = cameraModeRef.current === 'stage' ? 0.0 : THREE.MathUtils.lerp(0.06, 0.24, celebrationMix);
+        bloomPass.threshold = cameraModeRef.current === 'stage' ? 4.0 : THREE.MathUtils.lerp(1.85, 1.08, celebrationMix);
       } else {
         fog.color.copy(dayFogCol);
         fog.density = cameraModeRef.current === 'aerial' ? 0.00075 : 0.0020;
@@ -2441,6 +2490,15 @@ export default function World3D({
         window.dispatchEvent(new CustomEvent('nw-prox-update', { detail: { pos: { ...pos }, others: curState.others || [] } }));
       }
 
+      // Update Celebration theme lanterns/diyas, Treasure Hunt clue beacon, & island-edge fireworks!
+      celebrationRig.update(elapsed, dt);
+      clueBeacon.update(elapsed);
+      fireworksRig.update(dt);
+      if (voiceTick % 8 === 0) {
+        const clueDist = clueBeacon.getDistanceToActive(pos.x, pos.z);
+        window.dispatchEvent(new CustomEvent('nw-clue-dist', { detail: clueDist }));
+      }
+
       // Update active character signature power 3D VFX (Shadow Army, Domains, Lightning, Spires, Rain, etc.)
       powerVFX.update(dt, (sid) => {
         if (!sid) return null;
@@ -2573,6 +2631,12 @@ export default function World3D({
       window.removeEventListener('nw-eagle-reset', onEagleResetEvent);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('nw-domains-updated', onDomainsUpdated);
+      window.removeEventListener('nw-set-active-clue', onSetActiveClue);
+      window.removeEventListener('nw-launch-fireworks', onLaunchFireworksEv);
+      window.removeEventListener('nw-firework-salvo', onFireworkSalvoEv);
+      celebrationRig.dispose();
+      clueBeacon.dispose();
+      fireworksRig.dispose();
       powerVFX.dispose();
       window.removeEventListener('nw-party-burst', onPartyBurst);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
