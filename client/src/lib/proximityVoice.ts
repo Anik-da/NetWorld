@@ -19,6 +19,8 @@ interface PeerEntry {
   pendingRenegotiate: boolean;
   polite: boolean;
   state: RTCPeerConnectionState;
+  createdAt: number;
+  lastRetryAt: number;
 }
 
 /**
@@ -191,6 +193,8 @@ export class ProximityVoiceManager {
       pendingRenegotiate: false,
       polite: myId > peerSocketId, // Perfect Negotiation tie-breaker
       state: pc.connectionState,
+      createdAt: Date.now(),
+      lastRetryAt: Date.now(),
     };
 
     if (this.localStream) {
@@ -383,23 +387,63 @@ export class ProximityVoiceManager {
     inAnyCircleIds: Set<string> = new Set()
   ) {
     const myId = this._myId();
-    const OPEN_HEAR_RADIUS = 16;
-    const OPEN_DISCONNECT_RADIUS = 18;
-    const OPEN_FULL_VOL_RADIUS = 3;
+    // Generous conversational range so everyone chatting in a group hears each other clearly!
+    const OPEN_HEAR_RADIUS = 28;
+    const OPEN_DISCONNECT_RADIUS = 32;
+    const OPEN_FULL_VOL_RADIUS = 10;
     const activeSet = new Set<string>();
+    const nowMs = Date.now();
+
+    const maybeHealOrCreate = (peerId: string, volume: number) => {
+      activeSet.add(peerId);
+      const existing = this.peers.get(peerId);
+      if (existing) {
+        existing.audioEl.volume = volume;
+        if (existing.audioEl.srcObject && existing.audioEl.paused && volume > 0.01) {
+          existing.audioEl.muted = false;
+          void existing.audioEl.play().catch(() => {});
+        }
+        // Self-heal stuck or failed peer connections automatically (zero silent permanently-broken pairs!)
+        const failed =
+          existing.pc.connectionState === 'failed' ||
+          existing.pc.connectionState === 'closed' ||
+          existing.pc.iceConnectionState === 'failed';
+        const stuckNew =
+          !existing.remoteDescSet &&
+          nowMs - existing.createdAt > 5500 &&
+          nowMs - existing.lastRetryAt > 5500;
+        const staleDisconnected =
+          existing.pc.iceConnectionState === 'disconnected' &&
+          nowMs - existing.lastRetryAt > 6000;
+        if (failed || staleDisconnected) {
+          existing.pc.close();
+          existing.audioEl.srcObject = null;
+          existing.audioEl.remove();
+          this.peers.delete(peerId);
+          if (myId && myId < peerId) {
+            const fresh = this._ensurePeer(peerId);
+            fresh.audioEl.volume = volume;
+            void this._sendOffer(peerId, fresh);
+          }
+        } else if (stuckNew && myId && myId < peerId) {
+          existing.lastRetryAt = nowMs;
+          void this._sendOffer(peerId, existing);
+        }
+        return;
+      }
+      if (myId && myId < peerId) {
+        const entry = this._ensurePeer(peerId);
+        entry.audioEl.volume = volume;
+        void this._sendOffer(peerId, entry);
+      }
+    };
 
     if (activeCircleId) {
       // Soundproof private Voice Circle: connect strictly to circle members at full volume
       const allowed = new Set(circleMemberIds);
       for (const o of others) {
         if (!allowed.has(o.socketId)) continue;
-        activeSet.add(o.socketId);
-        if (!this.peers.has(o.socketId) && myId && myId < o.socketId) {
-          const entry = this._ensurePeer(o.socketId);
-          void this._sendOffer(o.socketId, entry);
-        }
-        const entry = this.peers.get(o.socketId);
-        if (entry?.audioEl) entry.audioEl.volume = 1.0;
+        maybeHealOrCreate(o.socketId, 1.0);
       }
     } else {
       // Open-world roaming: talk naturally with nearby people who are ALSO outside any circle!
@@ -411,25 +455,13 @@ export class ProximityVoiceManager {
         const alreadyConnected = this.peers.has(o.socketId);
         const limit = alreadyConnected ? OPEN_DISCONNECT_RADIUS : OPEN_HEAR_RADIUS;
         if (dist > limit) continue;
-        activeSet.add(o.socketId);
-        if (!alreadyConnected && myId && myId < o.socketId) {
-          const entry = this._ensurePeer(o.socketId);
-          void this._sendOffer(o.socketId, entry);
+        let vol = 1.0;
+        if (dist > OPEN_FULL_VOL_RADIUS) {
+          const t = Math.max(0, Math.min(1, 1 - (dist - OPEN_FULL_VOL_RADIUS) / (OPEN_HEAR_RADIUS - OPEN_FULL_VOL_RADIUS)));
+          // Smooth natural curve (no crushing mid-distance voices to near-zero!)
+          vol = Math.max(0.08, Math.pow(t, 1.25));
         }
-        const entry = this.peers.get(o.socketId);
-        if (entry?.audioEl) {
-          if (dist <= OPEN_FULL_VOL_RADIUS) {
-            entry.audioEl.volume = 1.0;
-          } else {
-            const t = Math.max(0, Math.min(1, 1 - (dist - OPEN_FULL_VOL_RADIUS) / (OPEN_HEAR_RADIUS - OPEN_FULL_VOL_RADIUS)));
-            entry.audioEl.volume = t * t;
-          }
-          // Ensure audio never stays silently paused after autoplay unlock!
-          if (entry.audioEl.srcObject && entry.audioEl.paused && entry.audioEl.volume > 0.01) {
-            entry.audioEl.muted = false;
-            void entry.audioEl.play().catch(() => {});
-          }
-        }
+        maybeHealOrCreate(o.socketId, vol);
       }
     }
 

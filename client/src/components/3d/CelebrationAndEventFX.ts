@@ -33,13 +33,13 @@ function createRangoliTexture(): THREE.CanvasTexture {
   const cy = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 240);
-  bg.addColorStop(0, 'rgba(130, 18, 56, 0.92)');
-  bg.addColorStop(0.65, 'rgba(92, 16, 48, 0.78)');
+  const bg = ctx.createRadialGradient(cx, cy, 24, cx, cy, 232);
+  bg.addColorStop(0, 'rgba(130, 18, 56, 0.90)');
+  bg.addColorStop(0.72, 'rgba(92, 16, 48, 0.65)');
   bg.addColorStop(1, 'rgba(92, 16, 48, 0)');
   ctx.fillStyle = bg;
   ctx.beginPath();
-  ctx.arc(cx, cy, 245, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 232, 0, Math.PI * 2);
   ctx.fill();
 
   const rings: Array<{ count: number; r: number; len: number; wid: number; color: string; stroke?: string }> = [

@@ -285,15 +285,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
       const sig = snap.val();
       if (sig?.event) {
         const { event, ...rest } = sig;
-        // Isolate voice signaling: BOTH in same circle, OR BOTH roaming outside all circles!
-        if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
-          const senderCircle = this.socketCircleCache.get(rest.from) || null;
-          const myCircle = this.myCircleId || null;
-          if (senderCircle !== myCircle) {
-            remove(snap.ref).catch(() => {});
-            return;
-          }
-        }
+        // Let ProximityVoiceManager handle circle isolation cleanly (avoids race drops during circle join/leave!)
         this.fire(event, rest);
       }
       remove(snap.ref).catch(() => {});
@@ -528,11 +520,6 @@ export class RealtimeSyncSocket implements RTSocketLike {
       event === 'stage_ice'
     ) {
       if (!data.to) return;
-      if (event === 'prox_offer' || event === 'prox_answer' || event === 'prox_ice') {
-        const peerCircle = this.socketCircleCache.get(data.to) || null;
-        const myCircle = this.myCircleId || null;
-        if (peerCircle !== myCircle) return;
-      }
       push(ref(rtdb, `signals/${data.to}`), {
         ...data,
         event,

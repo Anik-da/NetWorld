@@ -359,7 +359,7 @@ export default function PreLaunchEventUI({
               value={huntTitle}
               onChange={(e) => setHuntTitle(e.target.value)}
               placeholder="Event title"
-              className="w-full h-9 px-3 rounded-xl bg-white/8 border border-white/15 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+              className="w-full h-9 px-3 rounded-xl bg-slate-900 border border-white/20 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50"
             />
 
             <div className="grid grid-cols-2 gap-1.5">
