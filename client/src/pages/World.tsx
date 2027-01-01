@@ -424,6 +424,16 @@ export default function World() {
   const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
   const [stageStream, setStageStream] = useState<MediaStream | null>(null);
 
+  const hasEventChips =
+    isFounder ||
+    eventState.fireworksAllowed ||
+    huntState.active ||
+    Boolean(huntState.scheduledAt) ||
+    leaderboard.length > 0;
+  const secondaryTopLeftClass = hasEventChips
+    ? 'top-[116px] sm:top-[120px] left-3 sm:left-5'
+    : 'top-[74px] sm:top-[76px] left-3 sm:left-5';
+
   // Keep stageStreamRef synced & auto-stop screen share if a host revokes an Explorer's permission
   useEffect(() => {
     stageStreamRef.current = stageStream;
@@ -1516,7 +1526,7 @@ export default function World() {
             if (currentRegion?.type !== 'conference') travel('region-conference-1');
             setTimeout(() => setCameraMode('stage'), 250);
           }}
-          className="fixed top-20 left-5 z-20 px-3.5 py-2 rounded-2xl border border-emerald-400/40 bg-slate-950/85 backdrop-blur-xl shadow-xl flex items-center gap-2 text-xs text-emerald-200 hover:bg-emerald-500/15 transition pointer-events-auto"
+          className={`fixed ${secondaryTopLeftClass} z-20 px-3.5 py-2 rounded-2xl border border-emerald-400/40 bg-slate-950/85 backdrop-blur-xl shadow-xl flex items-center gap-2 text-xs text-emerald-200 hover:bg-emerald-500/15 transition pointer-events-auto`}
         >
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="font-medium">Live on Stage:</span> {activeEvent.title}
@@ -1733,7 +1743,7 @@ export default function World() {
       {stagePresenter?.active && !stageStream && cameraMode !== 'stage' && (
         <button
           onClick={() => setCameraMode('stage')}
-          className="fixed top-20 left-5 z-20 px-3.5 py-2 rounded-2xl border border-[#d4a373]/50 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-2 text-xs text-[#f8e7c8] hover:bg-[#d4a373]/20 transition pointer-events-auto"
+          className={`fixed ${secondaryTopLeftClass} z-20 px-3.5 py-2 rounded-2xl border border-[#d4a373]/50 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-2 text-xs text-[#f8e7c8] hover:bg-[#d4a373]/20 transition pointer-events-auto`}
         >
           <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
           <span className="font-semibold">{stagePresenter.name}</span> is sharing their screen · <span className="underline">Watch Stage</span>
@@ -2105,7 +2115,7 @@ export default function World() {
 
       {/* DJ Solaris Song Queue Pill when on Solaris Party Arena */}
       {currentRegion?.type === 'party' && (
-        <div className="fixed top-20 left-5 z-20 flex items-center gap-2 pointer-events-auto">
+        <div className={`fixed ${secondaryTopLeftClass} z-20 flex flex-wrap items-center gap-2 max-w-[calc(100vw-24px)] pointer-events-auto`}>
           <button
             onClick={() => {
               ambientRef.current?.forcePlayPartyAudio();
