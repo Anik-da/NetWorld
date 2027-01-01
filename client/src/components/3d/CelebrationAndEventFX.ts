@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CAMPUS_ISLANDS, getIslandHalf } from './chunks/RegionChunk';
+import {
+  CAMPUS_ISLANDS,
+  COMPUTED_BRIDGES,
+  BRIDGE_HALF_WIDTH,
+  getGroundHeight,
+  getIslandHalf,
+} from './chunks/RegionChunk';
 import { TREASURE_CLUES, type TreasureClue } from '@/lib/eventSystem';
 
 /** Soft glowing circular radial sprite texture for realistic fireworks (zero harsh square pixels!) */
@@ -260,48 +266,86 @@ export function buildCelebrationTheme(): CelebrationRig {
   const loader = new GLTFLoader();
   // Decorate EVERY island EXCEPT Solaris Party Arena (keeps Party Island's neon festival untouched!)
   const FESTIVE_ISLANDS = CAMPUS_ISLANDS.filter((isl) => isl.type !== 'party');
+  const festiveIds = new Set(FESTIVE_ISLANDS.map((i) => i.id));
+  const OUTER_FESTIVE_TYPES = new Set([
+    'startup',
+    'career',
+    'community',
+    'relaxation',
+    'creator',
+    'innovation',
+    'learning',
+  ]);
 
-  // 1) Vibrant Rangoli Mandalas at ALL 12 non-party islands!
+  // Helper: check if an island perimeter point lies inside any bridge doorway opening
+  const isNearDoorway = (islId: string, edge: 'n' | 's' | 'e' | 'w', offset: number, pad = 5.4) => {
+    for (const br of COMPUTED_BRIDGES) {
+      if (br.fromId === islId && br.fromEdge === edge && Math.abs(offset - br.fromOffset) < pad) return true;
+      if (br.toId === islId && br.toEdge === edge && Math.abs(offset - br.toOffset) < pad) return true;
+    }
+    return false;
+  };
+
+  // 1) Vibrant Rangoli Mandalas at ALL 12 non-party islands — placed strictly at getGroundHeight(x,z) + 0.06
+  //    so they NEVER sink below raised cedar paths (e.g. Outdoor Gardens y=0.08) or disappear up close!
   const rangoliTex = createRangoliTexture();
   const rangoliMat = new THREE.MeshBasicMaterial({
     map: rangoliTex,
     transparent: true,
+    alphaTest: 0.02,
+    depthTest: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
   const rangoliGeo = new THREE.PlaneGeometry(5.6, 5.6);
   rangoliGeo.rotateX(-Math.PI / 2);
   disposables.push(rangoliTex, rangoliMat, rangoliGeo);
 
-  const rangoliSpots: Array<[number, number, number, number]> = [
-    [0, 0.04, 15.8, 1.05],
-    [0, 0.04, -15.8, 0.90],
-    [15.8, 0.04, 0, 0.90],
-    [-15.8, 0.04, 0, 0.90],
-    [0, 0.04, 98.5, 0.95],
-    [84, 0.04, 15.5, 0.88],
-    [-84, 0.04, 16.5, 0.88],
-    [0, 0.04, -67.5, 0.95],
-    [-56, 0.04, -162.5, 0.92],
-    [56, 0.04, -145.5, 0.92],
-    [-45.5, 0.04, 168.5, 0.90],
-    [45.5, 0.04, 168.5, 0.90],
-    [148.5, 0.04, 68.0, 0.90],
-    [-158, 0.04, -43.5, 0.92],
-    [-158, 0.04, 68.5, 0.92],
+  const rangoliSpots: Array<[number, number, number]> = [
+    // Welcome Plaza (all 4 cardinal approaches)
+    [0, 15.8, 1.05],
+    [0, -15.8, 0.90],
+    [15.8, 0, 0.90],
+    [-15.8, 0, 0.90],
+    // Outdoor Gardens (north + south + east + west paths — elevated cleanly above cedar path!)
+    [0, 98.5, 0.95],
+    [0, 69.5, 0.88],
+    [14.5, 84, 0.82],
+    [-14.5, 84, 0.82],
+    // Other 3 Primary Hubs
+    [84, 15.5, 0.88],
+    [-84, 16.5, 0.88],
+    [0, -67.5, 0.95],
+    // All 7 New Outer Islands (clue location + welcoming plaza entrance!)
+    [-56, -162.5, 0.92],
+    [-56, -141.5, 0.88],
+    [56, -145.5, 0.92],
+    [56, -171.5, 0.85],
+    [-45.5, 168.5, 0.90],
+    [-56, 141.5, 0.88],
+    [45.5, 168.5, 0.90],
+    [56, 171.0, 0.86],
+    [148.5, 68.0, 0.90],
+    [158, 41.5, 0.88],
+    [-158, -43.5, 0.92],
+    [-158, -69.5, 0.85],
+    [-158, 68.5, 0.92],
+    [-158, 43.5, 0.88],
   ];
-  rangoliSpots.forEach(([x, y, z, s]) => {
+  rangoliSpots.forEach(([x, z, s]) => {
+    const gy = getGroundHeight(x, z);
     const m = new THREE.Mesh(rangoliGeo, rangoliMat);
-    m.position.set(x, y, z);
+    m.position.set(x, gy + 0.06, z);
     m.scale.setScalar(s);
+    m.renderOrder = 3;
+    m.frustumCulled = false;
     group.add(m);
   });
 
-  // 2) Happy New Year 2027 Festive Arch on the north promenade facing Welcome Plaza spawn
-  const archGroup = new THREE.Group();
-  archGroup.position.set(0, 0, -18.5);
+  // 2) Happy New Year 2027 Festive Arches (main Welcome Plaza + every new outer island entry gate!)
   const pillarMat = new THREE.MeshStandardMaterial({
     color: 0xd99b26,
     metalness: 0.72,
@@ -311,6 +355,8 @@ export function buildCelebrationTheme(): CelebrationRig {
   });
   const pillarGeo = new THREE.CylinderGeometry(0.24, 0.34, 6.2, 12);
   const bannerGeo = new THREE.PlaneGeometry(9.2, 2.3);
+  const gatePillarGeo = new THREE.CylinderGeometry(0.16, 0.22, 5.1, 10);
+  const gateBannerGeo = new THREE.PlaneGeometry(7.2, 1.75);
   const bannerTex = createNewYearBannerTexture();
   const bannerMat = new THREE.MeshStandardMaterial({
     map: bannerTex,
@@ -320,8 +366,11 @@ export function buildCelebrationTheme(): CelebrationRig {
     roughness: 0.25,
     side: THREE.DoubleSide,
   });
-  disposables.push(pillarMat, pillarGeo, bannerGeo, bannerTex, bannerMat);
+  disposables.push(pillarMat, pillarGeo, bannerGeo, gatePillarGeo, gateBannerGeo, bannerTex, bannerMat);
 
+  // Grand central arch on Welcome Plaza north promenade
+  const archGroup = new THREE.Group();
+  archGroup.position.set(0, 0, -18.5);
   [-4.9, 4.9].forEach((px) => {
     const p = new THREE.Mesh(pillarGeo, pillarMat);
     p.position.set(px, 3.1, 0);
@@ -332,33 +381,177 @@ export function buildCelebrationTheme(): CelebrationRig {
   archGroup.add(banner);
   group.add(archGroup);
 
-  // 3) Glowing Brass Diyas lining ALL 12 non-party islands + primary bridge entrances (Instanced!)
+  // Matching festive Welcome Gates facing the incoming bridge on ALL 7 new outer islands!
+  const outerGateLanterns: Array<[number, number, number, number]> = [];
+  COMPUTED_BRIDGES.forEach((br) => {
+    const toIsl = CAMPUS_ISLANDS.find((i) => i.id === br.toId);
+    if (!toIsl || !OUTER_FESTIVE_TYPES.has(toIsl.type)) return;
+    const dx = br.ax - br.bx;
+    const dz = br.az - br.bz;
+    const len = Math.hypot(dx, dz) || 1;
+    const dirX = dx / len;
+    const dirZ = dz / len;
+    // Place gate cleanly 2.6m inside the outer island facing the arriving bridge!
+    const gx = br.bx - dirX * 2.6;
+    const gz = br.bz - dirZ * 2.6;
+    const rotY = Math.atan2(dirX, dirZ);
+    const gate = new THREE.Group();
+    gate.position.set(gx, getGroundHeight(gx, gz), gz);
+    gate.rotation.y = rotY;
+    [-3.75, 3.75].forEach((px) => {
+      const p = new THREE.Mesh(gatePillarGeo, pillarMat);
+      p.position.set(px, 2.55, 0);
+      gate.add(p);
+      // Track flanking Blender brass lantern coordinates in world space
+      const wx = gx + Math.cos(rotY) * px + Math.sin(rotY) * 0.45;
+      const wz = gz - Math.sin(rotY) * px + Math.cos(rotY) * 0.45;
+      outerGateLanterns.push([wx, 4.15, wz, 1.15]);
+    });
+    const gb = new THREE.Mesh(gateBannerGeo, bannerMat);
+    gb.position.set(0, 4.6, 0);
+    gate.add(gb);
+    group.add(gate);
+  });
+
+  // 3) Glowing Brass Diyas lining ALL 12 non-party islands, ALL Rangolis, AND ALL festive bridges (Instanced!)
   const diyaPositions: Array<[number, number, number]> = [];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
-    diyaPositions.push([Math.cos(a) * 11.8, 0.08, -2 + Math.sin(a) * 11.8]);
+    const dx = Math.cos(a) * 11.8;
+    const dz = -2 + Math.sin(a) * 11.8;
+    diyaPositions.push([dx, getGroundHeight(dx, dz) + 0.08, dz]);
   }
+  // Ring of 8 glowing brass diyas framing EVERY primary Rangoli (including all 7 new outer islands!)
+  rangoliSpots.forEach(([rx, rz, rs], idx) => {
+    // Frame plaza south/north, gardens south, and the 1st rangoli of each hub & new island (keeps count crisp!)
+    if (idx > 0 && idx < 4) return;
+    const ringR = 2.95 * rs;
+    const gy = getGroundHeight(rx, rz);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+      const px = rx + Math.cos(a) * ringR;
+      const pz = rz + Math.sin(a) * ringR;
+      diyaPositions.push([px, Math.max(gy, getGroundHeight(px, pz)) + 0.08, pz]);
+    }
+  });
+  // Perimeter edge diyas on ALL 11 non-plaza festive islands (skipping bridge doorway gaps!)
   FESTIVE_ISLANDS.forEach((isl) => {
     if (isl.type === 'plaza') return;
     const h = getIslandHalf(isl) - 1.6;
-    // 12 warm glowing diyas framing every single island's 4 corners & edges!
-    const offs = [-16, 0, 16];
+    const offs = [-16, -8, 0, 8, 16];
     offs.forEach((o) => {
-      diyaPositions.push(
-        [isl.cx + o, 0.09, isl.cz + h],
-        [isl.cx + o, 0.09, isl.cz - h],
-        [isl.cx + h, 0.09, isl.cz + o],
-        [isl.cx - h, 0.09, isl.cz + o]
-      );
+      if (!isNearDoorway(isl.id, 's', o, 4.4)) diyaPositions.push([isl.cx + o, getGroundHeight(isl.cx + o, isl.cz + h) + 0.08, isl.cz + h]);
+      if (!isNearDoorway(isl.id, 'n', o, 4.4)) diyaPositions.push([isl.cx + o, getGroundHeight(isl.cx + o, isl.cz - h) + 0.08, isl.cz - h]);
+      if (!isNearDoorway(isl.id, 'e', o, 4.4)) diyaPositions.push([isl.cx + h, getGroundHeight(isl.cx + h, isl.cz + o) + 0.08, isl.cz + o]);
+      if (!isNearDoorway(isl.id, 'w', o, 4.4)) diyaPositions.push([isl.cx - h, getGroundHeight(isl.cx - h, isl.cz + o) + 0.08, isl.cz + o]);
     });
   });
-  for (let d = 28; d <= 56; d += 7) {
-    diyaPositions.push([-3.3, 0.14, d], [3.3, 0.14, d]);
-    diyaPositions.push([-3.3, 0.14, -d], [3.3, 0.14, -d]);
-    diyaPositions.push([d, 0.14, -3.3], [d, 0.14, 3.3]);
-    diyaPositions.push([-d, 0.14, -3.3], [-d, 0.14, 3.3]);
+
+  // 4) Marigold & Saffron/Gold Fairy-Light Toran Garlands + grounded brass poles on ALL 12 islands + ALL festive bridges!
+  const garlandPts: Array<{ x: number; y: number; z: number; col: number }> = [];
+  const poleCoords: Array<[number, number]> = [];
+  const marigoldPalette = [0xff9800, 0xffc107, 0xff5722, 0xffe082, 0xe91e63];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const droop = Math.sin(((i % 8) / 8) * Math.PI) * 0.55;
+    garlandPts.push({
+      x: Math.cos(a) * 10.6,
+      y: 4.9 - droop,
+      z: -2 + Math.sin(a) * 10.6,
+      col: marigoldPalette[i % marigoldPalette.length],
+    });
   }
 
+  // Grounded corner + mid-edge poles with arched fairy-light garlands around EVERY non-party island!
+  const bridgeLanternSpots: Array<[number, number, number, number]> = [];
+  FESTIVE_ISLANDS.forEach((isl, idx) => {
+    const h = getIslandHalf(isl) - 1.5;
+    const edges: Array<'n' | 's' | 'e' | 'w'> = ['n', 's', 'e', 'w'];
+    edges.forEach((edge, eIdx) => {
+      const toWorld = (o: number): [number, number] => {
+        if (edge === 'n') return [isl.cx + o, isl.cz - h];
+        if (edge === 's') return [isl.cx + o, isl.cz + h];
+        if (edge === 'e') return [isl.cx + h, isl.cz + o];
+        return [isl.cx - h, isl.cz + o];
+      };
+      // Grounded brass support poles spaced along each edge (skipping bridge openings!)
+      const stops = isl.type === 'plaza' ? [-h, -12, 12, h] : [-h, -12, 0, 12, h];
+      const validStops = stops.filter((o) => !isNearDoorway(isl.id, edge, o, 4.6));
+      validStops.forEach((o) => {
+        const [px, pz] = toWorld(o);
+        poleCoords.push([px, pz]);
+      });
+      // Draped fairy-light string garlands spanning between consecutive poles (never crossing a doorway!)
+      for (let s = 0; s < validStops.length - 1; s++) {
+        const a = validStops[s];
+        const b = validStops[s + 1];
+        if (Math.abs(b - a) > 15) continue; // Do NOT string wire across an open bridge doorway!
+        const beads = 6;
+        for (let k = 0; k <= beads; k++) {
+          const f = k / beads;
+          const o = a + (b - a) * f;
+          const droop = Math.sin(f * Math.PI) * 0.62;
+          const [wx, wz] = toWorld(o);
+          const col = marigoldPalette[(idx + eIdx + k) % marigoldPalette.length];
+          garlandPts.push({ x: wx, y: 4.35 - droop, z: wz, col });
+        }
+      }
+      // Mid-edge hanging brass lantern on every new outer island for rich festive silhouettes!
+      if (OUTER_FESTIVE_TYPES.has(isl.type) && !isNearDoorway(isl.id, edge, 0, 5.2)) {
+        const [lx, lz] = toWorld(0);
+        bridgeLanternSpots.push([lx, 3.85, lz, 1.15]);
+      }
+    });
+  });
+
+  // Decorate ALL 11 bridges linking the 12 festive islands (4 cardinal + ALL 7 diagonal Y-branch bridges!)
+  COMPUTED_BRIDGES.forEach((br, bIdx) => {
+    if (!festiveIds.has(br.fromId) || !festiveIds.has(br.toId)) return;
+    const dx = br.bx - br.ax;
+    const dz = br.bz - br.az;
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len;
+    const uz = dz / len;
+    // Perpendicular vector pointing to bridge left/right rails
+    const px = -uz;
+    const pz = ux;
+    const railOff = BRIDGE_HALF_WIDTH - 0.45;
+    const steps = Math.max(6, Math.floor(len / 3.4));
+    for (let i = 1; i < steps; i++) {
+      const f = i / steps;
+      const dist = f * len;
+      const cx = br.ax + ux * dist;
+      const cz = br.az + uz * dist;
+      const arch = 3.9 + Math.sin(f * Math.PI) * 1.1;
+      for (const side of [-1, 1]) {
+        const lx = cx + px * side * railOff;
+        const lz = cz + pz * side * railOff;
+        garlandPts.push({
+          x: lx,
+          y: arch,
+          z: lz,
+          col: marigoldPalette[(bIdx + i) % marigoldPalette.length],
+        });
+        if (i % 2 === 1) {
+          diyaPositions.push([lx, 0.14, lz]);
+        }
+      }
+    }
+    // Hang 2 pairs of swaying Blender brass lanterns along EVERY bridge (including all Y-branches!)
+    [0.32, 0.68].forEach((f) => {
+      const dist = f * len;
+      for (const side of [-1, 1]) {
+        bridgeLanternSpots.push([
+          br.ax + ux * dist + px * side * railOff,
+          4.15,
+          br.az + uz * dist + pz * side * railOff,
+          1.12,
+        ]);
+      }
+    });
+  });
+
+  // Build instanced brass diyas (1 draw call for bowls + 1 for flames!)
   const bowlGeo = new THREE.CylinderGeometry(0.24, 0.14, 0.16, 10);
   const bowlMat = new THREE.MeshStandardMaterial({ color: 0xcd8c27, metalness: 0.8, roughness: 0.25 });
   const flameGeo = new THREE.SphereGeometry(0.11, 8, 8);
@@ -371,67 +564,41 @@ export function buildCelebrationTheme(): CelebrationRig {
   const _m = new THREE.Matrix4();
   const _q = new THREE.Quaternion();
   const _s = new THREE.Vector3(1, 1, 1);
+  const _tmpV = new THREE.Vector3();
   diyaPositions.forEach(([x, y, z], i) => {
-    _m.compose(new THREE.Vector3(x, y, z), _q, _s);
+    _tmpV.set(x, y, z);
+    _m.compose(_tmpV, _q, _s);
     bowls.setMatrixAt(i, _m);
-    _m.compose(new THREE.Vector3(x, y + 0.19, z), _q, _s);
+    _tmpV.set(x, y + 0.19, z);
+    _m.compose(_tmpV, _q, _s);
     flames.setMatrixAt(i, _m);
   });
   bowls.instanceMatrix.needsUpdate = true;
   flames.instanceMatrix.needsUpdate = true;
   group.add(bowls, flames);
 
-  // 4) Marigold & Saffron/Gold Fairy-Light Toran Garlands on ALL 12 non-party islands + main bridges (Instanced!)
-  const garlandPts: Array<{ x: number; y: number; z: number; col: number }> = [];
-  const marigoldPalette = [0xff9800, 0xffc107, 0xff5722, 0xffe082, 0xe91e63];
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
-    const droop = Math.sin(((i % 8) / 8) * Math.PI) * 0.55;
-    garlandPts.push({
-      x: Math.cos(a) * 10.6,
-      y: 4.9 - droop,
-      z: -2 + Math.sin(a) * 10.6,
-      col: marigoldPalette[i % marigoldPalette.length],
-    });
-  }
-  // Festive perimeter fairy-light string garlands bordering EVERY non-party island!
-  FESTIVE_ISLANDS.forEach((isl, idx) => {
-    const h = getIslandHalf(isl) - 0.8;
-    const step = 6.0;
-    for (let o = -h + 4; o <= h - 4; o += step) {
-      const droop = Math.abs(Math.sin((o / h) * Math.PI * 2)) * 0.35;
-      const col = marigoldPalette[(idx + Math.round(Math.abs(o))) % marigoldPalette.length];
-      garlandPts.push(
-        { x: isl.cx + o, y: 2.35 - droop, z: isl.cz + h, col },
-        { x: isl.cx + o, y: 2.35 - droop, z: isl.cz - h, col },
-        { x: isl.cx + h, y: 2.35 - droop, z: isl.cz + o, col },
-        { x: isl.cx - h, y: 2.35 - droop, z: isl.cz + o, col }
-      );
-    }
+  // Build instanced golden lamp poles supporting ALL perimeter fairy-light strings (1 draw call!)
+  const poleGeo = new THREE.CylinderGeometry(0.075, 0.105, 4.5, 8);
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xc9932e, metalness: 0.8, roughness: 0.3 });
+  disposables.push(poleGeo, poleMat);
+  const polesMesh = new THREE.InstancedMesh(poleGeo, poleMat, poleCoords.length);
+  poleCoords.forEach(([px, pz], i) => {
+    _tmpV.set(px, 2.25, pz);
+    _m.compose(_tmpV, _q, _s);
+    polesMesh.setMatrixAt(i, _m);
   });
-  const addBridgeArc = (axis: 'x' | 'z', sign: number) => {
-    for (let s = 26; s <= 58; s += 3.2) {
-      const t = (s - 26) / 32;
-      const arch = 3.9 + Math.sin(t * Math.PI) * 1.15;
-      for (const side of [-3.3, 3.3]) {
-        const px = axis === 'x' ? s * sign : side;
-        const pz = axis === 'z' ? s * sign : side;
-        garlandPts.push({ x: px, y: arch, z: pz, col: marigoldPalette[Math.round(s) % marigoldPalette.length] });
-      }
-    }
-  };
-  addBridgeArc('z', 1);
-  addBridgeArc('z', -1);
-  addBridgeArc('x', 1);
-  addBridgeArc('x', -1);
+  polesMesh.instanceMatrix.needsUpdate = true;
+  group.add(polesMesh);
 
+  // Build instanced marigold / fairy-light garlands (1 draw call!)
   const orbGeo = new THREE.SphereGeometry(0.17, 8, 8);
   const orbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   disposables.push(orbGeo, orbMat);
   const garlands = new THREE.InstancedMesh(orbGeo, orbMat, garlandPts.length);
   const _c = new THREE.Color();
   garlandPts.forEach((p, i) => {
-    _m.compose(new THREE.Vector3(p.x, p.y, p.z), _q, _s);
+    _tmpV.set(p.x, p.y, p.z);
+    _m.compose(_tmpV, _q, _s);
     garlands.setMatrixAt(i, _m);
     _c.setHex(p.col);
     garlands.setColorAt(i, _c);
@@ -440,19 +607,17 @@ export function buildCelebrationTheme(): CelebrationRig {
   if (garlands.instanceColor) garlands.instanceColor.needsUpdate = true;
   group.add(garlands);
 
-  // 5) REAL Blender-modeled Firecracker Mortar Crates (`firecracker_box.glb`) lining island outer sides!
+  // 5) REAL Blender-modeled Firecracker Mortar Crates (`firecracker_box.glb`) lining ALL 12 festive islands!
   loader.load(
     '/models/firecracker_box.glb',
     (gltf) => {
       const proto = gltf.scene;
       proto.traverse((c: any) => {
         if (c.isMesh) {
-          // Disable dynamic shadow casting on 96 decorative crates to keep frame rate silky smooth!
           c.castShadow = false;
           c.receiveShadow = false;
         }
       });
-      // Place firecracker crates along the outer edges of ALL 12 non-party islands!
       const placements: Array<[number, number, number]> = [];
       FESTIVE_ISLANDS.forEach((isl) => {
         const edge = getIslandHalf(isl) - 1.3;
@@ -469,7 +634,7 @@ export function buildCelebrationTheme(): CelebrationRig {
       });
       placements.forEach(([x, z, rotY]) => {
         const inst = proto.clone(true);
-        inst.position.set(x, 0.02, z);
+        inst.position.set(x, getGroundHeight(x, z) + 0.02, z);
         inst.rotation.y = rotY;
         inst.scale.setScalar(1.35);
         group.add(inst);
@@ -479,7 +644,7 @@ export function buildCelebrationTheme(): CelebrationRig {
     () => {}
   );
 
-  // 6) REAL Blender-modeled Hanging Brass Filigree Lanterns (`festive_lantern.glb`) around Rotunda & bridges!
+  // 6) REAL Blender-modeled Hanging Brass Filigree Lanterns (`festive_lantern.glb`) across ALL 12 islands, arches & ALL 11 bridges!
   loader.load(
     '/models/festive_lantern.glb',
     (gltf) => {
@@ -490,51 +655,21 @@ export function buildCelebrationTheme(): CelebrationRig {
         const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
         hangingSpots.push([Math.cos(a) * 10.6, 4.1, -2 + Math.sin(a) * 10.6, 1.35]);
       }
-      // Hanging along the 4 main bridges from Welcome Plaza
-      const bridgePairs = [
-        [0, 34], [0, 50], [0, -34], [0, -50],
-        [34, 0], [50, 0], [-34, 0], [-50, 0],
-      ];
-      bridgePairs.forEach(([bx, bz]) => {
-        if (bx === 0) {
-          hangingSpots.push([-3.3, 4.2, bz, 1.15], [3.3, 4.2, bz, 1.15]);
-        } else {
-          hangingSpots.push([bx, 4.2, -3.3, 1.15], [bx, 4.2, 3.3, 1.15]);
-        }
-      });
-      // Ornate golden corner lamp posts + hanging brass lanterns on ALL 11 other non-party islands!
-      const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 4.6, 8);
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0xc9932e, metalness: 0.8, roughness: 0.3 });
-      disposables.push(poleGeo, poleMat);
-      const cornerCoords: Array<[number, number]> = [];
+      // Corner lanterns on ALL 11 non-plaza festive islands
       FESTIVE_ISLANDS.forEach((isl) => {
         if (isl.type === 'plaza') return;
-        const c = getIslandHalf(isl) - 2.2;
-        cornerCoords.push(
-          [isl.cx + c, isl.cz + c],
-          [isl.cx - c, isl.cz + c],
-          [isl.cx + c, isl.cz - c],
-          [isl.cx - c, isl.cz - c]
-        );
+        const c = getIslandHalf(isl) - 1.5;
         hangingSpots.push(
-          [isl.cx + c, 3.85, isl.cz + c, 1.2],
-          [isl.cx - c, 3.85, isl.cz + c, 1.2],
-          [isl.cx + c, 3.85, isl.cz - c, 1.2],
-          [isl.cx - c, 3.85, isl.cz - c, 1.2]
+          [isl.cx + c, 3.9, isl.cz + c, 1.2],
+          [isl.cx - c, 3.9, isl.cz + c, 1.2],
+          [isl.cx + c, 3.9, isl.cz - c, 1.2],
+          [isl.cx - c, 3.9, isl.cz - c, 1.2]
         );
       });
-      const polesMesh = new THREE.InstancedMesh(poleGeo, poleMat, cornerCoords.length);
-      const _pm = new THREE.Matrix4();
-      const _pq = new THREE.Quaternion();
-      const _ps = new THREE.Vector3(1, 1, 1);
-      cornerCoords.forEach(([px, pz], i) => {
-        _pm.compose(new THREE.Vector3(px, 2.3, pz), _pq, _ps);
-        polesMesh.setMatrixAt(i, _pm);
-      });
-      polesMesh.instanceMatrix.needsUpdate = true;
-      group.add(polesMesh);
-      // Flanking the Happy New Year 2027 Arch!
+      // Flanking the Happy New Year 2027 Arch + all 7 outer island welcome gates + all 11 bridges!
       hangingSpots.push([-4.9, 4.6, -17.6, 1.5], [4.9, 4.6, -17.6, 1.5]);
+      hangingSpots.push(...outerGateLanterns);
+      hangingSpots.push(...bridgeLanternSpots);
 
       hangingSpots.forEach(([x, y, z, sc], idx) => {
         const inst = proto.clone(true);
