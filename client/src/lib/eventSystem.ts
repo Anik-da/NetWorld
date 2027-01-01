@@ -12,6 +12,7 @@ import { rtdb } from './firebase';
 export interface EventState {
   celebrationTheme: boolean;
   fireworksAllowed: boolean;
+  eventsTabVisible: boolean;
   updatedAt: number;
 }
 
@@ -197,6 +198,7 @@ export const TREASURE_CLUES: TreasureClue[] = [
 export const DEFAULT_EVENT_STATE: EventState = {
   celebrationTheme: false,
   fireworksAllowed: false,
+  eventsTabVisible: false,
   updatedAt: 0,
 };
 
@@ -216,6 +218,7 @@ export function subscribeEventState(cb: (state: EventState) => void): () => void
     cb({
       celebrationTheme: Boolean(val.celebrationTheme),
       fireworksAllowed: Boolean(val.fireworksAllowed),
+      eventsTabVisible: Boolean(val.eventsTabVisible),
       updatedAt: Number(val.updatedAt) || 0,
     });
   });

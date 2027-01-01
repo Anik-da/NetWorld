@@ -197,6 +197,13 @@ export default function World() {
 
   // Pre-Launch Event State (Celebration Theme, Scheduled/Live Treasure Hunt, Live Leaderboard, Side-of-Island Fireworks)
   const [eventState, setEventState] = useState<EventState>(DEFAULT_EVENT_STATE);
+
+  // Auto-close Events panel if Founder hides it while another member has it open
+  useEffect(() => {
+    if (!isFounder && !eventState.eventsTabVisible && activePanel === 'events') {
+      setActivePanel(null);
+    }
+  }, [isFounder, eventState.eventsTabVisible, activePanel]);
   const [huntState, setHuntState] = useState<TreasureHuntState>(DEFAULT_TREASURE_HUNT);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [foundCount, setFoundCount] = useState(0);
@@ -2145,15 +2152,17 @@ export default function World() {
           <span className="hidden sm:inline">{activeCircleId ? 'In Circle' : 'Circle'}</span>
         </button>
 
-        <button
-          onClick={() => togglePanel('events')}
-          className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
-            activePanel === 'events' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
-          }`}
-        >
-          <Calendar className="w-4 h-4" />
-          <span className="hidden sm:inline">Events</span>
-        </button>
+        {(isFounder || eventState.eventsTabVisible) && (
+          <button
+            onClick={() => togglePanel('events')}
+            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
+              activePanel === 'events' ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span className="hidden sm:inline">Events</span>
+          </button>
+        )}
 
         <div className="w-px h-6 bg-white/15 mx-0.5 shrink-0" />
 
