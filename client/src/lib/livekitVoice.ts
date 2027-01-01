@@ -76,12 +76,18 @@ export class LiveKitCircleClient {
   private quotaExceeded = false;
   private audioHost: HTMLDivElement;
   private attachedEls = new Map<string, HTMLMediaElement>();
+  private screenAudioEls = new Map<string, HTMLMediaElement>();
+  private screenPresenterIdentity: string | null = null;
+  private screenAudioMuted = false;
   private onStatus?: (st: { connected: boolean; participantCount: number; speaking: boolean }) => void;
+  private onCircleScreen?: (stream: MediaStream | null, presenterName: string | null) => void;
 
   constructor(
-    onStatus?: (st: { connected: boolean; participantCount: number; speaking: boolean }) => void
+    onStatus?: (st: { connected: boolean; participantCount: number; speaking: boolean }) => void,
+    onCircleScreen?: (stream: MediaStream | null, presenterName: string | null) => void
   ) {
     this.onStatus = onStatus;
+    this.onCircleScreen = onCircleScreen;
     this.audioHost = document.createElement('div');
     this.audioHost.id = 'nw-livekit-audio-host';
     this.audioHost.style.position = 'fixed';
@@ -173,7 +179,31 @@ export class LiveKitCircleClient {
             });
           };
 
-          room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+          const attachTrack = (track: RemoteTrack, pub: any, participant: RemoteParticipant) => {
+            if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
+              // Strictly isolate screen share to private/named circle rooms (never open-world!)
+              if (!isOpen) {
+                this.screenPresenterIdentity = participant.identity;
+                const ms = new MediaStream([track.mediaStreamTrack]);
+                this.onCircleScreen?.(ms, participant.name || participant.identity);
+              }
+              return;
+            }
+            if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
+              if (!isOpen) {
+                const el = track.attach();
+                el.autoplay = true;
+                el.setAttribute('playsinline', 'true');
+                el.muted = this.screenAudioMuted;
+                (el as HTMLMediaElement).volume = 1.0;
+                const key = `${participant.identity}-cscr-audio`;
+                this.screenAudioEls.get(key)?.remove();
+                this.screenAudioEls.set(key, el);
+                this.audioHost.appendChild(el);
+                if (!this.screenAudioMuted) void el.play().catch(() => {});
+              }
+              return;
+            }
             if (track.kind === Track.Kind.Audio) {
               const el = track.attach();
               el.autoplay = true;
@@ -183,21 +213,51 @@ export class LiveKitCircleClient {
               this.attachedEls.set(`${participant.identity}:${pub.trackSid}`, el);
               el.play().catch(() => {});
             }
+          };
+
+          room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+            attachTrack(track, pub, participant);
             emit();
           });
 
           room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-            track.detach().forEach((el) => el.remove());
-            this.attachedEls.delete(`${participant.identity}:${pub.trackSid}`);
+            if (pub.source === Track.Source.ScreenShare && !isOpen) {
+              if (this.screenPresenterIdentity === participant.identity) {
+                this.screenPresenterIdentity = null;
+                this.onCircleScreen?.(null, null);
+              }
+            } else if (pub.source === Track.Source.ScreenShareAudio && !isOpen) {
+              const key = `${participant.identity}-cscr-audio`;
+              const el = this.screenAudioEls.get(key);
+              if (el) {
+                track.detach(el);
+                el.remove();
+                this.screenAudioEls.delete(key);
+              }
+            } else {
+              track.detach().forEach((el) => el.remove());
+              this.attachedEls.delete(`${participant.identity}:${pub.trackSid}`);
+            }
             emit();
           });
 
           room.on(RoomEvent.ParticipantConnected, emit);
-          room.on(RoomEvent.ParticipantDisconnected, emit);
+          room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
+            const key = `${participant.identity}-cscr-audio`;
+            this.screenAudioEls.get(key)?.remove();
+            this.screenAudioEls.delete(key);
+            if (!isOpen && this.screenPresenterIdentity === participant.identity) {
+              this.screenPresenterIdentity = null;
+              this.onCircleScreen?.(null, null);
+            }
+            emit();
+          });
           room.on(RoomEvent.ActiveSpeakersChanged, emit);
           room.on(RoomEvent.Reconnected, emit);
           room.on(RoomEvent.Disconnected, () => {
             if (this.room === room) {
+              this.screenPresenterIdentity = null;
+              this.onCircleScreen?.(null, null);
               this.onStatus?.({ connected: false, participantCount: 0, speaking: false });
             }
           });
@@ -211,6 +271,15 @@ export class LiveKitCircleClient {
           this.room = room;
           this.isOpenWorldRoom = isOpen;
           this.lastError = null;
+
+          // Attach any already-published tracks (including active circle screen shares!) for late joiners
+          if (!isOpen) {
+            room.remoteParticipants.forEach((p) => {
+              p.trackPublications.forEach((pub) => {
+                if (pub.track) attachTrack(pub.track as RemoteTrack, pub, p);
+              });
+            });
+          }
 
           if (publishMic) {
             await room.localParticipant.setMicrophoneEnabled(true).catch(() => {});
@@ -245,6 +314,10 @@ export class LiveKitCircleClient {
   }
 
   private async _disconnectCurrentOnly() {
+    this.screenPresenterIdentity = null;
+    this.onCircleScreen?.(null, null);
+    this.screenAudioEls.forEach((el) => el.remove());
+    this.screenAudioEls.clear();
     if (this.room) {
       const old = this.room;
       this.room = null;
@@ -252,6 +325,61 @@ export class LiveKitCircleClient {
     }
     this.attachedEls.forEach((el) => el.remove());
     this.attachedEls.clear();
+  }
+
+  setCircleScreenAudioMuted(muted: boolean) {
+    this.screenAudioMuted = muted;
+    this.screenAudioEls.forEach((el) => {
+      el.muted = muted;
+      if (!muted) void el.play().catch(() => {});
+    });
+  }
+
+  async setScreenShareEnabled(enabled: boolean): Promise<{
+    stream: MediaStream | null;
+    hasAudio: boolean;
+    cancelled?: boolean;
+    error?: string;
+  }> {
+    if (!this.room || this.room.state !== 'connected' || this.isOpenWorldRoom) {
+      return { stream: null, hasAudio: false, error: 'Join a private circle first.' };
+    }
+    if (!enabled) {
+      await this.room.localParticipant.setScreenShareEnabled(false).catch(() => {});
+      return { stream: null, hasAudio: false };
+    }
+    await this.room.startAudio().catch(() => {});
+    const safari = isSafariOrWebKit();
+    const publishOpts: Record<string, any> = {
+      simulcast: false,
+      degradationPreference: 'balanced',
+      screenShareEncoding: { maxBitrate: 4_000_000, maxFramerate: 30 },
+    };
+    if (!safari) publishOpts.videoCodec = 'h264';
+    const audioAttempts: Array<boolean | AudioCaptureOptions> = safari
+      ? [true, false]
+      : [{ autoGainControl: false, echoCancellation: false, noiseSuppression: false }, true, false];
+    let lastErr: any = null;
+    for (const audioOpt of audioAttempts) {
+      try {
+        await this.room.localParticipant.setScreenShareEnabled(
+          true,
+          { resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: 'motion', audio: audioOpt },
+          publishOpts
+        );
+        const pub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare);
+        const audioPub = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio);
+        const mst = pub?.track?.mediaStreamTrack;
+        if (mst && 'contentHint' in mst) mst.contentHint = 'motion';
+        return { stream: mst ? new MediaStream([mst]) : null, hasAudio: Boolean(audioPub?.track) };
+      } catch (err: any) {
+        lastErr = err;
+        if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+          return { stream: null, hasAudio: false, cancelled: true, error: err?.name };
+        }
+      }
+    }
+    return { stream: null, hasAudio: false, error: lastErr?.name || lastErr?.message || 'Circle screen share failed' };
   }
 
   /**
@@ -314,6 +442,9 @@ export class LiveKitCircleClient {
     } catch {}
     this.attachedEls.forEach((el) => {
       void el.play().catch(() => {});
+    });
+    this.screenAudioEls.forEach((el) => {
+      if (!this.screenAudioMuted) void el.play().catch(() => {});
     });
   }
 

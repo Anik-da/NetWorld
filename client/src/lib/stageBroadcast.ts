@@ -7,6 +7,7 @@ export interface StagePresenterInfo {
   name: string;
   active: boolean;
   mode?: 'livekit' | 'p2p';
+  isHost?: boolean;
 }
 
 /**
@@ -162,9 +163,9 @@ export class StageBroadcastManager {
     }
   }
 
-  async startPresenting(stream: MediaStream, viewerSocketIds: string[]) {
+  async startPresenting(stream: MediaStream, viewerSocketIds: string[], isHost = false) {
     this.localStream = stream;
-    this.socket.emit('screen_share_state', { sharing: true, mode: 'p2p' });
+    this.socket.emit('screen_share_state', { sharing: true, mode: 'p2p', isHost });
     for (const sid of viewerSocketIds) {
       if (sid !== this.socket.id) {
         void this._offerToViewer(sid);

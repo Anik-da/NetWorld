@@ -520,6 +520,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
           userId: this.user?.id || this.id,
           name: this.user?.display_name || 'Presenter',
           mode: data.mode === 'livekit' ? 'livekit' : 'p2p',
+          isHost: Boolean(data.isHost),
           active: true,
           ts: Date.now(),
         }).catch(() => {});

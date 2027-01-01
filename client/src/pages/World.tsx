@@ -447,6 +447,76 @@ export default function World() {
   const [stageFullscreen, setStageFullscreen] = useState(false);
   const [stageCrispOverlay, setStageCrispOverlay] = useState(true);
   const [stageAudioMuted, setStageAudioMuted] = useState(false);
+  // Private Circle-only screen share state (100% isolated inside circle:<id> room!)
+  const [circleShareStream, setCircleShareStream] = useState<MediaStream | null>(null);
+  const [remoteCircleShareStream, setRemoteCircleShareStream] = useState<MediaStream | null>(null);
+  const [remoteCircleShareName, setRemoteCircleShareName] = useState<string | null>(null);
+  const [circleShareFullscreen, setCircleShareFullscreen] = useState(false);
+  const [circleShareAudioMuted, setCircleShareAudioMuted] = useState(false);
+  const circleShareVideoRef = useRef<HTMLVideoElement | null>(null);
+  const circleShareHdVideoRef = useRef<HTMLVideoElement | null>(null);
+  const circleShareStreamRef = useRef<MediaStream | null>(null);
+  const activeCircleShareStream = circleShareStream || remoteCircleShareStream;
+  const hostStageActive = Boolean(stagePresenter?.active && stagePresenter.isHost);
+  const myActiveCircle = activeCircleId ? circles.find((c) => c.id === activeCircleId) : null;
+  const inPrivateCircle = Boolean(myActiveCircle?.isPrivate);
+
+  useEffect(() => {
+    circleShareStreamRef.current = circleShareStream;
+  }, [circleShareStream]);
+
+  // Preempt rule: if a Founder or Co-Founder starts sharing on Stage, stop any non-host private circle share immediately!
+  useEffect(() => {
+    if (!hostStageActive || isHost) return;
+    if (circleShareStream) {
+      circleShareStream.getTracks().forEach((t) => t.stop());
+      setCircleShareStream(null);
+      void lkCircleRef.current?.setScreenShareEnabled(false);
+      toast({
+        title: 'Circle screen share stopped',
+        description: `${stagePresenter?.name || 'Host'} is now sharing on Stage.`,
+        variant: 'default',
+      });
+    }
+    if (stageStream) {
+      stageStream.getTracks().forEach((t) => t.stop());
+      setStageStream(null);
+      void lkStageRef.current?.setScreenShareEnabled(false);
+      stageMgrRef.current?.stopPresenting();
+      toast({
+        title: 'Screen share stopped',
+        description: `${stagePresenter?.name || 'Host'} is now sharing on Stage.`,
+        variant: 'default',
+      });
+    }
+  }, [hostStageActive, isHost, circleShareStream, stageStream, stagePresenter?.name]);
+
+  // Auto-stop local private circle screen share if user leaves or closes the private circle
+  useEffect(() => {
+    if (!inPrivateCircle && circleShareStream) {
+      circleShareStream.getTracks().forEach((t) => t.stop());
+      setCircleShareStream(null);
+      void lkCircleRef.current?.setScreenShareEnabled(false);
+    }
+    if (!inPrivateCircle && remoteCircleShareStream) {
+      setRemoteCircleShareStream(null);
+      setRemoteCircleShareName(null);
+      setCircleShareFullscreen(false);
+    }
+  }, [inPrivateCircle, circleShareStream, remoteCircleShareStream]);
+
+  useEffect(() => {
+    lkCircleRef.current?.setCircleScreenAudioMuted(circleShareAudioMuted || Boolean(circleShareStream));
+    if (circleShareVideoRef.current && activeCircleShareStream) {
+      circleShareVideoRef.current.srcObject = activeCircleShareStream;
+      void circleShareVideoRef.current.play().catch(() => {});
+    }
+    if (circleShareHdVideoRef.current && circleShareFullscreen && activeCircleShareStream) {
+      circleShareHdVideoRef.current.srcObject = activeCircleShareStream;
+      void circleShareHdVideoRef.current.play().catch(() => {});
+    }
+    if (!activeCircleShareStream) setCircleShareFullscreen(false);
+  }, [activeCircleShareStream, circleShareFullscreen, circleShareAudioMuted, circleShareStream]);
   const detectMobilePhone = () => {
     if (typeof window === 'undefined') return false;
     const ua = navigator.userAgent || '';
@@ -574,30 +644,47 @@ export default function World() {
     window.addEventListener('keydown', onFirstGesture, { once: true });
     // Initialize LiveKit SFU clients (Google Meet-grade voice circles & HD stage screen share!)
     if (isLiveKitConfigured()) {
-      lkCircleRef.current = new LiveKitCircleClient(({ connected, participantCount, speaking: lkSpeak }) => {
-        lkActiveRef.current = connected;
-        (window as any).__nwLkConnected = connected;
-        if (connected) {
-          lkUnavailableRef.current = false;
-          const st = useStore.getState();
-          if (st.speaking !== lkSpeak) {
-            st.setSpeaking(lkSpeak);
-            wmRef.current?.setVoiceState(st.muted, lkSpeak);
+      lkCircleRef.current = new LiveKitCircleClient(
+        ({ connected, participantCount, speaking: lkSpeak }) => {
+          lkActiveRef.current = connected;
+          (window as any).__nwLkConnected = connected;
+          if (connected) {
+            lkUnavailableRef.current = false;
+            const st = useStore.getState();
+            if (st.speaking !== lkSpeak) {
+              st.setSpeaking(lkSpeak);
+              wmRef.current?.setVoiceState(st.muted, lkSpeak);
+            }
+            setVoiceStats({
+              connectedPeers: Math.max(0, participantCount - 1),
+              failedPeers: 0,
+              nearbyCount: Math.max(0, participantCount - 1),
+            });
           }
-          setVoiceStats({
-            connectedPeers: Math.max(0, participantCount - 1),
-            failedPeers: 0,
-            nearbyCount: Math.max(0, participantCount - 1),
-          });
+        },
+        (stream, presenterName) => {
+          setRemoteCircleShareStream(stream);
+          setRemoteCircleShareName(presenterName);
+          if (stream && presenterName) {
+            toast({
+              title: `${presenterName} is sharing in this private circle`,
+              description: 'Visible only to members inside your circle.',
+              variant: 'success',
+            });
+          }
         }
-      });
+      );
       lkStageRef.current = new LiveKitStageClient((stream, presenterName) => {
         setRemoteStageStream(stream);
         if (stream && presenterName) {
-          setStagePresenter({ socketId: 'livekit', userId: 'livekit', name: presenterName, active: true });
+          setStagePresenter((prev) =>
+            prev?.active
+              ? prev
+              : { socketId: 'livekit', userId: 'livekit', name: presenterName, active: true, mode: 'livekit' }
+          );
           toast({ title: `${presenterName} is sharing their screen`, description: 'Click Stage view to watch in HD!', variant: 'success' });
         } else if (!stream) {
-          setStagePresenter(null);
+          setStagePresenter((prev) => (prev?.socketId === 'livekit' ? null : prev));
         }
       });
     }
@@ -841,6 +928,14 @@ export default function World() {
       });
       return;
     }
+    if (hostStageActive && !isHost) {
+      toast({
+        title: 'Host is currently presenting',
+        description: 'Wait until the Founder or Co-Founder stops sharing on Stage.',
+        variant: 'default',
+      });
+      return;
+    }
     // Prefer LiveKit SFU 1080p HD broadcast when configured (scales to hundreds of viewers!)
     if (isLiveKitConfigured() && lkStageRef.current && user) {
       const ok = await lkStageRef.current.connect(user.id || 'guest', user.display_name || 'Guest');
@@ -858,7 +953,7 @@ export default function World() {
           }
           setStageStream(res.stream);
           // Broadcast active LiveKit share to ALL viewers via RTDB so everyone immediately connects & sees it!
-          wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: true, mode: 'livekit' });
+          wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: true, mode: 'livekit', isHost });
           toast({
             title: res.hasAudio ? 'Broadcasting HD Screen + Sound!' : 'Broadcasting HD Screen (No Audio)',
             description: res.hasAudio
@@ -916,7 +1011,7 @@ export default function World() {
     };
     setStageStream(ds);
     const viewers = (useStore.getState().remoteUsers || []).map((u) => u.socketId);
-    void stageMgrRef.current?.startPresenting(ds, viewers);
+    void stageMgrRef.current?.startPresenting(ds, viewers, isHost);
     toast({
       title: hasAudio ? 'Broadcasting HD Screen + Sound!' : 'Broadcasting HD Screen (No Audio)',
       description: hasAudio
@@ -1160,9 +1255,65 @@ export default function World() {
     setShowFeedbackExit(true);
   }
 
+  async function toggleCircleScreenShare() {
+    if (circleShareStream) {
+      circleShareStream.getTracks().forEach((t) => t.stop());
+      setCircleShareStream(null);
+      await lkCircleRef.current?.setScreenShareEnabled(false).catch(() => {});
+      return;
+    }
+    if (!inPrivateCircle || !myActiveCircle || !user) {
+      toast({ title: 'Join a private circle to share privately', variant: 'default' });
+      return;
+    }
+    if (hostStageActive && !isHost) {
+      toast({
+        title: 'Host is currently presenting',
+        description: 'Private circle screen share is paused while a Founder or Co-Founder shares on Stage.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const lk = lkCircleRef.current;
+    if (!lk || lkUnavailableRef.current) {
+      toast({ title: 'Circle screen sharing needs LiveKit voice room', variant: 'destructive' });
+      return;
+    }
+    if (!lk.isConnected()) {
+      const ok = await lk.joinCircle(myActiveCircle.id, user.id || 'guest', user.display_name || 'Guest', !muted);
+      if (!ok) {
+        toast({ title: 'Could not connect to private circle room', variant: 'destructive' });
+        return;
+      }
+    }
+    const res = await lk.setScreenShareEnabled(true);
+    if (res.stream) {
+      const mst = res.stream.getVideoTracks()[0];
+      if (mst) {
+        mst.onended = () => {
+          setCircleShareStream(null);
+          void lkCircleRef.current?.setScreenShareEnabled(false);
+        };
+      }
+      setCircleShareStream(res.stream);
+      toast({
+        title: res.hasAudio ? 'Sharing screen + audio inside circle' : 'Sharing screen inside circle',
+        description: 'Only members inside this private circle can see it.',
+        variant: 'success',
+      });
+    } else if (!res.cancelled) {
+      toast({ title: res.error || 'Could not start circle screen share', variant: 'destructive' });
+    }
+  }
+
   function handleLeaveWorld() {
     // Keep the user signed into Google/Firebase so they NEVER have to log in again!
     // Unmounting World cleanly frees WebGL/GPU, stops audio & mic, and removes RTDB presence.
+    if (circleShareStreamRef.current) {
+      circleShareStreamRef.current.getTracks().forEach((t) => t.stop());
+      setCircleShareStream(null);
+      void lkCircleRef.current?.setScreenShareEnabled(false);
+    }
     if (stageStreamRef.current) {
       stageStreamRef.current.getTracks().forEach((t) => t.stop());
       setStageStream(null);
@@ -1592,6 +1743,20 @@ export default function World() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 ml-1">
+                {myCircle.isPrivate && canScreenShare && (!hostStageActive || isHost) && (
+                  <button
+                    onClick={() => void toggleCircleScreenShare()}
+                    title={circleShareStream ? 'Stop circle screen share' : 'Share screen privately inside this circle'}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition ${
+                      circleShareStream
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 border border-sky-400/40'
+                    }`}
+                  >
+                    <MonitorUp className="w-3 h-3" />
+                    {circleShareStream ? 'Stop' : 'Share'}
+                  </button>
+                )}
                 <button
                   onClick={() => setShowCircleInvite((v) => !v)}
                   className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold"
@@ -1656,6 +1821,79 @@ export default function World() {
           </div>
         );
       })()}
+
+      {/* Private Circle-Only Screen Share Floating Viewer Card (never visible outside the circle!) */}
+      {inPrivateCircle && activeCircleShareStream && !circleShareFullscreen && (
+        <div className="fixed bottom-24 right-5 z-30 w-80 sm:w-96 rounded-2xl border border-amber-400/55 bg-slate-950/95 backdrop-blur-xl shadow-2xl overflow-hidden pointer-events-auto">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
+            <span className="text-[11px] font-semibold text-amber-200 flex items-center gap-1.5 truncate">
+              <Lock className="w-3 h-3 shrink-0" />
+              {circleShareStream ? 'Your Screen · Circle Only' : `${remoteCircleShareName || 'Member'} · Circle Only`}
+            </span>
+            <div className="flex items-center gap-1">
+              {remoteCircleShareStream && !circleShareStream && (
+                <button
+                  onClick={() => {
+                    void lkCircleRef.current?.unlockAudio();
+                    setCircleShareAudioMuted((v) => !v);
+                  }}
+                  title={circleShareAudioMuted ? 'Unmute circle screen audio' : 'Mute circle screen audio'}
+                  className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+                >
+                  {circleShareAudioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                </button>
+              )}
+              <button
+                onClick={() => setCircleShareFullscreen(true)}
+                title="Expand Full HD"
+                className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+              {circleShareStream && (
+                <button
+                  onClick={() => void toggleCircleScreenShare()}
+                  className="px-2 py-0.5 rounded-lg bg-rose-500/80 hover:bg-rose-500 text-white text-[10px] font-bold"
+                >
+                  Stop
+                </button>
+              )}
+            </div>
+          </div>
+          <video
+            ref={circleShareVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className="w-full aspect-video bg-black object-contain"
+          />
+        </div>
+      )}
+
+      {/* Full-HD Expanded Private Circle Screen Share Overlay */}
+      {inPrivateCircle && circleShareFullscreen && activeCircleShareStream && (
+        <div className="fixed inset-0 z-50 bg-black/96 flex flex-col items-center justify-center p-2 sm:p-4 pointer-events-auto">
+          <div className="w-full max-w-[98vw] flex items-center justify-between mb-2 px-1">
+            <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-200">
+              <Lock className="w-3.5 h-3.5" />
+              {circleShareStream ? 'Your Screen' : remoteCircleShareName || 'Member'} · Private Circle Only
+            </span>
+            <button
+              onClick={() => setCircleShareFullscreen(false)}
+              className="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+            >
+              <X className="w-3.5 h-3.5" /> Close Fullscreen
+            </button>
+          </div>
+          <video
+            ref={circleShareHdVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className="w-full max-w-[98vw] h-[88vh] object-contain rounded-xl bg-black shadow-2xl border border-amber-400/25"
+          />
+        </div>
+      )}
 
       {/* Create Open / Private Invite-Only Voice Circle Popover */}
       {showCircleMenu && (
@@ -2028,19 +2266,37 @@ export default function World() {
           )}
         </button>
 
-        {canScreenShare && hasScreenSharePermission && (
-          <button
-            data-tour="share"
-            onClick={toggleStageShare}
-            title="Broadcast screen to Amphitheater Stage"
-            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
-              stageStream ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
-            }`}
-          >
-            <MonitorUp className="w-4 h-4" />
-            <span className="hidden md:inline">{stageStream ? 'Sharing' : 'Share'}</span>
-          </button>
-        )}
+        {canScreenShare &&
+          (hasScreenSharePermission ? (
+            <button
+              data-tour="share"
+              onClick={toggleStageShare}
+              title={
+                hostStageActive && !isHost
+                  ? 'Host is currently presenting on Stage'
+                  : 'Broadcast screen to Amphitheater Stage'
+              }
+              disabled={hostStageActive && !isHost}
+              className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition disabled:opacity-45 disabled:cursor-not-allowed ${
+                stageStream ? 'bg-[#d4a373] text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+              }`}
+            >
+              <MonitorUp className="w-4 h-4" />
+              <span className="hidden md:inline">{stageStream ? 'Sharing' : 'Share'}</span>
+            </button>
+          ) : inPrivateCircle && !hostStageActive ? (
+            <button
+              data-tour="share"
+              onClick={() => void toggleCircleScreenShare()}
+              title="Share screen privately inside this circle only"
+              className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0 transition ${
+                circleShareStream ? 'bg-amber-400 text-slate-950' : 'bg-white/8 text-slate-200 hover:bg-white/15'
+              }`}
+            >
+              <MonitorUp className="w-4 h-4" />
+              <span className="hidden md:inline">{circleShareStream ? 'Sharing' : 'Circle Share'}</span>
+            </button>
+          ) : null)}
 
         {isHost && (
           <button
