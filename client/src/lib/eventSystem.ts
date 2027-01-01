@@ -15,6 +15,20 @@ export interface EventState {
   updatedAt: number;
 }
 
+export interface HostControlsState {
+  membersMuted: boolean;
+  speakerUserIds: Record<string, boolean>;
+  screenShareAllowedIds: Record<string, boolean>;
+  updatedAt: number;
+}
+
+export const DEFAULT_HOST_CONTROLS: HostControlsState = {
+  membersMuted: false,
+  speakerUserIds: {},
+  screenShareAllowedIds: {},
+  updatedAt: 0,
+};
+
 export interface TreasureHuntState {
   active: boolean;
   roundId: string;
@@ -210,6 +224,50 @@ export function subscribeEventState(cb: (state: EventState) => void): () => void
 export async function setEventStatePatch(patch: Partial<EventState>): Promise<void> {
   await update(ref(rtdb, 'event/state'), {
     ...patch,
+    updatedAt: Date.now(),
+  });
+}
+
+export function subscribeHostControls(cb: (state: HostControlsState) => void): () => void {
+  const r = ref(rtdb, 'event/controls');
+  return onValue(r, (snap) => {
+    const val = snap.val() || {};
+    cb({
+      membersMuted: Boolean(val.membersMuted),
+      speakerUserIds: (val.speakerUserIds && typeof val.speakerUserIds === 'object') ? val.speakerUserIds : {},
+      screenShareAllowedIds:
+        (val.screenShareAllowedIds && typeof val.screenShareAllowedIds === 'object') ? val.screenShareAllowedIds : {},
+      updatedAt: Number(val.updatedAt) || 0,
+    });
+  });
+}
+
+export async function setMembersMuted(muted: boolean): Promise<void> {
+  await update(ref(rtdb, 'event/controls'), {
+    membersMuted: muted,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function setHostBroadcast(userId: string, enabled: boolean): Promise<void> {
+  if (!userId) return;
+  if (enabled) {
+    await update(ref(rtdb, 'event/controls'), {
+      [`speakerUserIds/${userId}`]: true,
+      updatedAt: Date.now(),
+    });
+  } else {
+    await update(ref(rtdb, 'event/controls'), {
+      [`speakerUserIds/${userId}`]: null,
+      updatedAt: Date.now(),
+    });
+  }
+}
+
+export async function setScreenShareAllowed(userId: string, allowed: boolean): Promise<void> {
+  if (!userId) return;
+  await update(ref(rtdb, 'event/controls'), {
+    [`screenShareAllowedIds/${userId}`]: allowed ? true : null,
     updatedAt: Date.now(),
   });
 }

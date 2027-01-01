@@ -6,6 +6,7 @@ export interface StagePresenterInfo {
   userId: string;
   name: string;
   active: boolean;
+  mode?: 'livekit' | 'p2p';
 }
 
 /**
@@ -48,8 +49,8 @@ export class StageBroadcastManager {
       }
       this.currentPresenter = info;
       this.onPresenterChange(info);
-      // If someone else started presenting, ask them to send us their live screen stream!
-      if (info.socketId !== this.socket.id) {
+      // Only request a P2P WebRTC video stream if the presenter is using P2P fallback (not LiveKit SFU!)
+      if (info.socketId !== this.socket.id && info.mode !== 'livekit') {
         this.socket.emit('stage_request', { to: info.socketId });
       }
     });
@@ -163,7 +164,7 @@ export class StageBroadcastManager {
 
   async startPresenting(stream: MediaStream, viewerSocketIds: string[]) {
     this.localStream = stream;
-    this.socket.emit('screen_share_state', { sharing: true });
+    this.socket.emit('screen_share_state', { sharing: true, mode: 'p2p' });
     for (const sid of viewerSocketIds) {
       if (sid !== this.socket.id) {
         void this._offerToViewer(sid);

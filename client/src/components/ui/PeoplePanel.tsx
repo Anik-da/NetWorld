@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, UserPlus, Check, MessageSquare, Compass, X, MapPin, Navigation, Eye } from 'lucide-react';
+import { Search, UserPlus, Check, MessageSquare, Compass, X, MapPin, Navigation, Eye, MonitorUp, Megaphone } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui/Toast';
 import { detectCurrentIsland } from '@/components/3d/chunks/RegionChunk';
@@ -10,9 +10,22 @@ interface PeoplePanelProps {
   onMessageUser: (user: { id: string; display_name: string }) => void;
   onTravelToRegion: (regionId: string) => void;
   onWatchInEagle?: (pos: { x: number; z: number }, name: string) => void;
+  isHost?: boolean;
+  screenShareAllowedIds?: Record<string, boolean>;
+  broadcastUserIds?: Record<string, boolean>;
+  onToggleScreenShare?: (userId: string, name: string, allow: boolean) => void;
 }
 
-export default function PeoplePanel({ onClose, onMessageUser, onTravelToRegion, onWatchInEagle }: PeoplePanelProps) {
+export default function PeoplePanel({
+  onClose,
+  onMessageUser,
+  onTravelToRegion,
+  onWatchInEagle,
+  isHost = false,
+  screenShareAllowedIds = {},
+  broadcastUserIds = {},
+  onToggleScreenShare,
+}: PeoplePanelProps) {
   const { user, remoteUsers } = useStore();
   const [tab, setTab] = useState<'nearby' | 'directory'>('nearby');
   const [query, setQuery] = useState('');
@@ -140,6 +153,11 @@ export default function PeoplePanel({ onClose, onMessageUser, onTravelToRegion, 
                       <div className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
                         {p.display_name}
                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.speaking ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-500/70'}`} />
+                        {broadcastUserIds[p.userId] && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[9px] font-bold shrink-0">
+                            <Megaphone className="w-2.5 h-2.5" /> Live
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">{p.profession || p.headline || 'Explorer'}</div>
                       <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#d4a373]/15 border border-[#d4a373]/30 text-[10px] font-medium text-[#f3d4aa] max-w-full">
@@ -179,6 +197,27 @@ export default function PeoplePanel({ onClose, onMessageUser, onTravelToRegion, 
                     >
                       <MessageSquare className="w-3 h-3" />
                     </button>
+                    {isHost && onToggleScreenShare && (
+                      <button
+                        onClick={() => {
+                          const currentlyAllowed = Boolean(screenShareAllowedIds[p.userId]);
+                          onToggleScreenShare(p.userId, p.display_name, !currentlyAllowed);
+                        }}
+                        title={
+                          screenShareAllowedIds[p.userId]
+                            ? `Revoke screen share for ${p.display_name}`
+                            : `Allow ${p.display_name} to share screen`
+                        }
+                        className={`py-1.5 px-2 rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-1 transition ${
+                          screenShareAllowedIds[p.userId]
+                            ? 'bg-sky-500/30 border-sky-400/60 text-sky-100 hover:bg-sky-500/45'
+                            : 'bg-white/8 border-white/10 text-slate-300 hover:bg-white/15'
+                        }`}
+                      >
+                        <MonitorUp className="w-3 h-3" />
+                        <span>{screenShareAllowedIds[p.userId] ? 'Can Share' : 'Share'}</span>
+                      </button>
+                    )}
                     {!conn && (
                       <button
                         onClick={() => sendConnect(p.userId)}

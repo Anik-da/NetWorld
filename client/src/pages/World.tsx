@@ -17,6 +17,9 @@ import {
   Shirt,
   CircleDot,
   Lock,
+  Globe,
+  Megaphone,
+  ShieldCheck,
   Plus,
   Minus,
   Zap,
@@ -41,9 +44,14 @@ import WelcomeTutorialModal from '@/components/ui/WelcomeTutorialModal';
 import PreLaunchEventUI from '@/components/ui/PreLaunchEventUI';
 import {
   DEFAULT_EVENT_STATE,
+  DEFAULT_HOST_CONTROLS,
   DEFAULT_TREASURE_HUNT,
   TREASURE_CLUES,
   subscribeEventState,
+  subscribeHostControls,
+  setMembersMuted,
+  setHostBroadcast,
+  setScreenShareAllowed,
   subscribeTreasureHunt,
   activateScheduledHuntIfDue,
   subscribeLeaderboard,
@@ -53,6 +61,7 @@ import {
   playEventSFX,
   formatElapsed,
   type EventState,
+  type HostControlsState,
   type TreasureHuntState,
   type LeaderboardEntry,
 } from '@/lib/eventSystem';
@@ -172,6 +181,19 @@ export default function World() {
       : 'Explorer';
   const canViewFeedback = userRole === 'Founder' || userRole === 'Co-Founder';
   const isFounder = userRole === 'Founder';
+  const isHost = userRole === 'Founder' || userRole === 'Co-Founder';
+
+  // Host Voice & Screen-Share Access Controls (Founder & Co-Founders)
+  const [hostControls, setHostControls] = useState<HostControlsState>(DEFAULT_HOST_CONTROLS);
+  const hostControlsRef = useRef<HostControlsState>(DEFAULT_HOST_CONTROLS);
+  const [showHostMenu, setShowHostMenu] = useState(false);
+  const [circleIsPrivate, setCircleIsPrivate] = useState(false);
+  const isBroadcasting = Boolean(user?.id && hostControls.speakerUserIds[user.id]);
+  const isMutedByHost = Boolean(hostControls.membersMuted && !isHost);
+  const hasScreenSharePermission = isHost || Boolean(user?.id && hostControls.screenShareAllowedIds[user.id]);
+  const stageStreamRef = useRef<MediaStream | null>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   // Pre-Launch Event State (Celebration Theme, Scheduled/Live Treasure Hunt, Live Leaderboard, Side-of-Island Fireworks)
   const [eventState, setEventState] = useState<EventState>(DEFAULT_EVENT_STATE);
@@ -184,11 +206,20 @@ export default function World() {
   const lastRoundRef = useRef<string>('');
   const lastHuntActiveRef = useRef(false);
 
-  // Subscribe to global Event State (Celebration theme + Fireworks permission)
+  // Subscribe to global Event State (Celebration theme + Fireworks permission) & Host Controls
   useEffect(() => {
     const unsubEvent = subscribeEventState((st) => {
       setEventState(st);
       (window as any).__nwCelebrationTheme = st.celebrationTheme;
+    });
+    const unsubHost = subscribeHostControls((hc) => {
+      hostControlsRef.current = hc;
+      setHostControls(hc);
+      const bSet = new Set<string>();
+      for (const uid of Object.keys(hc.speakerUserIds || {})) {
+        if (hc.speakerUserIds[uid]) bSet.add(uid);
+      }
+      (window as any).__nwBroadcastUserIds = bSet;
     });
     const unsubHunt = subscribeTreasureHunt((ht) => {
       setHuntState(ht);
@@ -222,12 +253,26 @@ export default function World() {
     window.addEventListener('nw-clue-dist', onClueDist);
     return () => {
       unsubEvent();
+      unsubHost();
       unsubHunt();
       unsubFw();
       window.removeEventListener('nw-clue-dist', onClueDist);
       (window as any).__nwCelebrationTheme = false;
+      (window as any).__nwBroadcastUserIds = new Set();
     };
   }, []);
+
+  // Immediately enforce Host "Mute All Members" on Explorers (Founders & Co-Founders speak freely!)
+  useEffect(() => {
+    if (!hostControls.membersMuted || isHost) return;
+    if (!muted) {
+      void lkCircleRef.current?.setMicEnabled(false);
+      voiceRef.current?.mute();
+      setMuted(true);
+      wmRef.current?.setVoiceState(true, false);
+      toast({ title: 'Host muted all microphones', variant: 'default' });
+    }
+  }, [hostControls.membersMuted, isHost, muted]);
 
   // Auto-start scheduled Treasure Hunt the exact second the countdown reaches 0!
   useEffect(() => {
@@ -372,6 +417,24 @@ export default function World() {
   const [huddle, setHuddle] = useState<HuddleMember[]>([]);
   const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
   const [stageStream, setStageStream] = useState<MediaStream | null>(null);
+
+  // Keep stageStreamRef synced & auto-stop screen share if a host revokes an Explorer's permission
+  useEffect(() => {
+    stageStreamRef.current = stageStream;
+  }, [stageStream]);
+
+  useEffect(() => {
+    if (!stageStream || isHost || !user?.id) return;
+    if (!hostControls.screenShareAllowedIds[user.id]) {
+      stageStream.getTracks().forEach((t) => t.stop());
+      setStageStream(null);
+      void lkStageRef.current?.setScreenShareEnabled(false);
+      void lkStageRef.current?.disconnect();
+      stageMgrRef.current?.stopPresenting();
+      wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: false });
+      toast({ title: 'Screen sharing permission revoked by host', variant: 'default' });
+    }
+  }, [hostControls.screenShareAllowedIds, isHost, stageStream, user?.id]);
   const [remoteStageStream, setRemoteStageStream] = useState<MediaStream | null>(null);
   const [stagePresenter, setStagePresenter] = useState<StagePresenterInfo | null>(null);
   const [stageFullscreen, setStageFullscreen] = useState(false);
@@ -452,7 +515,8 @@ export default function World() {
     const onProxUpdate = (e: Event) => {
       const detail = (e as CustomEvent<{ pos: { x: number; y: number; z: number }; others: any[] }>).detail;
       if (detail && lkActiveRef.current && lkCircleRef.current) {
-        const audible = lkCircleRef.current.updateProximityVolumes(detail.pos, detail.others || []);
+        const bUids: Set<string> = (window as any).__nwBroadcastUserIds || new Set<string>();
+        const audible = lkCircleRef.current.updateProximityVolumes(detail.pos, detail.others || [], bUids);
         useStore.getState().setNearbyVoiceCount(audible);
       }
     };
@@ -621,7 +685,19 @@ export default function World() {
             });
           }
         },
-        onPresenterChange: (presenter) => setStagePresenter(presenter),
+        onPresenterChange: (presenter) => {
+          setStagePresenter(presenter);
+          const me = userRef.current;
+          // Dynamically connect LiveKit viewer room ONLY while someone is actively sharing via LiveKit!
+          if (presenter?.active && presenter.mode === 'livekit' && presenter.userId !== me?.id) {
+            if (isLiveKitConfigured() && lkStageRef.current && me) {
+              void lkStageRef.current.connect(me.id || 'guest', me.display_name || 'Guest');
+            }
+          } else if (!presenter?.active && !stageStreamRef.current) {
+            setRemoteStageStream(null);
+            void lkStageRef.current?.disconnect();
+          }
+        },
       });
     }
   }, []);
@@ -642,21 +718,18 @@ export default function World() {
     void run();
   }, [activeCircleId, user?.id, user?.display_name]);
 
-  // Connect Stage LiveKit viewer room only if LiveKit is NOT quota-blocked (saves 50% of monthly LiveKit minutes!)
-  useEffect(() => {
-    const stg = lkStageRef.current;
-    if (!stg || !user || lkUnavailableRef.current) return;
-    if (lkCircleRef.current?.isQuotaExceeded()) return;
-    // Defer slightly so circle check catches HTTP 429 first before touching Stage room
-    const t = window.setTimeout(() => {
-      if (!lkUnavailableRef.current && !lkCircleRef.current?.isQuotaExceeded()) {
-        void stg.connect(user.id || 'guest', user.display_name || 'Guest');
-      }
-    }, 2500);
-    return () => window.clearTimeout(t);
-  }, [user?.id, user?.display_name]);
+  // Stage LiveKit room connects on-demand ONLY when presenting or viewing an active share
+  // (saves 50% of LiveKit minutes & keeps concurrent slots free for voice!)
 
   async function toggleMic() {
+    if (isMutedByHost) {
+      toast({
+        title: 'Host muted all microphones',
+        description: 'You can unmute again once the host re-enables member mics.',
+        variant: 'default',
+      });
+      return;
+    }
     void lkCircleRef.current?.unlockAudio();
     void lkStageRef.current?.unlockAudio();
     const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent);
@@ -745,8 +818,20 @@ export default function World() {
     if (stageStream) {
       stageStream.getTracks().forEach((t) => t.stop());
       setStageStream(null);
-      if (lkStageRef.current) void lkStageRef.current.setScreenShareEnabled(false);
+      if (lkStageRef.current) {
+        await lkStageRef.current.setScreenShareEnabled(false).catch(() => {});
+        await lkStageRef.current.disconnect().catch(() => {});
+      }
       stageMgrRef.current?.stopPresenting();
+      wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: false });
+      return;
+    }
+    if (!hasScreenSharePermission) {
+      toast({
+        title: 'Screen sharing is host-controlled',
+        description: 'Ask the Founder or a Co-Founder to grant you screen share access from People.',
+        variant: 'destructive',
+      });
       return;
     }
     // Prefer LiveKit SFU 1080p HD broadcast when configured (scales to hundreds of viewers!)
@@ -755,7 +840,18 @@ export default function World() {
       if (ok) {
         const res = await lkStageRef.current.setScreenShareEnabled(true);
         if (res.stream) {
+          const mst = res.stream.getVideoTracks()[0];
+          if (mst) {
+            mst.onended = () => {
+              setStageStream(null);
+              void lkStageRef.current?.setScreenShareEnabled(false);
+              void lkStageRef.current?.disconnect();
+              wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: false });
+            };
+          }
           setStageStream(res.stream);
+          // Broadcast active LiveKit share to ALL viewers via RTDB so everyone immediately connects & sees it!
+          wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: true, mode: 'livekit' });
           toast({
             title: res.hasAudio ? 'Broadcasting HD Screen + Sound!' : 'Broadcasting HD Screen (No Audio)',
             description: res.hasAudio
@@ -767,6 +863,7 @@ export default function World() {
           });
           return;
         }
+        await lkStageRef.current.disconnect().catch(() => {});
         // User pressed Cancel in picker — do NOT pop up a second screen-share dialog!
         if (res.cancelled) {
           if (isMac) {
@@ -972,11 +1069,19 @@ export default function World() {
     if (!wm) return;
     const name = circleName.trim() || `${user?.display_name?.split(' ')[0] || 'Open'}'s Circle`;
     const pos = wm.getState().position || { x: 0, z: 14 };
-    wm.getRegionClient().createCircle(name, pos.x, pos.z, undefined, (res) => {
+    const isPriv = circleIsPrivate;
+    wm.getRegionClient().createCircle(name, pos.x, pos.z, undefined, isPriv, (res) => {
       if (res?.ok) {
         setCircleName('');
+        setCircleIsPrivate(false);
         setShowCircleMenu(false);
-        toast({ title: `Open circle "${name}" active`, description: '∞ Unlimited members — ring grows automatically as friends join!', variant: 'success' });
+        toast({
+          title: isPriv ? `🔒 Private circle "${name}" active` : `🌐 Open circle "${name}" active`,
+          description: isPriv
+            ? 'Invite-only! Nobody else can enter unless you invite them.'
+            : '∞ Unlimited members — ring grows automatically as friends join!',
+          variant: 'success',
+        });
       }
     });
   }
@@ -987,9 +1092,50 @@ export default function World() {
     toast({ title: 'Invite link copied!', description: 'Share it in WhatsApp or your friends group.', variant: 'success' });
   }
 
-  function inviteMemberToCircle(toSocketId: string, circleId: string, memberName: string) {
-    wmRef.current?.getSocket()?.emit('circle_invite', { toSocketId, circleId });
+  function inviteMemberToCircle(toSocketId: string, toUserId: string, circleId: string, circleNameStr: string, memberName: string) {
+    wmRef.current?.getSocket()?.emit('circle_invite', {
+      toSocketId,
+      toUserId,
+      circleId,
+      circleName: circleNameStr,
+    });
     toast({ title: `Invited ${memberName}`, description: 'They received a 1-click Join button!', variant: 'success' });
+  }
+
+  async function toggleBroadcastVoice() {
+    if (!isHost || !user?.id) return;
+    const next = !isBroadcasting;
+    await setHostBroadcast(user.id, next);
+    if (next && muted) {
+      await toggleMic();
+    }
+    toast({
+      title: next ? '📢 Broadcasting voice to everyone!' : 'Broadcast voice turned off',
+      description: next ? 'All members hear you at full volume across the world.' : 'Back to normal proximity voice.',
+      variant: next ? 'success' : 'default',
+    });
+  }
+
+  async function toggleMuteAllMembers() {
+    if (!isHost) return;
+    const next = !hostControls.membersMuted;
+    await setMembersMuted(next);
+    toast({
+      title: next ? '🔇 All member microphones muted' : '🎤 Member microphones re-enabled',
+      description: next
+        ? 'Explorers cannot unmute until you turn this off. Founders & Co-Founders can still speak.'
+        : 'All members can speak again.',
+      variant: next ? 'default' : 'success',
+    });
+  }
+
+  async function handleToggleUserScreenShare(targetUserId: string, targetName: string, allow: boolean) {
+    if (!isHost || !targetUserId) return;
+    await setScreenShareAllowed(targetUserId, allow);
+    toast({
+      title: allow ? `Allowed ${targetName} to share screen` : `Revoked screen share for ${targetName}`,
+      variant: allow ? 'success' : 'default',
+    });
   }
 
   function travel(regionId: string) {
@@ -1010,6 +1156,14 @@ export default function World() {
   function handleLeaveWorld() {
     // Keep the user signed into Google/Firebase so they NEVER have to log in again!
     // Unmounting World cleanly frees WebGL/GPU, stops audio & mic, and removes RTDB presence.
+    if (stageStreamRef.current) {
+      stageStreamRef.current.getTracks().forEach((t) => t.stop());
+      setStageStream(null);
+      wmRef.current?.getSocket()?.emit('screen_share_state', { sharing: false });
+    }
+    if (isBroadcasting && user?.id) {
+      void setHostBroadcast(user.id, false);
+    }
     setShowFeedbackExit(false);
     setMuted(true);
     useStore.getState().setActiveCircleId(null);
@@ -1373,7 +1527,7 @@ export default function World() {
           <CircleDot className="w-5 h-5 text-emerald-400 animate-pulse shrink-0" />
           <div className="text-xs leading-tight">
             <div className="font-semibold text-white">{circleInviteIn.fromName} invited you</div>
-            <div className="text-emerald-300">Open circle: {circleInviteIn.circleName}</div>
+            <div className="text-emerald-300">Circle: {circleInviteIn.circleName}</div>
           </div>
           <div className="flex items-center gap-1.5">
             <button
@@ -1410,11 +1564,16 @@ export default function World() {
         const othersList = useStore.getState().remoteUsers || [];
         return (
           <div className="fixed top-20 right-5 z-20 flex flex-col items-end gap-2 pointer-events-auto">
-            <div className="px-3.5 py-2.5 rounded-2xl border border-emerald-400/50 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-3">
-              <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className={`px-3.5 py-2.5 rounded-2xl border ${myCircle.isPrivate ? 'border-amber-400/60' : 'border-emerald-400/50'} bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-3`}>
+              {myCircle.isPrivate ? (
+                <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+              ) : (
+                <Globe className="w-4 h-4 text-emerald-400 shrink-0" />
+              )}
               <div className="text-xs leading-tight">
                 <div className="font-semibold text-white">{myCircle.name}</div>
-                <div className="text-[10px] text-emerald-300">
+                <div className={`text-[10px] ${myCircle.isPrivate ? 'text-amber-300' : 'text-emerald-300'}`}>
+                  {myCircle.isPrivate ? 'Private · Invite only · ' : ''}
                   {myCircle.members.length} / ∞ inside ·{' '}
                   {voiceStats.nearbyCount === 0
                     ? 'Waiting for friends'
@@ -1476,7 +1635,7 @@ export default function World() {
                       <div key={m.socketId} className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10">
                         <span className="text-xs text-white truncate">{m.display_name}</span>
                         <button
-                          onClick={() => inviteMemberToCircle(m.socketId, myCircle.id, m.display_name)}
+                          onClick={() => inviteMemberToCircle(m.socketId, m.userId, myCircle.id, myCircle.name, m.display_name)}
                           className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-bold shrink-0"
                         >
                           Invite
@@ -1491,14 +1650,17 @@ export default function World() {
         );
       })()}
 
-      {/* Create Open Voice Circle Popover */}
+      {/* Create Open / Private Invite-Only Voice Circle Popover */}
       {showCircleMenu && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-72 p-4 rounded-2xl border border-emerald-400/35 bg-slate-950/90 backdrop-blur-xl shadow-2xl space-y-3 pointer-events-auto">
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-76 p-4 rounded-2xl border border-emerald-400/35 bg-slate-950/92 backdrop-blur-xl shadow-2xl space-y-3 pointer-events-auto">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200">
-            <CircleDot className="w-3.5 h-3.5" /> Open Voice Circle · ∞ Members
+            {circleIsPrivate ? <Lock className="w-3.5 h-3.5 text-amber-400" /> : <CircleDot className="w-3.5 h-3.5" />}
+            {circleIsPrivate ? 'Private Circle · Invite Only' : 'Open Voice Circle · ∞ Members'}
           </div>
           <p className="text-[11px] text-slate-400 leading-snug">
-            No member limit! The circle automatically grows as more friends join. Voices stay isolated inside the ring.
+            {circleIsPrivate
+              ? 'Only you and friends you explicitly invite can enter this group circle.'
+              : 'No member limit! The circle automatically grows as more friends join. Voices stay isolated inside the ring.'}
           </p>
           <input
             id="circle-name"
@@ -1506,23 +1668,118 @@ export default function World() {
             aria-label="Circle name"
             value={circleName}
             onChange={(e) => setCircleName(e.target.value)}
-            placeholder="Circle name (e.g. Design Sync)"
+            placeholder={circleIsPrivate ? 'Private group name (e.g. Squad)' : 'Circle name (e.g. Design Sync)'}
             className="w-full h-9 px-3 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
           />
+          <button
+            type="button"
+            onClick={() => setCircleIsPrivate((v) => !v)}
+            className={`w-full px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-between transition ${
+              circleIsPrivate
+                ? 'bg-amber-500/20 border-amber-400/55 text-amber-100'
+                : 'bg-white/6 border-white/12 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {circleIsPrivate ? <Lock className="w-3.5 h-3.5 text-amber-300" /> : <Globe className="w-3.5 h-3.5 text-emerald-300" />}
+              {circleIsPrivate ? 'Private (Invite Only)' : 'Open (Anyone Can Walk In)'}
+            </span>
+            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${circleIsPrivate ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-slate-200'}`}>
+              {circleIsPrivate ? 'ON' : 'OFF'}
+            </span>
+          </button>
           <div className="flex gap-2">
             <button
-              onClick={() => setShowCircleMenu(false)}
+              onClick={() => {
+                setShowCircleMenu(false);
+                setCircleIsPrivate(false);
+              }}
               className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-medium"
             >
               Cancel
             </button>
             <button
               onClick={createVoiceCircle}
-              className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
+              className={`flex-1 py-2 rounded-xl text-slate-950 text-xs font-bold ${
+                circleIsPrivate ? 'bg-amber-400 hover:bg-amber-300' : 'bg-emerald-500 hover:bg-emerald-400'
+              }`}
             >
-              Start Circle
+              {circleIsPrivate ? 'Start Private' : 'Start Circle'}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Host Voice & Moderation Status Banners */}
+      {(isMutedByHost || isBroadcasting) && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-none">
+          {isBroadcasting && (
+            <span className="px-3.5 py-1.5 rounded-full border border-amber-400/60 bg-amber-500/20 backdrop-blur-xl text-amber-100 text-[11px] font-semibold flex items-center gap-1.5 shadow-xl">
+              <Megaphone className="w-3.5 h-3.5 animate-pulse" /> Broadcasting to all members
+            </span>
+          )}
+          {isMutedByHost && (
+            <span className="px-3.5 py-1.5 rounded-full border border-rose-400/60 bg-rose-950/90 backdrop-blur-xl text-rose-100 text-[11px] font-semibold flex items-center gap-1.5 shadow-xl">
+              <MicOff className="w-3.5 h-3.5" /> Host has muted microphones
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Host Controls Popover (Founder & Co-Founders ONLY) */}
+      {showHostMenu && isHost && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-80 p-4 rounded-2xl border border-amber-400/45 bg-slate-950/94 backdrop-blur-xl shadow-2xl space-y-2.5 pointer-events-auto">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4" /> Host Controls · {userRole}
+            </span>
+            <button onClick={() => setShowHostMenu(false)} className="text-[11px] text-slate-400 hover:text-white">Close</button>
+          </div>
+          <button
+            onClick={toggleBroadcastVoice}
+            className={`w-full p-3 rounded-xl border text-left transition flex items-center justify-between ${
+              isBroadcasting
+                ? 'bg-amber-400/25 border-amber-400/70 text-amber-100'
+                : 'bg-white/6 border-white/12 text-slate-200 hover:bg-white/12'
+            }`}
+          >
+            <div>
+              <div className="text-xs font-semibold flex items-center gap-1.5">
+                <Megaphone className="w-3.5 h-3.5" /> Broadcast Voice (All Hear)
+              </div>
+              <div className="text-[10px] text-slate-400 mt-0.5">Everyone hears you at 100% volume anywhere</div>
+            </div>
+            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${isBroadcasting ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-slate-300'}`}>
+              {isBroadcasting ? 'ON' : 'OFF'}
+            </span>
+          </button>
+          <button
+            onClick={toggleMuteAllMembers}
+            className={`w-full p-3 rounded-xl border text-left transition flex items-center justify-between ${
+              hostControls.membersMuted
+                ? 'bg-rose-500/25 border-rose-400/70 text-rose-100'
+                : 'bg-white/6 border-white/12 text-slate-200 hover:bg-white/12'
+            }`}
+          >
+            <div>
+              <div className="text-xs font-semibold flex items-center gap-1.5">
+                <MicOff className="w-3.5 h-3.5" /> Mute All Members
+              </div>
+              <div className="text-[10px] text-slate-400 mt-0.5">Stops Explorers&apos; mics (Hosts can still speak)</div>
+            </div>
+            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${hostControls.membersMuted ? 'bg-rose-500 text-white' : 'bg-white/15 text-slate-300'}`}>
+              {hostControls.membersMuted ? 'ON' : 'OFF'}
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              setShowHostMenu(false);
+              setActivePanel('people');
+            }}
+            className="w-full py-2 px-3 rounded-xl bg-sky-500/18 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+          >
+            <MonitorUp className="w-3.5 h-3.5" /> Allow / Revoke Member Screen Share
+          </button>
         </div>
       )}
 
@@ -1541,6 +1798,10 @@ export default function World() {
               window.dispatchEvent(new CustomEvent('nw-eagle-focus', { detail: p }));
             }, 60);
           }}
+          isHost={isHost}
+          screenShareAllowedIds={hostControls.screenShareAllowedIds}
+          broadcastUserIds={hostControls.speakerUserIds}
+          onToggleScreenShare={handleToggleUserScreenShare}
         />
       )}
       {activePanel === 'chat' && (
@@ -1742,9 +2003,11 @@ export default function World() {
         <button
           data-tour="mic"
           onClick={toggleMic}
-          title={muted ? 'Enable spatial mic' : 'Mute mic'}
+          title={isMutedByHost ? 'Muted by host' : muted ? 'Enable spatial mic' : 'Mute mic'}
           className={`relative px-3 sm:px-3.5 h-10 rounded-xl flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
-            muted
+            isMutedByHost
+              ? 'bg-rose-500/20 border border-rose-400/40 text-rose-200 cursor-not-allowed'
+              : muted
               ? 'bg-white/10 text-slate-200 hover:bg-white/20'
               : speaking
               ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
@@ -1752,13 +2015,13 @@ export default function World() {
           }`}
         >
           {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-          <span className="hidden sm:inline">{muted ? 'Mic Off' : 'Live'}</span>
+          <span className="hidden sm:inline">{isMutedByHost ? 'Muted' : muted ? 'Mic Off' : 'Live'}</span>
           {nearbyVoiceCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[10px]">{nearbyVoiceCount}</span>
           )}
         </button>
 
-        {canScreenShare && (
+        {canScreenShare && hasScreenSharePermission && (
           <button
             data-tour="share"
             onClick={toggleStageShare}
@@ -1769,6 +2032,26 @@ export default function World() {
           >
             <MonitorUp className="w-4 h-4" />
             <span className="hidden md:inline">{stageStream ? 'Sharing' : 'Share'}</span>
+          </button>
+        )}
+
+        {isHost && (
+          <button
+            onClick={() => {
+              setShowHostMenu((v) => !v);
+              setShowCircleMenu(false);
+              setShowEmotes(false);
+              setShowPowers(false);
+            }}
+            title="Host Controls (Broadcast Voice, Mute All, Screen Share Access)"
+            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold shrink-0 transition ${
+              showHostMenu || isBroadcasting || hostControls.membersMuted
+                ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/30'
+                : 'bg-amber-400/18 border border-amber-400/45 text-amber-200 hover:bg-amber-400/28'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span className="hidden sm:inline">Host</span>
           </button>
         )}
 

@@ -384,7 +384,8 @@ export class ProximityVoiceManager {
     others: Array<{ socketId: string; position: { x: number; y: number; z: number } }>,
     activeCircleId: string | null = null,
     circleMemberIds: string[] = [],
-    inAnyCircleIds: Set<string> = new Set()
+    inAnyCircleIds: Set<string> = new Set(),
+    broadcastSocketIds: Set<string> = new Set()
   ) {
     const myId = this._myId();
     // Generous conversational range so everyone chatting in a group hears each other clearly!
@@ -438,16 +439,26 @@ export class ProximityVoiceManager {
       }
     };
 
-    if (activeCircleId) {
-      // Soundproof private Voice Circle: connect strictly to circle members at full volume
+    // Host megaphone broadcasters bypass BOTH distance fade and circle isolation!
+    const isMeBroadcasting = Boolean(myId && broadcastSocketIds.has(myId));
+    if (isMeBroadcasting) {
+      for (const o of others) {
+        maybeHealOrCreate(o.socketId, 1.0);
+      }
+    } else if (activeCircleId) {
+      // Soundproof private Voice Circle: connect strictly to circle members + any broadcasting host at full volume
       const allowed = new Set(circleMemberIds);
       for (const o of others) {
-        if (!allowed.has(o.socketId)) continue;
+        if (!allowed.has(o.socketId) && !broadcastSocketIds.has(o.socketId)) continue;
         maybeHealOrCreate(o.socketId, 1.0);
       }
     } else {
-      // Open-world roaming: talk naturally with nearby people who are ALSO outside any circle!
+      // Open-world roaming: talk naturally with nearby people outside circles + any broadcasting host!
       for (const o of others) {
+        if (broadcastSocketIds.has(o.socketId)) {
+          maybeHealOrCreate(o.socketId, 1.0);
+          continue;
+        }
         if (inAnyCircleIds.has(o.socketId)) continue;
         const dx = (o.position?.x ?? 0) - myPos.x;
         const dz = (o.position?.z ?? 0) - myPos.z;

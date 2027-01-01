@@ -27,6 +27,8 @@ export interface VoiceCircle {
   z: number;
   radius: number;
   members: string[];
+  isPrivate?: boolean;
+  invited?: string[];
 }
 
 export interface RemoteUser {

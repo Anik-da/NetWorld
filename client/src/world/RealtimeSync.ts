@@ -38,6 +38,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
   private myCircleId: string | null = null;
   private lastMoveSent = 0;
   private circleMemberCache = new Map<string, Set<string>>(); // circleId -> Set<socketId>
+  private circleMetaCache = new Map<string, { isPrivate: boolean; ownerId: string; invited: Set<string> }>();
   private socketCircleCache = new Map<string, string>(); // socketId -> circleId
   private heartbeatTimer: number | null = null;
   private otherOnlineCount = 0;
@@ -233,12 +234,16 @@ export class RealtimeSyncSocket implements RTSocketLike {
       const val = snap.val() || {};
       const list: any[] = [];
       this.circleMemberCache.clear();
+      this.circleMetaCache.clear();
       this.socketCircleCache.clear();
       for (const cid of Object.keys(val)) {
         const c = val[cid];
         if (!c || !c.id) continue;
         const membersObj = c.members || {};
         const membersArr = Object.keys(membersObj).filter((k) => Boolean(membersObj[k]));
+        const invitedObj = c.invited || {};
+        const invitedArr = Object.keys(invitedObj).filter((k) => Boolean(invitedObj[k]));
+        const isPrivate = Boolean(c.isPrivate);
         // Auto-delete empty circles (after 3s creation grace) so empty rings never pile up!
         if (membersArr.length === 0) {
           const ageMs = Date.now() - (Number(c.createdAt) || 0);
@@ -249,6 +254,11 @@ export class RealtimeSyncSocket implements RTSocketLike {
         }
         const mSet = new Set(membersArr);
         this.circleMemberCache.set(cid, mSet);
+        this.circleMetaCache.set(cid, {
+          isPrivate,
+          ownerId: String(c.ownerId || ''),
+          invited: new Set(invitedArr),
+        });
         membersArr.forEach((sid) => this.socketCircleCache.set(sid, cid));
         const dynamicRadius = Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(Math.max(1, membersArr.length))) * 10) / 10;
         list.push({
@@ -260,6 +270,8 @@ export class RealtimeSyncSocket implements RTSocketLike {
           z: Number(c.z) || 0,
           radius: dynamicRadius,
           members: membersArr,
+          isPrivate,
+          invited: invitedArr,
         });
       }
       this.fire('circles_updated', list);
@@ -410,6 +422,8 @@ export class RealtimeSyncSocket implements RTSocketLike {
       const radius = Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(1)) * 10) / 10;
       const x = Number.isFinite(data.x) ? data.x : this.stateSnapshot.position.x;
       const z = Number.isFinite(data.z) ? data.z : this.stateSnapshot.position.z;
+      const ownerId = this.user?.id || this.id;
+      const isPrivate = Boolean(data.isPrivate);
 
       if (this.myCircleId) {
         remove(ref(rtdb, `circles/${this.myCircleId}/members/${this.id}`)).catch(() => {});
@@ -419,23 +433,32 @@ export class RealtimeSyncSocket implements RTSocketLike {
       set(circleRef, {
         id,
         name,
-        ownerId: this.user?.id || this.id,
+        ownerId,
         ownerName: this.user?.display_name || 'Guest',
         x,
         z,
         radius,
+        isPrivate,
+        invited: { [ownerId]: true },
         members: { [this.id]: true },
         createdAt: Date.now(),
       }).catch(() => {});
       onDisconnect(ref(rtdb, `circles/${id}/members/${this.id}`)).remove().catch(() => {});
       update(ref(rtdb, `presence/${this.id}`), { circleId: id }).catch(() => {});
-      cb?.({ ok: true, circleId: id });
+      cb?.({ ok: true, circleId: id, isPrivate });
       return;
     }
 
     if (event === 'circle_join') {
       const cid = data.circleId;
       if (!cid) return cb?.({ ok: false });
+      const meta = this.circleMetaCache.get(cid);
+      const myUid = this.user?.id || this.id;
+      // Enforce Private (Invite-Only) circles!
+      if (meta?.isPrivate && meta.ownerId !== myUid && !meta.invited.has(myUid)) {
+        cb?.({ ok: false, error: 'This circle is private — invite required.' });
+        return;
+      }
       if (this.myCircleId && this.myCircleId !== cid) {
         remove(ref(rtdb, `circles/${this.myCircleId}/members/${this.id}`)).catch(() => {});
       }
@@ -473,11 +496,15 @@ export class RealtimeSyncSocket implements RTSocketLike {
     }
 
     if (event === 'circle_invite') {
-      const { toSocketId, circleId } = data;
+      const { toSocketId, toUserId, circleId } = data;
       if (!toSocketId || !circleId) return;
+      // Grant persistent entry permission so the invited friend can click Join or walk straight in!
+      if (toUserId) {
+        set(ref(rtdb, `circles/${circleId}/invited/${toUserId}`), true).catch(() => {});
+      }
       push(ref(rtdb, `invites/${toSocketId}`), {
         circleId,
-        circleName: data.circleName || 'Open Circle',
+        circleName: data.circleName || 'Private Circle',
         fromName: this.user?.display_name || 'A friend',
         createdAt: Date.now(),
       }).catch(() => {});
@@ -492,6 +519,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
           socketId: this.id,
           userId: this.user?.id || this.id,
           name: this.user?.display_name || 'Presenter',
+          mode: data.mode === 'livekit' ? 'livekit' : 'p2p',
           active: true,
           ts: Date.now(),
         }).catch(() => {});

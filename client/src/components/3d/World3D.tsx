@@ -297,23 +297,25 @@ function computeCircleRadius(memberCount: number): number {
   return Math.round(Math.max(3.2, 2.2 + 1.35 * Math.sqrt(Math.max(1, memberCount))) * 10) / 10;
 }
 
-function drawCircleLabel(name: string, count: number): THREE.CanvasTexture {
+function drawCircleLabel(name: string, count: number, isPrivate = false): THREE.CanvasTexture {
   const lc = document.createElement('canvas');
-  lc.width = 440;
+  lc.width = 480;
   lc.height = 72;
   const lctx = lc.getContext('2d')!;
-  lctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
+  lctx.fillStyle = isPrivate ? 'rgba(120, 53, 15, 0.88)' : 'rgba(6, 78, 59, 0.85)';
   lctx.beginPath();
-  lctx.roundRect(12, 10, 416, 52, 26);
+  lctx.roundRect(12, 10, 456, 52, 26);
   lctx.fill();
-  lctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+  lctx.strokeStyle = isPrivate ? 'rgba(251, 191, 36, 0.85)' : 'rgba(52, 211, 153, 0.7)';
   lctx.lineWidth = 2;
   lctx.stroke();
-  lctx.fillStyle = '#ecfdf5';
+  lctx.fillStyle = isPrivate ? '#fef3c7' : '#ecfdf5';
   lctx.font = '600 22px Inter, system-ui, sans-serif';
   lctx.textAlign = 'center';
   lctx.textBaseline = 'middle';
-  lctx.fillText(`🔒 ${name.slice(0, 16)} · ${count}/∞`, 220, 36);
+  const badge = isPrivate ? '🔒' : '🌐';
+  const suffix = isPrivate ? ' · Invite Only' : ` · ${count}/∞`;
+  lctx.fillText(`${badge} ${name.slice(0, 15)}${suffix}`, 240, 36);
   const ltex = new THREE.CanvasTexture(lc);
   ltex.colorSpace = THREE.SRGBColorSpace;
   return ltex;
@@ -2363,18 +2365,22 @@ export default function World3D({
         seenCircleIds.add(c.id);
         const memberCount = c.members?.length || 1;
         const targetRadius = computeCircleRadius(memberCount);
-        const labelKey = `${c.name}:${memberCount}`;
+        const labelKey = `${c.name}:${memberCount}:${c.isPrivate ? 1 : 0}`;
         let entry = circleMeshesRef.current.get(c.id);
         if (!entry) {
           const cg = new THREE.Group();
           const yGround = getGroundHeight(c.x, c.z);
           cg.position.set(c.x, yGround + 0.08, c.z);
 
+          const isPriv = Boolean(c.isPrivate);
+          const ringHex = isPriv ? 0xf59e0b : 0x34d399;
+          const discHex = isPriv ? 0xd97706 : 0x10b981;
+
           // Glowing floor perimeter ring (shared unit geometry scaled smoothly — zero GPU realloc!)
           const ringMat = new THREE.MeshBasicMaterial({
-            color: 0x34d399,
+            color: ringHex,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.78,
             side: THREE.DoubleSide,
             depthWrite: false,
           });
@@ -2384,9 +2390,9 @@ export default function World3D({
 
           // Subtle translucent tinted soundproof floor disc (shared unit radius, scaled smoothly!)
           const discMat = new THREE.MeshBasicMaterial({
-            color: 0x10b981,
+            color: discHex,
             transparent: true,
-            opacity: 0.12,
+            opacity: isPriv ? 0.14 : 0.12,
             depthWrite: false,
           });
           const disc = new THREE.Mesh(_sharedCircleDiscGeo, discMat);
@@ -2395,9 +2401,9 @@ export default function World3D({
 
           // Translucent glass acoustic boundary wall rim (shared unit radius, scaled smoothly!)
           const wallMat = new THREE.MeshBasicMaterial({
-            color: 0x34d399,
+            color: ringHex,
             transparent: true,
-            opacity: 0.09,
+            opacity: isPriv ? 0.13 : 0.09,
             side: THREE.DoubleSide,
             depthWrite: false,
           });
@@ -2406,11 +2412,11 @@ export default function World3D({
           wall.scale.set(targetRadius, 1, targetRadius);
           cg.add(wall);
 
-          // Floating circle label with live member count / ∞
-          const ltex = drawCircleLabel(c.name, memberCount);
+          // Floating circle label with live member count / Private Invite-Only badge
+          const ltex = drawCircleLabel(c.name, memberCount, isPriv);
           const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: false }));
           label.position.set(0, 2.75, 0);
-          label.scale.set(3.2, 0.52, 1);
+          label.scale.set(3.4, 0.52, 1);
           cg.add(label);
 
           scene.add(cg);
@@ -2437,7 +2443,7 @@ export default function World3D({
           if (entry.labelKey !== labelKey) {
             const mat = entry.label.material as THREE.SpriteMaterial;
             mat.map?.dispose();
-            mat.map = drawCircleLabel(c.name, memberCount);
+            mat.map = drawCircleLabel(c.name, memberCount, Boolean(c.isPrivate));
             mat.needsUpdate = true;
             entry.labelKey = labelKey;
           }
@@ -2458,10 +2464,16 @@ export default function World3D({
       // Auto-join / auto-leave soundproof circle when walking inside/outside the live auto-sized ring
       if (voiceTick % 12 === 0 && manager.getSocket()?.id) {
         const myCurCircleId = useStore.getState().activeCircleId;
+        const myUid = useStore.getState().user?.id || manager.getSocket()?.id || '';
         const standingIn = activeCircles.find(
           (c) => Math.hypot(pos.x - c.x, pos.z - c.z) <= computeCircleRadius(c.members?.length || 1)
         );
-        if (standingIn && standingIn.id !== myCurCircleId) {
+        const canEnterStanding =
+          standingIn &&
+          (!standingIn.isPrivate ||
+            standingIn.ownerId === myUid ||
+            (Array.isArray(standingIn.invited) && standingIn.invited.includes(myUid)));
+        if (standingIn && canEnterStanding && standingIn.id !== myCurCircleId) {
           manager.getRegionClient().joinCircle(standingIn.id);
         } else if (!standingIn && myCurCircleId) {
           const cur = activeCircles.find((c) => c.id === myCurCircleId);
@@ -2474,6 +2486,7 @@ export default function World3D({
       }
 
       // Update spatial audio: inside a circle = isolated to that circle; outside = nearby roaming people!
+      // Broadcasting Founders / Co-Founders bypass distance & circle isolation automatically.
       voiceTick++;
       if (voiceTick % 6 === 0) {
         const st = useStore.getState();
@@ -2482,6 +2495,17 @@ export default function World3D({
         for (const c of st.circles) {
           for (const sid of c.members || []) inAnyCircleIds.add(sid);
         }
+        const broadcastUids: Set<string> = (window as any).__nwBroadcastUserIds || new Set<string>();
+        const broadcastSocketIds = new Set<string>();
+        if (broadcastUids.size > 0) {
+          const mySockId = manager.getSocket()?.id;
+          if (st.user?.id && broadcastUids.has(st.user.id) && mySockId) {
+            broadcastSocketIds.add(mySockId);
+          }
+          for (const o of curState.others || []) {
+            if (o.userId && broadcastUids.has(o.userId)) broadcastSocketIds.add(o.socketId);
+          }
+        }
         if (voiceRef.current) {
           voiceRef.current.updateSpatialPositions(
             pos,
@@ -2489,7 +2513,8 @@ export default function World3D({
             curState.others || [],
             myCircle ? myCircle.id : null,
             myCircle ? myCircle.members : [],
-            inAnyCircleIds
+            inAnyCircleIds,
+            broadcastSocketIds
           );
         }
         window.dispatchEvent(new CustomEvent('nw-prox-update', { detail: { pos: { ...pos }, others: curState.others || [] } }));

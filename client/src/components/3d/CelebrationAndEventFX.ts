@@ -447,8 +447,9 @@ export function buildCelebrationTheme(): CelebrationRig {
       const proto = gltf.scene;
       proto.traverse((c: any) => {
         if (c.isMesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
+          // Disable dynamic shadow casting on 96 decorative crates to keep frame rate silky smooth!
+          c.castShadow = false;
+          c.receiveShadow = false;
         }
       });
       // Place firecracker crates along the outer edges of ALL 12 non-party islands!
@@ -548,7 +549,7 @@ export function buildCelebrationTheme(): CelebrationRig {
   );
 
   // 7) Floating Diwali Sky Lanterns drifting over the ocean
-  const lanternCount = 72;
+  const lanternCount = 48;
   const lanternGeo = new THREE.CylinderGeometry(0.32, 0.24, 0.62, 8);
   const lanternMat = new THREE.MeshBasicMaterial({
     color: 0xffc66d,
@@ -575,6 +576,9 @@ export function buildCelebrationTheme(): CelebrationRig {
   plazaGlow.position.set(0, 8, 2);
   group.add(plazaGlow);
 
+  const _pos = new THREE.Vector3();
+  let flameTick = 0;
+
   return {
     group,
     setVisible(v: boolean) {
@@ -582,15 +586,19 @@ export function buildCelebrationTheme(): CelebrationRig {
     },
     update(t: number, dt: number) {
       if (!group.visible) return;
-      const flick = 0.88 + Math.sin(t * 9.5) * 0.1 + Math.sin(t * 17.3) * 0.06;
-      for (let i = 0; i < diyaPositions.length; i++) {
-        const [x, y, z] = diyaPositions[i];
-        const f = flick + Math.sin(t * 6.5 + i * 1.7) * 0.08;
-        _s.set(f, f * 1.08, f);
-        _m.compose(new THREE.Vector3(x, y + 0.19, z), _q, _s);
-        flames.setMatrixAt(i, _m);
+      // Update diya flames every other frame & reuse scratch Vector3 (zero GC pauses!)
+      if ((flameTick++ & 1) === 0) {
+        const flick = 0.88 + Math.sin(t * 9.5) * 0.1 + Math.sin(t * 17.3) * 0.06;
+        for (let i = 0; i < diyaPositions.length; i++) {
+          const [x, y, z] = diyaPositions[i];
+          const f = flick + Math.sin(t * 6.5 + i * 1.7) * 0.08;
+          _s.set(f, f * 1.08, f);
+          _pos.set(x, y + 0.19, z);
+          _m.compose(_pos, _q, _s);
+          flames.setMatrixAt(i, _m);
+        }
+        flames.instanceMatrix.needsUpdate = true;
       }
-      flames.instanceMatrix.needsUpdate = true;
 
       for (let i = 0; i < lanternCount; i++) {
         const l = lanternData[i];
@@ -599,7 +607,8 @@ export function buildCelebrationTheme(): CelebrationRig {
         const swayX = l.x + Math.sin(t * 0.45 + l.phase) * 1.9;
         const swayZ = l.z + Math.cos(t * 0.35 + l.phase) * 1.9;
         _s.setScalar(l.scale);
-        _m.compose(new THREE.Vector3(swayX, l.baseY, swayZ), _q, _s);
+        _pos.set(swayX, l.baseY, swayZ);
+        _m.compose(_pos, _q, _s);
         lanterns.setMatrixAt(i, _m);
       }
       lanterns.instanceMatrix.needsUpdate = true;
@@ -739,7 +748,7 @@ export interface IslandFireworksRig {
   dispose: () => void;
 }
 
-const MAX_FW_SPARKS = 10000;
+const MAX_FW_SPARKS = 4500;
 const FW_COLORS = [0xffc107, 0xff5722, 0xe91e63, 0x00e5ff, 0x76ff03, 0xc51162, 0xfff59d, 0xd500f9];
 
 /**
@@ -881,28 +890,28 @@ export function buildIslandFireworks(): IslandFireworksRig {
   return {
     group,
     launchAroundIsland(cx: number, cz: number, half: number) {
-      // MASSIVE 32-rocket 4-wave sky show from ALL sides of the current island + nearby horizon hubs!
-      for (let wave = 0; wave < 4; wave++) {
+      // Balanced 16-rocket sky show from ALL sides of the current island + nearby horizon hubs!
+      for (let wave = 0; wave < 2; wave++) {
         for (let side = 0; side < 4; side++) {
-          spawnRocketFromEdge(cx, cz, half, side, wave * 0.34 + side * 0.06);
+          spawnRocketFromEdge(cx, cz, half, side, wave * 0.38 + side * 0.07);
         }
       }
-      // Bonus outer skyline bursts across surrounding hubs so the entire 360° sky lights up!
+      // Bonus outer skyline bursts across surrounding hubs so the entire 360° sky lights up smoothly!
       CAMPUS_ISLANDS.slice(0, 5).forEach((isl, idx) => {
         if (Math.hypot(isl.cx - cx, isl.cz - cz) < 12) return;
-        for (let k = 0; k < 4; k++) {
-          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, 0.25 + k * 0.38);
+        for (let k = 0; k < 2; k++) {
+          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, 0.25 + k * 0.42);
         }
       });
     },
     launchCelebrationSalvo() {
-      // GRAND 48-rocket New Year's Eve finale across Welcome Plaza, 4 hubs & Party Island!
+      // Smooth 24-rocket New Year's Eve finale across Welcome Plaza, 4 hubs & Party Island!
       const showIslands = CAMPUS_ISLANDS.filter((i) =>
         ['plaza', 'conference', 'outdoor', 'lounge', 'hub', 'party'].includes(i.type)
       );
       showIslands.forEach((isl, idx) => {
-        for (let k = 0; k < 8; k++) {
-          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, k * 0.28 + idx * 0.1);
+        for (let k = 0; k < 4; k++) {
+          spawnRocketFromEdge(isl.cx, isl.cz, getIslandHalf(isl), idx + k, k * 0.32 + idx * 0.12);
         }
       });
     },

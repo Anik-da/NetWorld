@@ -256,12 +256,14 @@ export class LiveKitCircleClient {
 
   /**
    * Adjusts remote speaker volumes in real time based on 3D walking distance!
+   * - Broadcasting Founders / Co-Founders are ALWAYS heard at full volume (1.0) globally!
    * - Inside a private Voice Circle: everyone is crisp full volume (1.0).
    * - Roaming outside: hear anyone nearby within 16m with natural distance fade.
    */
   updateProximityVolumes(
     myPos: { x: number; y: number; z: number },
-    others: Array<{ userId: string; position: { x: number; y: number; z: number } }>
+    others: Array<{ userId: string; position: { x: number; y: number; z: number } }>,
+    broadcastUserIds?: Set<string>
   ): number {
     if (!this.room || this.room.state !== 'connected') return 0;
     if (!this.isOpenWorldRoom) {
@@ -279,6 +281,12 @@ export class LiveKitCircleClient {
     let audible = 0;
     this.attachedEls.forEach((el, key) => {
       const uid = key.slice(0, key.lastIndexOf(':'));
+      // Host megaphone broadcast bypasses proximity fade completely!
+      if (broadcastUserIds && broadcastUserIds.has(uid)) {
+        el.volume = 1.0;
+        audible++;
+        return;
+      }
       const p = posByUser.get(uid);
       if (!p) {
         el.volume = 0;
@@ -353,6 +361,8 @@ export class LiveKitStageClient {
   private remoteAudioEls = new Map<string, HTMLMediaElement>();
   private audioHost: HTMLDivElement;
   private remoteAudioMuted = false;
+  private presenterIdentity: string | null = null;
+  private connectPromise: Promise<boolean> | null = null;
 
   constructor(onRemoteScreen: (stream: MediaStream | null, presenterName: string | null) => void) {
     this.onRemoteScreen = onRemoteScreen;
@@ -382,55 +392,110 @@ export class LiveKitStageClient {
 
   async connect(identity: string, name: string): Promise<boolean> {
     if (this.room?.state === 'connected') return true;
-    const creds = await fetchLiveKitToken({ room: 'solarium-stage', identity, name, canPublish: true });
-    if (!creds?.url || !creds?.token) return false;
-    const quotaErr = await precheckLiveKitQuota(creds.url, creds.token);
-    if (quotaErr) {
-      console.warn('[LiveKitStage] quota reached — using free P2P stage fallback:', quotaErr);
-      return false;
-    }
+    if (this.connectPromise) return this.connectPromise;
+    const task = (async () => {
+      const creds = await fetchLiveKitToken({ room: 'solarium-stage', identity, name, canPublish: true });
+      if (!creds?.url || !creds?.token) return false;
+      const quotaErr = await precheckLiveKitQuota(creds.url, creds.token);
+      if (quotaErr) {
+        console.warn('[LiveKitStage] quota reached — using free P2P stage fallback:', quotaErr);
+        return false;
+      }
 
-    const room = new Room({ adaptiveStream: true, dynacast: true });
+      const room = new Room({ adaptiveStream: true, dynacast: true });
 
-    room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-      if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
-        const ms = new MediaStream([track.mediaStreamTrack]);
-        this.onRemoteScreen(ms, participant.name || participant.identity);
-      } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
-        const el = track.attach();
-        el.autoplay = true;
-        el.muted = this.remoteAudioMuted;
-        (el as HTMLMediaElement).volume = 1.0;
+      room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+        if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
+          this.presenterIdentity = participant.identity;
+          const ms = new MediaStream([track.mediaStreamTrack]);
+          this.onRemoteScreen(ms, participant.name || participant.identity);
+        } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
+          const el = track.attach();
+          el.autoplay = true;
+          el.muted = this.remoteAudioMuted;
+          (el as HTMLMediaElement).volume = 1.0;
+          const key = `${participant.identity}-stage-audio`;
+          this.remoteAudioEls.get(key)?.remove();
+          this.remoteAudioEls.set(key, el);
+          this.audioHost.appendChild(el);
+          void el.play().catch(() => {});
+        }
+      });
+
+      room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+        if (pub.source === Track.Source.ScreenShare) {
+          if (this.presenterIdentity === participant.identity) this.presenterIdentity = null;
+          this.onRemoteScreen(null, null);
+        } else if (pub.source === Track.Source.ScreenShareAudio) {
+          const key = `${participant.identity}-stage-audio`;
+          const el = this.remoteAudioEls.get(key);
+          if (el) {
+            track.detach(el);
+            el.remove();
+            this.remoteAudioEls.delete(key);
+          }
+        }
+      });
+
+      room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
         const key = `${participant.identity}-stage-audio`;
         this.remoteAudioEls.get(key)?.remove();
-        this.remoteAudioEls.set(key, el);
-        this.audioHost.appendChild(el);
-        void el.play().catch(() => {});
-      }
-    });
-
-    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-      if (pub.source === Track.Source.ScreenShare) {
-        this.onRemoteScreen(null, null);
-      } else if (pub.source === Track.Source.ScreenShareAudio) {
-        const key = `${participant.identity}-stage-audio`;
-        const el = this.remoteAudioEls.get(key);
-        if (el) {
-          track.detach(el);
-          el.remove();
-          this.remoteAudioEls.delete(key);
+        this.remoteAudioEls.delete(key);
+        if (this.presenterIdentity === participant.identity) {
+          this.presenterIdentity = null;
+          this.onRemoteScreen(null, null);
         }
-      }
-    });
+      });
 
+      try {
+        await room.connect(creds.url, creds.token);
+        this.room = room;
+        // Attach any ScreenShare video/audio tracks that were ALREADY published before this viewer joined!
+        const attachExisting = (participant: RemoteParticipant) => {
+          participant.trackPublications.forEach((pub) => {
+            const track = pub.track as RemoteTrack | undefined;
+            if (!track) return;
+            if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
+              this.presenterIdentity = participant.identity;
+              const ms = new MediaStream([track.mediaStreamTrack]);
+              this.onRemoteScreen(ms, participant.name || participant.identity);
+            } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
+              const el = track.attach();
+              el.autoplay = true;
+              el.muted = this.remoteAudioMuted;
+              (el as HTMLMediaElement).volume = 1.0;
+              const key = `${participant.identity}-stage-audio`;
+              this.remoteAudioEls.get(key)?.remove();
+              this.remoteAudioEls.set(key, el);
+              this.audioHost.appendChild(el);
+              void el.play().catch(() => {});
+            }
+          });
+        };
+        room.remoteParticipants.forEach((p) => attachExisting(p));
+        return true;
+      } catch (err: any) {
+        console.warn('[LiveKitStage] connect failed — using free P2P stage fallback:', err?.message || err);
+        await room.disconnect().catch(() => {});
+        return false;
+      }
+    })();
+    this.connectPromise = task;
     try {
-      await room.connect(creds.url, creds.token);
-      this.room = room;
-      return true;
-    } catch (err: any) {
-      console.warn('[LiveKitStage] connect failed — using free P2P stage fallback:', err?.message || err);
-      await room.disconnect().catch(() => {});
-      return false;
+      return await task;
+    } finally {
+      if (this.connectPromise === task) this.connectPromise = null;
+    }
+  }
+
+  async disconnect(): Promise<void> {
+    this.presenterIdentity = null;
+    this.remoteAudioEls.forEach((el) => el.remove());
+    this.remoteAudioEls.clear();
+    if (this.room) {
+      const old = this.room;
+      this.room = null;
+      await old.disconnect().catch(() => {});
     }
   }
 
@@ -506,12 +571,7 @@ export class LiveKitStageClient {
   }
 
   async destroy() {
-    this.remoteAudioEls.forEach((el) => el.remove());
-    this.remoteAudioEls.clear();
-    if (this.room) {
-      await this.room.disconnect().catch(() => {});
-      this.room = null;
-    }
+    await this.disconnect();
     this.audioHost.remove();
   }
 }
