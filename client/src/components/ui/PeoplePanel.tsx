@@ -11,9 +11,11 @@ interface PeoplePanelProps {
   onTravelToRegion: (regionId: string) => void;
   onWatchInEagle?: (pos: { x: number; z: number }, name: string) => void;
   isHost?: boolean;
+  isFounder?: boolean;
   screenShareAllowedIds?: Record<string, boolean>;
   broadcastUserIds?: Record<string, boolean>;
   onToggleScreenShare?: (userId: string, name: string, allow: boolean) => void;
+  onToggleSpeaker?: (userId: string, name: string, allow: boolean) => void;
 }
 
 export default function PeoplePanel({
@@ -22,9 +24,11 @@ export default function PeoplePanel({
   onTravelToRegion,
   onWatchInEagle,
   isHost = false,
+  isFounder = false,
   screenShareAllowedIds = {},
   broadcastUserIds = {},
   onToggleScreenShare,
+  onToggleSpeaker,
 }: PeoplePanelProps) {
   const { user, remoteUsers } = useStore();
   const [tab, setTab] = useState<'nearby' | 'directory'>('nearby');
@@ -197,27 +201,6 @@ export default function PeoplePanel({
                     >
                       <MessageSquare className="w-3 h-3" />
                     </button>
-                    {isHost && onToggleScreenShare && (
-                      <button
-                        onClick={() => {
-                          const currentlyAllowed = Boolean(screenShareAllowedIds[p.userId]);
-                          onToggleScreenShare(p.userId, p.display_name, !currentlyAllowed);
-                        }}
-                        title={
-                          screenShareAllowedIds[p.userId]
-                            ? `Revoke screen share for ${p.display_name}`
-                            : `Allow ${p.display_name} to share screen`
-                        }
-                        className={`py-1.5 px-2 rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-1 transition ${
-                          screenShareAllowedIds[p.userId]
-                            ? 'bg-sky-500/30 border-sky-400/60 text-sky-100 hover:bg-sky-500/45'
-                            : 'bg-white/8 border-white/10 text-slate-300 hover:bg-white/15'
-                        }`}
-                      >
-                        <MonitorUp className="w-3 h-3" />
-                        <span>{screenShareAllowedIds[p.userId] ? 'Can Share' : 'Share'}</span>
-                      </button>
-                    )}
                     {!conn && (
                       <button
                         onClick={() => sendConnect(p.userId)}
@@ -231,6 +214,52 @@ export default function PeoplePanel({
                       <span className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300" title="Connected"><Check className="w-3.5 h-3.5" /></span>
                     )}
                   </div>
+                  {(isHost && onToggleScreenShare || isFounder && onToggleSpeaker) && (
+                    <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center gap-1.5">
+                      {isHost && onToggleScreenShare && (
+                        <button
+                          onClick={() => {
+                            const currentlyAllowed = Boolean(screenShareAllowedIds[p.userId]);
+                            onToggleScreenShare(p.userId, p.display_name, !currentlyAllowed);
+                          }}
+                          title={
+                            screenShareAllowedIds[p.userId]
+                              ? `Revoke screen share for ${p.display_name}`
+                              : `Allow ${p.display_name} to share screen`
+                          }
+                          className={`flex-1 py-1.5 px-2 rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-1 transition ${
+                            screenShareAllowedIds[p.userId]
+                              ? 'bg-sky-500/30 border-sky-400/60 text-sky-100 hover:bg-sky-500/45'
+                              : 'bg-white/8 border-white/10 text-slate-300 hover:bg-white/15'
+                          }`}
+                        >
+                          <MonitorUp className="w-3 h-3" />
+                          <span>{screenShareAllowedIds[p.userId] ? 'Can Share' : 'Share'}</span>
+                        </button>
+                      )}
+                      {isFounder && onToggleSpeaker && (
+                        <button
+                          onClick={() => {
+                            const currentlyOnAir = Boolean(broadcastUserIds[p.userId]);
+                            onToggleSpeaker(p.userId, p.display_name, !currentlyOnAir);
+                          }}
+                          title={
+                            broadcastUserIds[p.userId]
+                              ? `Revoke global mic (everyone hears) for ${p.display_name}`
+                              : `Allow ${p.display_name} to speak so everyone hears them`
+                          }
+                          className={`flex-1 py-1.5 px-2 rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-1 transition ${
+                            broadcastUserIds[p.userId]
+                              ? 'bg-amber-400/30 border-amber-400/70 text-amber-100 hover:bg-amber-400/45'
+                              : 'bg-white/8 border-white/10 text-slate-300 hover:bg-white/15'
+                          }`}
+                        >
+                          <Megaphone className="w-3 h-3" />
+                          <span>{broadcastUserIds[p.userId] ? 'Mic: All Hear' : 'Allow Mic'}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })

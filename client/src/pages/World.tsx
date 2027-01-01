@@ -188,7 +188,7 @@ export default function World() {
   const hostControlsRef = useRef<HostControlsState>(DEFAULT_HOST_CONTROLS);
   const [showHostMenu, setShowHostMenu] = useState(false);
   const isBroadcasting = Boolean(user?.id && hostControls.speakerUserIds[user.id]);
-  const isMutedByHost = Boolean(hostControls.membersMuted && !isHost);
+  const isMutedByHost = Boolean(hostControls.membersMuted && !isHost && !isBroadcasting);
   const hasScreenSharePermission = isHost || Boolean(user?.id && hostControls.screenShareAllowedIds[user.id]);
   const stageStreamRef = useRef<MediaStream | null>(null);
   const userRef = useRef(user);
@@ -277,9 +277,9 @@ export default function World() {
     };
   }, []);
 
-  // Immediately enforce Host "Mute All Members" on Explorers (Founders & Co-Founders speak freely!)
+  // Immediately enforce Host "Mute All Members" on Explorers (Founders, Co-Founders & granted Speakers speak freely!)
   useEffect(() => {
-    if (!hostControls.membersMuted || isHost) return;
+    if (!hostControls.membersMuted || isHost || isBroadcasting) return;
     if (!muted) {
       void lkCircleRef.current?.setMicEnabled(false);
       voiceRef.current?.mute();
@@ -287,7 +287,7 @@ export default function World() {
       wmRef.current?.setVoiceState(true, false);
       toast({ title: 'Host muted all microphones', variant: 'default' });
     }
-  }, [hostControls.membersMuted, isHost, muted]);
+  }, [hostControls.membersMuted, isHost, isBroadcasting, muted]);
 
   // Auto-start scheduled Treasure Hunt the exact second the countdown reaches 0!
   useEffect(() => {
@@ -1309,6 +1309,18 @@ export default function World() {
     });
   }
 
+  async function handleToggleUserSpeaker(targetUserId: string, targetName: string, allow: boolean) {
+    if (!isFounder || !targetUserId) return;
+    await setHostBroadcast(targetUserId, allow);
+    toast({
+      title: allow ? `📢 ${targetName} can speak to everyone!` : `Revoked global mic for ${targetName}`,
+      description: allow
+        ? 'Everyone in the world hears them at full volume (even if Mute All is ON).'
+        : 'Back to normal proximity voice.',
+      variant: allow ? 'success' : 'default',
+    });
+  }
+
   function travel(regionId: string) {
     wmRef.current?.travelToRegion(regionId);
     setCameraMode('follow');
@@ -2107,9 +2119,11 @@ export default function World() {
             }, 60);
           }}
           isHost={isHost}
+          isFounder={isFounder}
           screenShareAllowedIds={hostControls.screenShareAllowedIds}
           broadcastUserIds={hostControls.speakerUserIds}
           onToggleScreenShare={handleToggleUserScreenShare}
+          onToggleSpeaker={handleToggleUserSpeaker}
         />
       )}
       {activePanel === 'chat' && (
