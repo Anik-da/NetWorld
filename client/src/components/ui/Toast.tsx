@@ -35,17 +35,17 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: () => void }) 
   return (
     <div
       className={`
-        pointer-events-auto flex items-center gap-3 w-64 rounded-xl border p-4 shadow-xl
-        animate-in slide-in-from-right-2 duration-300 ${variants[toast.variant ?? 'default']}
+        pointer-events-auto flex items-center gap-2.5 w-auto max-w-[min(92vw,340px)] rounded-xl border px-3.5 py-2.5 shadow-xl
+        animate-in fade-in slide-in-from-top-2 duration-200 ${variants[toast.variant ?? 'default']}
       `}
     >
       <div className="flex-shrink-0 text-current">{icon}</div>
       <div className="min-w-0 flex-1">
-        <h4 className="text-sm font-semibold">{toast.title}</h4>
-        {toast.description && <p className="text-xs mt-0.5 opacity-80">{toast.description}</p>}
+        <h4 className="text-xs font-semibold leading-tight">{toast.title}</h4>
+        {toast.description && <p className="text-[11px] mt-0.5 opacity-80 leading-tight">{toast.description}</p>}
       </div>
-      <button onClick={onRemove} className="text-slate-500 hover:text-slate-300">
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+      <button onClick={onRemove} className="text-slate-500 hover:text-slate-300 shrink-0">
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
       </button>
     </div>
   );
@@ -56,8 +56,9 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
 
   const add = useCallback((toast: Omit<Toast, 'id'>) => {
     const id = Math.random().toString(36).slice(2, 9);
-    setToasts((prev) => [...prev, { ...toast, id }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 5000);
+    // Keep at most 2 compact notifications at top-center so they NEVER overlap the Leaderboard, Circle pill, or side panels!
+    setToasts((prev) => [...prev.slice(-1), { ...toast, id }]);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3500);
   }, []);
 
   const remove = useCallback((id: string) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
@@ -65,7 +66,7 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ toasts, add, remove }}>
       {children}
-      <div className="fixed top-16 right-5 z-50 flex flex-col gap-2 pointer-events-none">
+      <div className="fixed top-[68px] sm:top-[72px] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none">
         {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} onRemove={() => remove(t.id)} />
         ))}

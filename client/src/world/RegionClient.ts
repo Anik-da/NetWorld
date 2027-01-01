@@ -162,9 +162,17 @@ export class RegionClient {
     this.socket.emit('update_avatar', { avatar_style, avatar_colors });
   }
 
-  createCircle(name: string, x: number, z: number, radius = 5.5, isPrivate = false, cb?: (res: any) => void) {
+  createCircle(
+    name: string,
+    x: number,
+    z: number,
+    radius = 5.5,
+    isPrivate = false,
+    cb?: (res: any) => void,
+    invitedUserIds?: string[]
+  ) {
     if (!this.socket || !this.authenticated) return;
-    this.socket.emit('circle_create', { name, x, z, radius, isPrivate }, cb);
+    this.socket.emit('circle_create', { name, x, z, radius, isPrivate, invitedUserIds }, cb);
   }
 
   joinCircle(circleId: string, cb?: (res: any) => void) {

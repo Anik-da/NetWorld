@@ -424,6 +424,12 @@ export class RealtimeSyncSocket implements RTSocketLike {
       const z = Number.isFinite(data.z) ? data.z : this.stateSnapshot.position.z;
       const ownerId = this.user?.id || this.id;
       const isPrivate = Boolean(data.isPrivate);
+      const invitedMap: Record<string, boolean> = { [ownerId]: true };
+      if (Array.isArray(data.invitedUserIds)) {
+        for (const uid of data.invitedUserIds) {
+          if (uid) invitedMap[String(uid)] = true;
+        }
+      }
 
       if (this.myCircleId) {
         remove(ref(rtdb, `circles/${this.myCircleId}/members/${this.id}`)).catch(() => {});
@@ -439,7 +445,7 @@ export class RealtimeSyncSocket implements RTSocketLike {
         z,
         radius,
         isPrivate,
-        invited: { [ownerId]: true },
+        invited: invitedMap,
         members: { [this.id]: true },
         createdAt: Date.now(),
       }).catch(() => {});
@@ -484,6 +490,25 @@ export class RealtimeSyncSocket implements RTSocketLike {
           .catch(() => {});
         update(ref(rtdb, `presence/${this.id}`), { circleId: null }).catch(() => {});
       }
+      return;
+    }
+
+    if (event === 'circle_set_private') {
+      const cid = data.circleId;
+      if (!cid) return cb?.({ ok: false });
+      const nextPriv = Boolean(data.isPrivate);
+      const patch: Record<string, any> = { isPrivate: nextPriv };
+      const myUid = this.user?.id || this.id;
+      if (nextPriv) {
+        patch[`invited/${myUid}`] = true;
+        if (Array.isArray(data.invitedUserIds)) {
+          for (const uid of data.invitedUserIds) {
+            if (uid) patch[`invited/${String(uid)}`] = true;
+          }
+        }
+      }
+      update(ref(rtdb, `circles/${cid}`), patch).catch(() => {});
+      cb?.({ ok: true, isPrivate: nextPriv });
       return;
     }
 

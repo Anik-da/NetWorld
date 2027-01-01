@@ -187,7 +187,6 @@ export default function World() {
   const [hostControls, setHostControls] = useState<HostControlsState>(DEFAULT_HOST_CONTROLS);
   const hostControlsRef = useRef<HostControlsState>(DEFAULT_HOST_CONTROLS);
   const [showHostMenu, setShowHostMenu] = useState(false);
-  const [circleIsPrivate, setCircleIsPrivate] = useState(false);
   const isBroadcasting = Boolean(user?.id && hostControls.speakerUserIds[user.id]);
   const isMutedByHost = Boolean(hostControls.membersMuted && !isHost);
   const hasScreenSharePermission = isHost || Boolean(user?.id && hostControls.screenShareAllowedIds[user.id]);
@@ -1171,21 +1170,64 @@ export default function World() {
     if (!wm) return;
     const name = circleName.trim() || `${user?.display_name?.split(' ')[0] || 'Open'}'s Circle`;
     const pos = wm.getState().position || { x: 0, z: 14 };
-    const isPriv = circleIsPrivate;
-    wm.getRegionClient().createCircle(name, pos.x, pos.z, undefined, isPriv, (res) => {
+    wm.getRegionClient().createCircle(name, pos.x, pos.z, undefined, false, (res) => {
       if (res?.ok) {
         setCircleName('');
-        setCircleIsPrivate(false);
         setShowCircleMenu(false);
         toast({
-          title: isPriv ? `🔒 Private circle "${name}" active` : `🌐 Open circle "${name}" active`,
-          description: isPriv
-            ? 'Invite-only! Nobody else can enter unless you invite them.'
-            : '∞ Unlimited members — ring grows automatically as friends join!',
+          title: `Open circle "${name}" active`,
+          description: '∞ Unlimited members — make it Private anytime from the huddle box!',
           variant: 'success',
         });
       }
     });
+  }
+
+  function handleToggleHuddlePrivate() {
+    const wm = wmRef.current;
+    if (!wm) return;
+    const huddleUserIds = Array.from(
+      new Set(
+        [user?.id, ...huddle.map((m) => m.userId)].filter((id): id is string => Boolean(id))
+      )
+    );
+    // Already inside a circle: toggle Private ↔ Open (keep everyone currently in the huddle invited!)
+    if (myActiveCircle) {
+      const nextPriv = !myActiveCircle.isPrivate;
+      wm.getSocket()?.emit('circle_set_private', {
+        circleId: myActiveCircle.id,
+        isPrivate: nextPriv,
+        invitedUserIds: huddleUserIds,
+      });
+      toast({
+        title: nextPriv ? '🔒 Circle is now Private' : '🌐 Circle is now Open',
+        description: nextPriv
+          ? 'Only current group members & people you invite can enter.'
+          : 'Anyone can walk in again.',
+        variant: 'success',
+      });
+      return;
+    }
+    // Not in a circle yet: wrap this entire huddle group straight into a Private Circle!
+    const name = `${user?.display_name?.split(' ')[0] || 'Group'}'s Private`;
+    const pos = wm.getState().position || { x: 0, z: 14 };
+    wm.getRegionClient().createCircle(
+      name,
+      pos.x,
+      pos.z,
+      undefined,
+      true,
+      (res) => {
+        if (res?.ok) {
+          toast({
+            title: '🔒 Private Circle created for your group',
+            description: 'Only you and the members here can enter — outsiders cannot walk in!',
+            variant: 'success',
+          });
+        }
+      },
+      huddleUserIds
+    );
   }
 
   function copyCircleLink(circleId: string) {
@@ -1481,14 +1523,33 @@ export default function World() {
         </button>
       ) : null}
 
-      {/* Dynamic Proximity Huddle Floating Pill (Bottom-Left) */}
+      {/* Dynamic Proximity Huddle Floating Pill (Bottom-Left) — includes 1-click Make Private! */}
       {huddle.length >= 2 && (
-        <div className="fixed bottom-20 left-5 z-20 p-3 rounded-2xl border border-[#d4a373]/40 bg-slate-950/85 backdrop-blur-xl shadow-2xl min-w-[230px] pointer-events-auto">
+        <div className="fixed bottom-20 left-5 z-20 p-3 rounded-2xl border border-[#d4a373]/40 bg-slate-950/88 backdrop-blur-xl shadow-2xl min-w-[240px] pointer-events-auto">
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#f3dfb8]">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               Active Huddle · {huddle.length}
             </div>
+            {(!myActiveCircle || myActiveCircle.ownerId === user?.id) ? (
+              <button
+                type="button"
+                onClick={handleToggleHuddlePrivate}
+                title={myActiveCircle?.isPrivate ? 'Make circle open again' : 'Lock this group into a private invite-only circle'}
+                className={`px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition ${
+                  myActiveCircle?.isPrivate
+                    ? 'bg-amber-400/25 border-amber-400/60 text-amber-100 hover:bg-amber-400/35'
+                    : 'bg-white/10 border-white/20 text-slate-200 hover:bg-amber-400/25 hover:border-amber-400/50 hover:text-amber-100'
+                }`}
+              >
+                {myActiveCircle?.isPrivate ? <Lock className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+                {myActiveCircle?.isPrivate ? 'Private' : 'Make Private'}
+              </button>
+            ) : myActiveCircle?.isPrivate ? (
+              <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/45 text-[10px] font-bold text-amber-200 flex items-center gap-1">
+                <Lock className="w-3 h-3" /> Private
+              </span>
+            ) : null}
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {huddle.map((m) => (
@@ -1895,17 +1956,14 @@ export default function World() {
         </div>
       )}
 
-      {/* Create Open / Private Invite-Only Voice Circle Popover */}
+      {/* Create Open Voice Circle Popover (clean as before — Make Private lives in bottom-left Active Huddle!) */}
       {showCircleMenu && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-76 p-4 rounded-2xl border border-emerald-400/35 bg-slate-950/92 backdrop-blur-xl shadow-2xl space-y-3 pointer-events-auto">
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-72 p-4 rounded-2xl border border-emerald-400/35 bg-slate-950/90 backdrop-blur-xl shadow-2xl space-y-3 pointer-events-auto">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200">
-            {circleIsPrivate ? <Lock className="w-3.5 h-3.5 text-amber-400" /> : <CircleDot className="w-3.5 h-3.5" />}
-            {circleIsPrivate ? 'Private Circle · Invite Only' : 'Open Voice Circle · ∞ Members'}
+            <CircleDot className="w-3.5 h-3.5" /> Open Voice Circle · ∞ Members
           </div>
           <p className="text-[11px] text-slate-400 leading-snug">
-            {circleIsPrivate
-              ? 'Only you and friends you explicitly invite can enter this group circle.'
-              : 'No member limit! The circle automatically grows as more friends join. Voices stay isolated inside the ring.'}
+            No member limit! The circle automatically grows as more friends join. Voices stay isolated inside the ring.
           </p>
           <input
             id="circle-name"
@@ -1913,43 +1971,21 @@ export default function World() {
             aria-label="Circle name"
             value={circleName}
             onChange={(e) => setCircleName(e.target.value)}
-            placeholder={circleIsPrivate ? 'Private group name (e.g. Squad)' : 'Circle name (e.g. Design Sync)'}
+            placeholder="Circle name (e.g. Design Sync)"
             className="w-full h-9 px-3 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
           />
-          <button
-            type="button"
-            onClick={() => setCircleIsPrivate((v) => !v)}
-            className={`w-full px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-between transition ${
-              circleIsPrivate
-                ? 'bg-amber-500/20 border-amber-400/55 text-amber-100'
-                : 'bg-white/6 border-white/12 text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              {circleIsPrivate ? <Lock className="w-3.5 h-3.5 text-amber-300" /> : <Globe className="w-3.5 h-3.5 text-emerald-300" />}
-              {circleIsPrivate ? 'Private (Invite Only)' : 'Open (Anyone Can Walk In)'}
-            </span>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${circleIsPrivate ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-slate-200'}`}>
-              {circleIsPrivate ? 'ON' : 'OFF'}
-            </span>
-          </button>
           <div className="flex gap-2">
             <button
-              onClick={() => {
-                setShowCircleMenu(false);
-                setCircleIsPrivate(false);
-              }}
+              onClick={() => setShowCircleMenu(false)}
               className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-medium"
             >
               Cancel
             </button>
             <button
               onClick={createVoiceCircle}
-              className={`flex-1 py-2 rounded-xl text-slate-950 text-xs font-bold ${
-                circleIsPrivate ? 'bg-amber-400 hover:bg-amber-300' : 'bg-emerald-500 hover:bg-emerald-400'
-              }`}
+              className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
             >
-              {circleIsPrivate ? 'Start Private' : 'Start Circle'}
+              Start Circle
             </button>
           </div>
         </div>
