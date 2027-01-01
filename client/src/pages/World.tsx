@@ -2032,7 +2032,7 @@ export default function World() {
 
       {/* Host Voice & Moderation Status Banners */}
       {(isMutedByHost || isBroadcasting) && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-none">
+        <div className="fixed top-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-none max-sm:top-[116px]">
           {isBroadcasting && (
             <span className="px-3.5 py-1.5 rounded-full border border-amber-400/60 bg-amber-500/20 backdrop-blur-xl text-amber-100 text-[11px] font-semibold flex items-center gap-1.5 shadow-xl">
               <Megaphone className="w-3.5 h-3.5 animate-pulse" /> Broadcasting to all members
@@ -2247,11 +2247,14 @@ export default function World() {
         return null;
       })()}
 
-      {/* Live Signature Power Dialogue Subtitle Banner */}
+      {/* Live Signature Power Dialogue Subtitle Banner (positioned cleanly above dock, zero toast overlap!) */}
       {activeDialogue && (
         <div
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-40 max-w-[90vw] px-5 py-2.5 rounded-2xl border bg-slate-950/90 backdrop-blur-xl shadow-2xl pointer-events-none flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-200"
-          style={{ borderColor: `${activeDialogue.color}88` }}
+          style={{
+            borderColor: `${activeDialogue.color}88`,
+            bottom: 'max(108px, calc(env(safe-area-inset-bottom) + 98px))',
+          }}
+          className="fixed left-1/2 -translate-x-1/2 z-40 max-w-[90vw] px-5 py-2.5 rounded-2xl border bg-slate-950/90 backdrop-blur-xl shadow-2xl pointer-events-none flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
         >
           <span className="text-xl shrink-0">{activeDialogue.icon}</span>
           <div className="min-w-0">
