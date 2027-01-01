@@ -152,6 +152,77 @@ function placeScan(ctx: BuildCtx, name: ScanModelName, x: number, z: number, rot
     .catch(() => {});
 }
 
+/** Shared reusable architectural corner trees, stone planter curbs, warm path bollards & floor trim for ALL 7 new islands! */
+function addOuterLandscaping(
+  ctx: BuildCtx,
+  accentHex: number,
+  leafHex = 0x5c7c4f,
+  corners: Array<[number, number]> = [[-20, -19], [20, -19], [-20, 19], [20, 19]]
+) {
+  const { group, colliders, cx, cz } = ctx;
+  const curbMat = makeMat(0xcac2b4, { roughness: 0.72 });
+  const soilMat = makeMat(0x4b3b2c, { roughness: 0.95 });
+  const barkMat = makeMat(0x5b4634, { roughness: 0.88 });
+  const leafMat = makeMat(leafHex, { roughness: 0.76 });
+  const bollardMat = makeMat(0x1f2632, { roughness: 0.38, metalness: 0.85 });
+  const glowMat = makeMat(accentHex, { emissive: accentHex, emissiveIntensity: 1.15 });
+
+  // Sculpted Mediterranean / modern canopy trees at the 4 corners
+  corners.forEach(([dx, dz]) => {
+    const tx = cx + dx;
+    const tz = cz + dz;
+    const tg = new THREE.Group();
+    tg.position.set(tx, 0, tz);
+    const curb = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.58, 0.28, 12), curbMat);
+    curb.position.y = 0.14;
+    curb.receiveShadow = true;
+    tg.add(curb);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 0.30, 12), soilMat);
+    soil.position.y = 0.15;
+    tg.add(soil);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 3.0, 8), barkMat);
+    trunk.position.y = 1.6;
+    trunk.castShadow = true;
+    tg.add(trunk);
+    // Layered asymmetric sculpted crown
+    [[0, 3.85, 0, 1.65, 1.05], [-0.95, 3.45, 0.45, 1.12, 0.82], [0.92, 3.55, -0.42, 1.18, 0.88], [0.25, 4.55, 0.22, 1.05, 0.75]].forEach(
+      ([ox, oy, oz, rx, ry]) => {
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 1), leafMat);
+        crown.position.set(ox, oy, oz);
+        crown.scale.set(rx, ry, rx);
+        crown.castShadow = true;
+        tg.add(crown);
+      }
+    );
+    group.add(tg);
+    colliders.push({ minX: tx - 1.45, maxX: tx + 1.45, minZ: tz - 1.45, maxZ: tz + 1.45 });
+  });
+
+  // 8 sleek modern pathway bollard lamps framing the island promenade
+  const bollardSpots: Array<[number, number]> = [
+    [-6.5, -20], [6.5, -20], [-6.5, 20], [6.5, 20],
+    [-20, -6.5], [-20, 6.5], [20, -6.5], [20, 6.5],
+  ];
+  bollardSpots.forEach(([dx, dz]) => {
+    const bx = cx + dx;
+    const bz = cz + dz;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.05, 8), bollardMat);
+    post.position.set(bx, 0.525, bz);
+    group.add(post);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.18, 8), glowMat);
+    cap.position.set(bx, 1.10, bz);
+    group.add(cap);
+  });
+
+  // Subtle architectural glowing edge inlay strip around the island interior
+  const rim = new THREE.Mesh(new THREE.RingGeometry(21.2, 21.42, 4), glowMat);
+  rim.rotation.x = -Math.PI / 2;
+  rim.rotation.z = Math.PI / 4;
+  rim.position.set(cx, 0.032, cz);
+  rim.scale.set(1.42, 1.42, 1);
+  group.add(rim);
+}
+
 /**
  * Adds the 4-layer Texture-Splatted floor plane (y = 0.015 so zero Z-fighting)
  * plus the subtle Rayleigh Scattering sky halo EXCLUSIVE to the 7 new outer islands!
@@ -208,11 +279,42 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   if (type === 'startup') {
     // === 1. STARTUP & FOUNDER ISLAND (Pitch Stage + Investor Lounge + WFC Interior-Mapped Startup Booths!) ===
     addOuterAtmosphere(ctx, { baseColor: 0xc9c0b2, altColor: 0x9b8f7e, pathColor: 0x5c5347, edgeColor: 0x3b4048, seed: 1.1 }, 0x89bce6);
+    addOuterLandscaping(ctx, 0xf59e0b, 0x627c4e);
     group.add(createCrepuscularRays([cx, 0.2, cz - 11], 0xffe4b5, 3, 13));
 
-    // Curved Executive Pitch Stage with warm cedar deck & LED Pitch Backdrop
+    // Curved Executive Pitch Stage with warm cedar deck, grand canopy arch & LED Pitch Backdrop
     addBox(group, 14.5, 0.62, 5.4, cx, 0.31, cz - 13.5, steel, true, true);
     addBox(group, 14.0, 0.14, 5.0, cx, 0.66, cz - 13.5, walnut, true, false);
+    addBox(group, 14.2, 0.08, 0.18, cx, 0.72, cz - 10.98, makeMat(0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 1.1 }), false, false);
+    // Warm amber stage runner carpet leading toward the pitch stage
+    addBox(group, 3.6, 0.03, 9.2, cx, 0.032, cz - 6.0, makeMat(0x8a4b1f, { roughness: 0.85 }), true, false);
+    // Sleek steel stage canopy arch framing the pitch backdrop
+    [-7.1, 7.1].forEach((px) => addBox(group, 0.38, 6.2, 0.38, cx + px, 3.4, cz - 15.6, steel, false, true));
+    addBox(group, 14.8, 0.52, 2.4, cx, 6.45, cz - 14.6, steel, true, true);
+    addBox(group, 14.4, 0.12, 0.16, cx, 6.20, cz - 13.45, makeMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 1.2 }), false, false);
+
+    // Sculptural Golden "Launch" Venture Rocket Monument on a marble plinth!
+    addBox(group, 2.8, 0.55, 2.8, cx + 13.2, 0.275, cz - 13.2, stone, true, true);
+    const rocketG = new THREE.Group();
+    rocketG.position.set(cx + 13.2, 1.3, cz - 13.2);
+    const rBody = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 3.4, 16), makeMat(0xf8fafc, { metalness: 0.6, roughness: 0.25 }));
+    rBody.position.y = 1.7;
+    rocketG.add(rBody);
+    const rNose = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.15, 16), bronze);
+    rNose.position.y = 3.95;
+    rocketG.add(rNose);
+    for (let f = 0; f < 3; f++) {
+      const fin = addBox(rocketG, 0.12, 1.15, 0.85, 0, 0.65, 0, bronze, false, true);
+      fin.rotation.y = (f / 3) * Math.PI * 2;
+      fin.position.set(Math.sin(fin.rotation.y) * 0.62, 0.65, Math.cos(fin.rotation.y) * 0.62);
+    }
+    const rRing = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.06, 10, 32), makeMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 1.15 }));
+    rRing.rotation.x = Math.PI / 2;
+    rRing.position.y = 0.2;
+    rocketG.add(rRing);
+    group.add(rocketG);
+    animatedProps.push({ obj: rocketG, kind: 'spin', speed: 0.35, axis: 'y' });
+    colliders.push({ minX: cx + 11.7, maxX: cx + 14.7, minZ: cz - 14.7, maxZ: cz - 11.7 });
     const pTex = makeScreenTex('VENTURE DISTRICT', 'STARTUP PITCH', 'Founders · Demos · Live Seed Q&A', '#f59e0b');
     addBox(group, 9.8, 4.4, 0.22, cx, 3.0, cz - 15.8, makeMat(0xffffff, { map: pTex, emissive: 0xffffff, emissiveMap: pTex, emissiveIntensity: 0.38 }), false, true);
     colliders.push({ minX: cx - 7.4, maxX: cx + 7.4, minZ: cz - 16.3, maxZ: cz - 10.7 });
@@ -251,7 +353,37 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   } else if (type === 'creator') {
     // === 2. CREATOR ISLAND (Glass Podcast Studio + Photography Cyclorama + Music/Collab Deck!) ===
     addOuterAtmosphere(ctx, { baseColor: 0xbcb6ad, altColor: 0x8a7d6c, pathColor: 0x4b4742, edgeColor: 0x2d323a, seed: 2.3 }, 0xc8a4d4);
+    addOuterLandscaping(ctx, 0xfb7185, 0x8e5c78);
     group.add(createCrepuscularRays([cx + 4, 0.2, cz - 8], 0xffd7b0, 3, 12));
+
+    // Sculptural Giant Cinema Aperture Ring Monument in the center courtyard!
+    addBox(group, 3.8, 0.42, 3.8, cx + 0.5, 0.21, cz - 1.5, steel, true, true);
+    const reelG = new THREE.Group();
+    reelG.position.set(cx + 0.5, 3.4, cz - 1.5);
+    const outerReel = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.24, 12, 36), bronze);
+    reelG.add(outerReel);
+    const innerGlowReel = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.08, 10, 32), makeMat(0xfb7185, { emissive: 0xf43f5e, emissiveIntensity: 1.25 }));
+    reelG.add(innerGlowReel);
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2;
+      const spoke = addBox(reelG, 0.14, 1.55, 0.14, Math.cos(a) * 0.85, Math.sin(a) * 0.85, 0, steel, false, true);
+      spoke.rotation.z = a - Math.PI / 2;
+    }
+    group.add(reelG);
+    animatedProps.push({ obj: reelG, kind: 'spin', speed: 0.42, axis: 'z' });
+    colliders.push({ minX: cx - 1.5, maxX: cx + 2.5, minZ: cz - 3.5, maxZ: cz + 0.5 });
+
+    // Overhead studio lighting truss spanning the cyclorama cove
+    addBox(group, 9.8, 0.34, 1.2, cx + 9.2, 4.9, cz - 12.2, steel, false, true);
+    addBox(group, 9.4, 0.10, 0.16, cx + 9.2, 4.72, cz - 11.6, makeMat(0xfff1d6, { emissive: 0xffe4b5, emissiveIntensity: 1.1 }), false, false);
+
+    // Glowing vertical acoustic sound-bar columns flanking the Podcast Studio
+    [-14.3, -2.7].forEach((sx, idx) => {
+      for (let b = 0; b < 3; b++) {
+        const barH = 1.6 + (b % 2) * 1.4;
+        addBox(group, 0.24, barH, 0.24, cx + sx, barH / 2 + 0.1, cz - 6.8 - b * 0.65, makeMat(idx === 0 ? 0xfb7185 : 0xa855f7, { emissive: idx === 0 ? 0xf43f5e : 0x9333ea, emissiveIntensity: 1.05 }), false, false);
+      }
+    });
 
     // Glass Interior-Mapped Podcast Recording Studio + Glowing "ON AIR" Sign!
     addInteriorMappedBuilding(group, 10.6, 4.2, 6.8, cx - 8.5, cz - 10.5, {
@@ -294,13 +426,25 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   } else if (type === 'career') {
     // === 3. CAREER & OPPORTUNITY ISLAND (Company Booths + Private Interview Pods + Mentorship Plaza!) ===
     addOuterAtmosphere(ctx, { baseColor: 0xd0c9bc, altColor: 0xaab0b8, pathColor: 0x3b4859, edgeColor: 0x263140, seed: 3.7 }, 0x82b2e0);
+    addOuterLandscaping(ctx, 0x38bdf8, 0x4f7865);
 
-    // Central Mentorship Reflection Fountain Plaza
+    // Central Mentorship Reflection Fountain Plaza + Sculptural Rotating Brass Compass Arch!
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.2, 0.34, 36), stone);
     rim.position.set(cx, 0.17, cz);
     rim.receiveShadow = true;
     group.add(rim);
     group.add(createPlanarReflectivePool(new THREE.CircleGeometry(4.2, 36), [cx, 0.35, cz], uTime, 0x457f9e));
+    const fountainCol = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 1.4, 16), stone);
+    fountainCol.position.set(cx, 0.9, cz);
+    group.add(fountainCol);
+    const compassG = new THREE.Group();
+    compassG.position.set(cx, 3.3, cz);
+    compassG.add(new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.10, 10, 36), bronze));
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.06, 8, 28), makeMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.15 }));
+    innerRing.rotation.y = Math.PI / 2;
+    compassG.add(innerRing);
+    group.add(compassG);
+    animatedProps.push({ obj: compassG, kind: 'spin', speed: 0.45, axis: 'y' });
     colliders.push({ minX: cx - 4.8, maxX: cx + 4.8, minZ: cz - 4.8, maxZ: cz + 4.8 });
 
     // 4 WFC-arranged Company Recruitment Booths (Interior-Mapped!)
@@ -314,6 +458,9 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
       addInteriorMappedBuilding(group, 6.2, 3.8, 4.4, cx + dx, cz + dz, {
         wallColor: 0xe3e7ed, floorColor: 0x3e4756, accentLight: 0xfff0d4, roomsX: 2, roomsY: 2,
       });
+      // Sleek cantilevered boutique pavilion canopy with themed glowing trim
+      addBox(group, 6.8, 0.24, 5.2, cx + dx, 4.02, cz + dz, steel, true, true);
+      addBox(group, 6.8, 0.10, 0.16, cx + dx, 3.92, cz + dz + (dz < 0 ? 2.55 : -2.55), makeMat(new THREE.Color(acc).getHex(), { emissive: new THREE.Color(acc).getHex(), emissiveIntensity: 1.0 }), false, false);
       colliders.push({ minX: cx + dx - 3.3, maxX: cx + dx + 3.3, minZ: cz + dz - 2.4, maxZ: cz + dz + 2.4 });
       addSignBoard(group, label, 'Hiring · Interviews · Internships', cx + dx, 0, cz + dz + (dz < 0 ? 3.2 : -3.2), dz < 0 ? 0 : Math.PI, acc);
     });
@@ -332,7 +479,20 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   } else if (type === 'innovation') {
     // === 4. INNOVATION ISLAND (Daylight AI & Robotics Showroom + Kinetic Exhibits + Interior-Mapped Labs!) ===
     addOuterAtmosphere(ctx, { baseColor: 0xc2ccd6, altColor: 0x9aa9b8, pathColor: 0x3b4d63, edgeColor: 0x202b3a, seed: 4.9 }, 0x7dd3fc);
+    addOuterLandscaping(ctx, 0x0ea5e9, 0x456b72);
     group.add(createCrepuscularRays([cx, 0.2, cz], 0xe0f2fe, 4, 14));
+
+    // Futuristic curved titanium canopy arch spanning over all 3 Robotics & AI exhibits!
+    const labArch = new THREE.Mesh(new THREE.TorusGeometry(13.8, 0.34, 10, 48, Math.PI), steel);
+    labArch.position.set(cx, 0.0, cz - 1.5);
+    group.add(labArch);
+    const labArchGlow = new THREE.Mesh(new THREE.TorusGeometry(13.35, 0.10, 8, 48, Math.PI), makeMat(0x0ea5e9, { emissive: 0x0ea5e9, emissiveIntensity: 1.25 }));
+    labArchGlow.position.set(cx, 0.0, cz - 1.5);
+    group.add(labArchGlow);
+    // Sleek glowing vertical glass fins flanking the AI Research Lab Pavilion
+    [-7.8, 7.8].forEach((fx) => {
+      addBox(group, 0.22, 5.2, 6.8, cx + fx, 2.6, cz - 14.2, makeMat(0x7dd3fc, { transparent: true, opacity: 0.35, emissive: 0x0ea5e9, emissiveIntensity: 0.35 }), false, false);
+    });
 
     // Curved glass-and-brushed-steel AI Research Lab Pavilion (Interior-Mapped!)
     addInteriorMappedBuilding(group, 14.0, 4.8, 6.2, cx, cz - 14.2, {
@@ -384,9 +544,15 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
         lowerArm.add(forearm);
         exhibit.add(lowerArm);
       } else if (idx === 1) {
-        // Kinetic AI Neural Globe
-        exhibit.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), makeMat(0x38bdf8, { wireframe: true, emissive: 0x0ea5e9, emissiveIntensity: 0.85 })));
+        // Kinetic AI Neural Globe with twin counter-orbiting satin-brass data rings
+        exhibit.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), makeMat(0x38bdf8, { wireframe: true, emissive: 0x0ea5e9, emissiveIntensity: 0.9 })));
         exhibit.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), makeMat(0xe0f2fe, { metalness: 0.85, roughness: 0.15 })));
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.055, 8, 36), bronze);
+        r1.rotation.x = Math.PI / 3;
+        exhibit.add(r1);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.04, 8, 36), makeMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.0 }));
+        r2.rotation.y = Math.PI / 3;
+        exhibit.add(r2);
       } else {
         // Prototype Autonomous Drone Quad
         addBox(exhibit, 1.4, 0.25, 0.8, 0, 0, 0, steel, false, true);
@@ -417,7 +583,29 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   } else if (type === 'learning') {
     // === 5. LEARNING ISLAND (Open-Air Workshop Classroom + Library Pavilion + Mentorship Circles!) ===
     addOuterAtmosphere(ctx, { baseColor: 0xd8cbb6, altColor: 0x8ea378, pathColor: 0x6b533b, edgeColor: 0x453b31, seed: 5.5 }, 0xf5d6a4);
+    addOuterLandscaping(ctx, 0xd97706, 0x6d8452);
     group.add(createCrepuscularRays([cx - 3, 0.2, cz - 8], 0xffe8bf, 3, 12));
+
+    // Grand Limestone Colonnade Pergola framing the Library entrance!
+    for (let c = -3; c <= 3; c++) {
+      addBox(group, 0.42, 4.4, 0.42, cx + c * 2.2, 2.2, cz - 10.6, stone, true, true);
+    }
+    addBox(group, 14.8, 0.40, 1.8, cx, 4.55, cz - 10.6, walnut, true, true);
+
+    // Sculptural Rotating Brass Armillary Knowledge Sphere in the east reading court!
+    addBox(group, 2.6, 0.42, 2.6, cx + 10.2, 0.21, cz - 3.5, stone, true, true);
+    const armillaryG = new THREE.Group();
+    armillaryG.position.set(cx + 10.2, 2.45, cz - 3.5);
+    [0, Math.PI / 3, (2 * Math.PI) / 3].forEach((ang) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.065, 10, 36), bronze);
+      ring.rotation.y = ang;
+      ring.rotation.x = Math.PI / 6;
+      armillaryG.add(ring);
+    });
+    armillaryG.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), makeMat(0xf59e0b, { emissive: 0xd97706, emissiveIntensity: 0.95 })));
+    group.add(armillaryG);
+    animatedProps.push({ obj: armillaryG, kind: 'spin', speed: 0.36, axis: 'y' });
+    colliders.push({ minX: cx + 8.7, maxX: cx + 11.7, minZ: cz - 5.0, maxZ: cz - 2.0 });
 
     // Warm Limestone Library Pavilion (Interior-Mapped reading rooms!)
     addInteriorMappedBuilding(group, 13.0, 4.4, 5.8, cx, cz - 14.5, {
@@ -453,23 +641,34 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   } else if (type === 'community') {
     // === 6. GLOBAL COMMUNITY ISLAND (Rotating World Compass Globe + 6 Cultural Kiosks + Gathering Ring!) ===
     addOuterAtmosphere(ctx, { baseColor: 0xd9cdb8, altColor: 0x93a884, pathColor: 0xc29563, edgeColor: 0x4c4a46, seed: 6.8 }, 0x95c8e8);
+    addOuterLandscaping(ctx, 0x10b981, 0x568259);
 
-    // Central Sculptural Brass & Ocean-Blue Rotating World Globe!
+    // Central Elevated Circular Amphitheater Step Ring + Sculptural Rotating World Globe with glowing latitude rings!
+    const stepBase = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.9, 0.30, 32), stone);
+    stepBase.position.set(cx, 0.15, cz);
+    stepBase.receiveShadow = true;
+    group.add(stepBase);
     addBox(group, 4.4, 0.52, 4.4, cx, 0.26, cz, stone, true, true);
     const globe = new THREE.Mesh(
       new THREE.SphereGeometry(2.05, 28, 22),
-      makeMat(0x2b7cb3, { roughness: 0.32, metalness: 0.22, envMapIntensity: 1.2 })
+      makeMat(0x2b7cb3, { roughness: 0.28, metalness: 0.28, envMapIntensity: 1.25 })
     );
     globe.position.set(cx, 3.25, cz);
     globe.castShadow = true;
     group.add(globe);
-    const equator = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.08, 10, 48), bronze);
+    const equator = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.08, 10, 48), bronze);
     equator.position.set(cx, 3.25, cz);
     equator.rotation.x = Math.PI / 2 - 0.35;
     group.add(equator);
+    const orbitGlow = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.055, 8, 48), makeMat(0x34d399, { emissive: 0x10b981, emissiveIntensity: 1.1 }));
+    orbitGlow.position.set(cx, 3.25, cz);
+    orbitGlow.rotation.y = Math.PI / 4;
+    orbitGlow.rotation.x = 0.55;
+    group.add(orbitGlow);
     animatedProps.push({ obj: globe, kind: 'spin', speed: 0.35, axis: 'y' });
     animatedProps.push({ obj: equator, kind: 'spin', speed: -0.22, axis: 'z' });
-    colliders.push({ minX: cx - 2.4, maxX: cx + 2.4, minZ: cz - 2.4, maxZ: cz + 2.4 });
+    animatedProps.push({ obj: orbitGlow, kind: 'spin', speed: 0.28, axis: 'x' });
+    colliders.push({ minX: cx - 2.6, maxX: cx + 2.6, minZ: cz - 2.6, maxZ: cz + 2.6 });
 
     // 6 Cultural Exhibition Kiosks arranged harmoniously around the globe
     const regions: Array<[string, number]> = [
@@ -481,8 +680,17 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
       const kx = cx + Math.cos(ang) * 13.8;
       const kz = cz + Math.sin(ang) * 13.8;
       addBox(group, 3.6, 0.24, 2.4, kx, 0.12, kz, walnut, true, true);
-      addBox(group, 3.4, 2.6, 0.18, kx, 1.54, kz, makeMat(flagHex, { roughness: 0.65 }), true, true);
-      addBox(group, 3.8, 0.16, 2.8, kx, 2.95, kz, stone, true, true);
+      addBox(group, 3.4, 2.6, 0.18, kx, 1.54, kz, makeMat(flagHex, { roughness: 0.55 }), true, true);
+      addBox(group, 3.8, 0.18, 2.8, kx, 2.95, kz, stone, true, true);
+      // Sloped pavilion roof accent + warm glowing fascia strip
+      const capRoof = new THREE.Mesh(new THREE.ConeGeometry(2.65, 1.05, 4), steel);
+      capRoof.position.set(kx, 3.55, kz);
+      capRoof.rotation.y = Math.PI / 4;
+      group.add(capRoof);
+      addBox(group, 3.85, 0.08, 0.12, kx, 2.88, kz + 1.38, makeMat(flagHex, { emissive: flagHex, emissiveIntensity: 0.85 }), false, false);
+      // Radial stepping walkway strip connecting center globe to each cultural kiosk
+      const ray = addBox(group, 1.25, 0.025, 9.2, (cx + kx) / 2, 0.032, (cz + kz) / 2, makeMat(0xcabca5, { roughness: 0.72 }), true, false);
+      ray.rotation.y = Math.atan2(kx - cx, kz - cz);
       colliders.push({ minX: kx - 1.9, maxX: kx + 1.9, minZ: kz - 1.4, maxZ: kz + 1.4 });
       if (i % 2 === 0) {
         const bx = cx + Math.cos(ang) * 7.6;
@@ -497,12 +705,29 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
   } else if (type === 'relaxation') {
     // === 7. RELAXATION ISLAND (Landscaped Sanctuary + Mirror Pool + Linen Cabanas + Ferns & Boulders!) ===
     addOuterAtmosphere(ctx, { baseColor: 0x6f9458, altColor: 0x527541, pathColor: 0xd8cbb6, edgeColor: 0x9b8c78, seed: 7.4 }, 0xa8d8cb);
+    addOuterLandscaping(ctx, 0x34d399, 0x5f8f66, [[-20, -19], [20, -19], [-20, 19], [20, 19]]);
     group.add(createCrepuscularRays([cx + 2, 0.2, cz - 2], 0xffe8c2, 3, 12));
 
-    // Serene Central Planar Reflection Mirror Pool with Water Caustics!
+    // Serene Central Planar Reflection Mirror Pool with Water Caustics + Floating Lotus Lanterns!
     addBox(group, 15.6, 0.28, 15.6, cx, 0.14, cz - 4.5, stone, true, true);
     group.add(createPlanarReflectivePool(new THREE.PlaneGeometry(14.6, 14.6), [cx, 0.30, cz - 4.5], uTime, 0x3b8f9c));
     colliders.push({ minX: cx - 7.9, maxX: cx + 7.9, minZ: cz - 12.4, maxZ: cz + 3.4 });
+    // Sculptural Sanctuary Wooden Torii Arch framing the south edge of the calm mirror pool
+    const toriiMat = makeMat(0x7c482c, { roughness: 0.62 });
+    [-4.2, 4.2].forEach((tx) => addBox(group, 0.36, 4.2, 0.36, cx + tx, 2.1, cz + 4.3, toriiMat, true, true));
+    addBox(group, 10.6, 0.34, 0.65, cx, 4.15, cz + 4.3, toriiMat, true, true);
+    addBox(group, 9.2, 0.20, 0.42, cx, 3.45, cz + 4.3, bronze, true, true);
+    // Softly bobbing glowing lotus lanterns floating gently on the reflection pool
+    [[-3.8, -7.2], [3.6, -2.1], [-1.2, -1.8], [4.2, -8.5], [-4.8, -2.8], [0.6, -8.8]].forEach(([lx, lz], i) => {
+      const lotus = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 12, 10),
+        makeMat(0xfde68a, { emissive: 0xfbbf24, emissiveIntensity: 1.0 })
+      );
+      lotus.scale.set(1.2, 0.48, 1.2);
+      lotus.position.set(cx + lx, 0.36, cz + lz);
+      group.add(lotus);
+      animatedProps.push({ obj: lotus, kind: 'bob', speed: 0.9 + (i % 3) * 0.2, baseY: 0.36, amp: 0.04, phase: i });
+    });
 
     // 2 Shaded White-Linen Garden Lounge Cabanas
     const linen = makeMat(0xf4efe6, { roughness: 0.9 });
