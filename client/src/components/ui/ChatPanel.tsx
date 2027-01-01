@@ -32,6 +32,37 @@ function fmtTime(raw?: string) {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+const URL_REGEX = /(https?:\/\/[^\s<>]+|www\.[^\s<>]+)/gi;
+
+function renderMessageWithLinks(body: string) {
+  const text = String(body || '');
+  const parts = text.split(URL_REGEX);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (/^(https?:\/\/|www\.)/i.test(part)) {
+      // Trim trailing sentence punctuation so links open cleanly
+      const match = part.match(/^(.*?)([.,!?;:)\]]*)$/);
+      const cleanUrl = match ? match[1] : part;
+      const trailing = match ? match[2] : '';
+      const href = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`;
+      return (
+        <span key={idx}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#53bdeb] underline underline-offset-2 hover:text-[#8cd7f9] break-all"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
 /**
  * WhatsApp-style messaging drawer:
  * - Deep teal dark wallpaper, #202c33 header & composer, #005c4b outgoing bubbles with double ticks (✓✓)
@@ -231,7 +262,7 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
                         </div>
                       )}
                       <div className="flex items-end gap-2">
-                        <span className="flex-1 whitespace-pre-wrap">{m.body}</span>
+                        <span className="flex-1 whitespace-pre-wrap">{renderMessageWithLinks(m.body)}</span>
                         <span className="flex items-center gap-0.5 text-[9.5px] text-[#b4c4cb]/80 shrink-0 translate-y-[2px]">
                           {fmtTime(m.created_at) || 'now'}
                           {mine && <CheckCheck className="w-3 h-3 text-[#53bdeb]" />}
