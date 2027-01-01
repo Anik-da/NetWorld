@@ -83,7 +83,7 @@ export default function FeedbackModal({ user, userRole, onFinishLeave, onCancel 
     });
     setSubmitting(false);
     if (!res.ok) {
-      setErrorMsg(res.error || 'Could not save feedback right now. You can still skip & leave.');
+      setErrorMsg(res.error || 'Could not save feedback right now. Please try again.');
       return;
     }
     setSubmitted(true);
@@ -263,16 +263,9 @@ export default function FeedbackModal({ user, userRole, onFinishLeave, onCancel 
 
               <div className="flex items-center gap-2 pt-1">
                 <button
-                  type="button"
-                  onClick={onFinishLeave}
-                  className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-slate-300 transition whitespace-nowrap"
-                >
-                  Skip & Leave
-                </button>
-                <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#d4a373] hover:bg-[#e2b486] disabled:opacity-60 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#d4a373] hover:bg-[#e2b486] disabled:opacity-60 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {submitting ? 'Sending…' : 'Send Feedback & Leave'}
