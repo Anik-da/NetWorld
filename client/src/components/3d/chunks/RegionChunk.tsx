@@ -23,6 +23,7 @@ export interface ColliderBox {
   maxX: number;
   minZ: number;
   maxZ: number;
+  hostOnly?: boolean; // True = Founders & Co-Founders can walk onto it; Explorers are blocked!
 }
 
 export interface IslandDef {
@@ -635,6 +636,9 @@ export function getGroundHeight(x: number, z: number): number {
       return 0;
     }
     if (isl.type === 'conference') {
+      // Amphitheater Keynote Stage deck (exact GLB height 0.75m) & front entry step (0.36m)
+      if (Math.abs(lx) <= 9.35 && lz >= -15.65 && lz <= -9.35) return 0.75;
+      if (Math.abs(lx) <= 2.75 && lz > -9.35 && lz <= -8.60) return 0.36;
       if (Math.abs(lx) <= 11.0) {
         for (let row = 1; row < 4; row++) {
           if (Math.abs(lz - row * 3.0) <= 1.45) return row * 0.12;
@@ -987,7 +991,12 @@ export function buildConnectedCampus(uTime: { value: number }): CampusBuildResul
       });
       addWayfindingMonolith(group, 'SKY CONSERVATORY', 'Fireside Lounge & Group Huddles', [cx - 15, 0, cz - 7], Math.PI / 2);
     } else if (type === 'conference') {
-      colliders.push({ minX: cx - 9.5, maxX: cx + 9.5, minZ: cz - 13 - 3.8, maxZ: cz - 13 + 3.8 });
+      // Solid screen wall behind stage (blocks EVERYONE so nobody clips into the LED wall)
+      colliders.push({ minX: cx - 9.5, maxX: cx + 9.5, minZ: cz - 16.8, maxZ: cz - 15.5 });
+      // Solid podium collider (shifted -3.0 local X, rotated PI => world +7.6, -11.5)
+      colliders.push({ minX: cx + 7.1, maxX: cx + 8.1, minZ: cz - 11.9, maxZ: cz - 11.1 });
+      // Stage deck restricted to Founders & Co-Founders only (Explorers physically blocked!)
+      colliders.push({ minX: cx - 9.5, maxX: cx + 9.5, minZ: cz - 15.5, maxZ: cz - 9.1, hostOnly: true });
       loadModel('conference_stage')
         .then((stageObj) => {
           stageObj.position.set(cx, 0, cz - 13);

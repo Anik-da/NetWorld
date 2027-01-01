@@ -22,6 +22,7 @@ import {
 } from './chunks/RegionChunk';
 import { PARTY_STAGE_Y } from './chunks/PartyMegaIsland';
 import { findCharacterPower } from '@/lib/characterPowers';
+import { resolveExclusiveGroup } from '@/lib/characters';
 import { PowerVFXManager, type ActiveDomainInfo } from './PowerVFX';
 import {
   buildCelebrationTheme,
@@ -222,9 +223,10 @@ function createDistantHorizon(): THREE.Group {
   return g;
 }
 
-function collides(x: number, z: number, boxes: ColliderBox[]) {
+function collides(x: number, z: number, boxes: ColliderBox[], isHost = false) {
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
+    if (b.hostOnly && isHost) continue;
     if (x + AVATAR_RADIUS > b.minX && x - AVATAR_RADIUS < b.maxX && z + AVATAR_RADIUS > b.minZ && z - AVATAR_RADIUS < b.maxZ) {
       return true;
     }
@@ -344,6 +346,9 @@ export default function World3D({
 }: World3DProps) {
   const stageVideoBoxRefHolder = useRef(stageVideoBoxRef);
   stageVideoBoxRefHolder.current = stageVideoBoxRef;
+  const isHostRef = useRef(false);
+  const _grp = resolveExclusiveGroup(user?.email, (user as any)?.exclusive_role);
+  isHostRef.current = _grp?.badgeLabel === 'Founder' || _grp?.badgeLabel === 'Co-Founder';
   const containerRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number>(0);
   const chunkGroupsRef = useRef<Map<string, THREE.Group>>(new Map());
@@ -846,7 +851,7 @@ export default function World3D({
       let ex = seat.x + rightX * 1.85;
       let ez = seat.z + rightZ * 1.85;
       for (const [cx, cz] of candidates) {
-        if (!collides(cx, cz, allCollidersRef.current)) {
+        if (!collides(cx, cz, allCollidersRef.current, isHostRef.current)) {
           ex = cx;
           ez = cz;
           break;
@@ -1050,7 +1055,7 @@ export default function World3D({
         const curY = manager.getState().position?.y || 0;
         groundPlane.constant = -curY;
         if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
-          if (isWalkablePoint(hitPt.x, hitPt.z) && !collides(hitPt.x, hitPt.z, allCollidersRef.current)) {
+          if (isWalkablePoint(hitPt.x, hitPt.z) && !collides(hitPt.x, hitPt.z, allCollidersRef.current, isHostRef.current)) {
             inp.walkTarget = { x: hitPt.x, z: hitPt.z };
             destRing.position.set(hitPt.x, getGroundHeight(hitPt.x, hitPt.z) + 0.06, hitPt.z);
             destRingMat.opacity = 0.85;
@@ -1229,7 +1234,7 @@ export default function World3D({
             const curY = manager.getState().position?.y || 0;
             groundPlane.constant = -curY;
             if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
-              if (isWalkablePoint(hitPt.x, hitPt.z) && !collides(hitPt.x, hitPt.z, allCollidersRef.current)) {
+              if (isWalkablePoint(hitPt.x, hitPt.z) && !collides(hitPt.x, hitPt.z, allCollidersRef.current, isHostRef.current)) {
                 inputRef.current.walkTarget = { x: hitPt.x, z: hitPt.z };
                 destRing.position.set(hitPt.x, getGroundHeight(hitPt.x, hitPt.z) + 0.06, hitPt.z);
                 destRingMat.opacity = 0.85;
@@ -1411,7 +1416,7 @@ export default function World3D({
           const tz = oz + Math.cos(oyaw) * dist * step;
           if (
             (isPointOnAnyIsland(tx, tz, 0.4) || isPointOnAnyBridge(tx, tz, 0.3)) &&
-            !collides(tx, tz, allCollidersRef.current)
+            !collides(tx, tz, allCollidersRef.current, isHostRef.current)
           ) {
             destX = tx;
             destZ = tz;
@@ -1605,7 +1610,7 @@ export default function World3D({
         }
         return (
           (isPointOnAnyIsland(x, z, 0.35) || isPointOnAnyBridge(x, z, 0.3)) &&
-          !collides(x, z, allCollidersRef.current)
+          !collides(x, z, allCollidersRef.current, isHostRef.current)
         );
       };
 
@@ -1761,6 +1766,7 @@ export default function World3D({
         const boxes = allCollidersRef.current;
         for (let i = 0; i < boxes.length; i++) {
           const b = boxes[i];
+          if (b.hostOnly && isHostRef.current) continue;
           if (
             pos.x + AVATAR_RADIUS > b.minX &&
             pos.x - AVATAR_RADIUS < b.maxX &&
