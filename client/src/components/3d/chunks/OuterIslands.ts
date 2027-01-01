@@ -152,51 +152,16 @@ function placeScan(ctx: BuildCtx, name: ScanModelName, x: number, z: number, rot
     .catch(() => {});
 }
 
-/** Shared reusable architectural corner trees, stone planter curbs, warm path bollards & floor trim for ALL 7 new islands! */
+/** Shared sleek architectural pathway bollards for the 7 new outer islands (zero duplicate corner trees or colored floor lines!) */
 function addOuterLandscaping(
   ctx: BuildCtx,
   accentHex: number,
-  leafHex = 0x5c7c4f,
-  corners: Array<[number, number]> = [[-20, -19], [20, -19], [-20, 19], [20, 19]]
+  _leafHex = 0x5c7c4f,
+  _corners: Array<[number, number]> = [[-20, -19], [20, -19], [-20, 19], [20, 19]]
 ) {
-  const { group, colliders, cx, cz } = ctx;
-  const curbMat = makeMat(0xcac2b4, { roughness: 0.72 });
-  const soilMat = makeMat(0x4b3b2c, { roughness: 0.95 });
-  const barkMat = makeMat(0x5b4634, { roughness: 0.88 });
-  const leafMat = makeMat(leafHex, { roughness: 0.76 });
+  const { group, cx, cz } = ctx;
   const bollardMat = makeMat(0x1f2632, { roughness: 0.38, metalness: 0.85 });
-  const glowMat = makeMat(accentHex, { emissive: accentHex, emissiveIntensity: 1.15 });
-
-  // Sculpted Mediterranean / modern canopy trees at the 4 corners
-  corners.forEach(([dx, dz]) => {
-    const tx = cx + dx;
-    const tz = cz + dz;
-    const tg = new THREE.Group();
-    tg.position.set(tx, 0, tz);
-    const curb = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.58, 0.28, 12), curbMat);
-    curb.position.y = 0.14;
-    curb.receiveShadow = true;
-    tg.add(curb);
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 0.30, 12), soilMat);
-    soil.position.y = 0.15;
-    tg.add(soil);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 3.0, 8), barkMat);
-    trunk.position.y = 1.6;
-    trunk.castShadow = true;
-    tg.add(trunk);
-    // Layered asymmetric sculpted crown
-    [[0, 3.85, 0, 1.65, 1.05], [-0.95, 3.45, 0.45, 1.12, 0.82], [0.92, 3.55, -0.42, 1.18, 0.88], [0.25, 4.55, 0.22, 1.05, 0.75]].forEach(
-      ([ox, oy, oz, rx, ry]) => {
-        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 1), leafMat);
-        crown.position.set(ox, oy, oz);
-        crown.scale.set(rx, ry, rx);
-        crown.castShadow = true;
-        tg.add(crown);
-      }
-    );
-    group.add(tg);
-    colliders.push({ minX: tx - 1.45, maxX: tx + 1.45, minZ: tz - 1.45, maxZ: tz + 1.45 });
-  });
+  const glowMat = makeMat(accentHex, { emissive: accentHex, emissiveIntensity: 0.95 });
 
   // 8 sleek modern pathway bollard lamps framing the island promenade
   const bollardSpots: Array<[number, number]> = [
@@ -213,14 +178,6 @@ function addOuterLandscaping(
     cap.position.set(bx, 1.10, bz);
     group.add(cap);
   });
-
-  // Subtle architectural glowing edge inlay strip around the island interior
-  const rim = new THREE.Mesh(new THREE.RingGeometry(21.2, 21.42, 4), glowMat);
-  rim.rotation.x = -Math.PI / 2;
-  rim.rotation.z = Math.PI / 4;
-  rim.position.set(cx, 0.032, cz);
-  rim.scale.set(1.42, 1.42, 1);
-  group.add(rim);
 }
 
 /**

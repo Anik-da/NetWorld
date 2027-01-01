@@ -131,7 +131,7 @@ const _reflWorldPos = new THREE.Vector3();
 const _reflSphere = new THREE.Sphere();
 const _reflFrustum = new THREE.Frustum();
 const _reflProjScreen = new THREE.Matrix4();
-const _reflCullDistSq = 78 * 78;
+const _reflCullDistSq = 48 * 48;
 const _reflLastCamPos = new THREE.Vector3();
 const _reflLastCamQuat = new THREE.Quaternion();
 
@@ -144,11 +144,11 @@ export function createPlanarReflectivePool(
   const poolGroup = new THREE.Group();
   poolGroup.position.set(...pos);
 
-  // Real-time planar mirror reflecting sky, colonnades, halo sculpture & avatars!
+  // Real-time planar mirror reflecting sky, colonnades, halo sculpture & avatars! (256px keeps water silky smooth & fast)
   const reflector = new Reflector(geometry.clone(), {
     clipBias: 0.004,
-    textureWidth: 512,
-    textureHeight: 512,
+    textureWidth: 256,
+    textureHeight: 256,
     color: tintHex,
   });
   reflector.rotation.x = -Math.PI / 2;
@@ -176,8 +176,8 @@ export function createPlanarReflectivePool(
     const camMoved =
       camera.position.distanceToSquared(lastCamPos) > 0.0064 ||
       1.0 - Math.abs(camera.quaternion.dot(lastCamQuat)) > 0.0001;
-    // Moving/orbiting => refresh reflection at ~30Hz; completely stationary => refresh at ~8Hz (zero visual loss on water!)
-    const minInterval = camMoved ? 32 : 125;
+    // Moving/orbiting => refresh reflection at ~12.5Hz; completely stationary => ~4Hz (massive FPS boost in Outdoor Gardens!)
+    const minInterval = camMoved ? 80 : 250;
     if (hasRenderedOnce && now - lastRenderMs < minInterval) return;
 
     _inReflectorPass = true;
