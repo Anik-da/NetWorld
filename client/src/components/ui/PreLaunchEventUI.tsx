@@ -103,6 +103,12 @@ export default function PreLaunchEventUI({
     onToast(next ? 'Events button is now visible to everyone!' : 'Events button hidden (Founder only)', 'success');
   };
 
+  const handleToggleCoFounderPowers = async () => {
+    const next = !eventState.coFounderPowersAllowed;
+    await setEventStatePatch({ coFounderPowersAllowed: next });
+    onToast(next ? 'Co-Founders can now use their character powers!' : 'Co-Founder powers locked to Founder only', 'success');
+  };
+
   const handleLaunchNow = async () => {
     await launchTreasureHuntNow(huntTitle);
     onToast('Treasure Hunt launched LIVE for everyone!', 'success');
@@ -379,6 +385,30 @@ export default function PreLaunchEventUI({
               </span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] ${eventState.eventsTabVisible ? 'bg-emerald-400 text-slate-950' : 'bg-rose-500/30 text-rose-200'}`}>
                 {eventState.eventsTabVisible ? 'SHOWN' : 'HIDDEN'}
+              </span>
+            </button>
+          </div>
+
+          {/* 2c. Co-Founder Unique Character Powers Permission */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold text-slate-200">
+              ⚡ Co-Founder Character Powers
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleToggleCoFounderPowers()}
+              className={`w-full py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-between transition ${
+                eventState.coFounderPowersAllowed
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                  : 'bg-white/5 border-white/15 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                {eventState.coFounderPowersAllowed ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                {eventState.coFounderPowersAllowed ? 'Co-Founders Allowed' : 'Locked (Founder Only)'}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${eventState.coFounderPowersAllowed ? 'bg-emerald-400 text-slate-950' : 'bg-rose-500/30 text-rose-200'}`}>
+                {eventState.coFounderPowersAllowed ? 'OPEN' : 'LOCKED'}
               </span>
             </button>
           </div>

@@ -14,6 +14,7 @@ export interface EventState {
   celebrationTheme: boolean;
   fireworksAllowed: boolean;
   eventsTabVisible: boolean;
+  coFounderPowersAllowed: boolean;
   updatedAt: number;
 }
 
@@ -200,6 +201,7 @@ export const DEFAULT_EVENT_STATE: EventState = {
   celebrationTheme: false,
   fireworksAllowed: false,
   eventsTabVisible: false,
+  coFounderPowersAllowed: false,
   updatedAt: 0,
 };
 
@@ -220,6 +222,7 @@ export function subscribeEventState(cb: (state: EventState) => void): () => void
       celebrationTheme: Boolean(val.celebrationTheme),
       fireworksAllowed: Boolean(val.fireworksAllowed),
       eventsTabVisible: Boolean(val.eventsTabVisible),
+      coFounderPowersAllowed: Boolean(val.coFounderPowersAllowed),
       updatedAt: Number(val.updatedAt) || 0,
     });
   });

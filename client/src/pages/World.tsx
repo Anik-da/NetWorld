@@ -203,6 +203,15 @@ export default function World() {
       setActivePanel(null);
     }
   }, [isFounder, eventState.eventsTabVisible, activePanel]);
+
+  const canUsePowers = myPowers.length > 0 && (isFounder || eventState.coFounderPowersAllowed);
+
+  // Auto-close Powers menu if Founder locks Co-Founder powers
+  useEffect(() => {
+    if (!canUsePowers && showPowers) {
+      setShowPowers(false);
+    }
+  }, [canUsePowers, showPowers]);
   const [huntState, setHuntState] = useState<TreasureHuntState>(DEFAULT_TREASURE_HUNT);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [foundCount, setFoundCount] = useState(0);
@@ -1051,6 +1060,14 @@ export default function World() {
   }
 
   function triggerPower(power: CharacterPower) {
+    if (!isFounder && !eventState.coFounderPowersAllowed) {
+      toast({
+        title: 'Powers are locked by Founder',
+        description: 'Ask the Founder to enable Co-Founder Powers from Event Control.',
+        variant: 'default',
+      });
+      return;
+    }
     const wm = wmRef.current;
     const st = wm?.getState();
     const pos = st?.position || { x: 0, y: 0, z: 14 };
@@ -2232,8 +2249,8 @@ export default function World() {
         </div>
       )}
 
-      {/* Signature Character Powers Popover (Founder & Co-Founder Exclusives!) */}
-      {showPowers && myPowers.length > 0 && (
+      {/* Signature Character Powers Popover (Founder always; Co-Founders only when Founder allows!) */}
+      {showPowers && canUsePowers && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[min(94vw,520px)] p-2.5 rounded-2xl border border-amber-400/40 bg-slate-950/92 backdrop-blur-xl shadow-2xl pointer-events-auto">
           <div className="flex items-center justify-between px-1.5 pb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
@@ -2378,7 +2395,7 @@ export default function World() {
           <Smile className="w-4 h-4" />
         </button>
 
-        {myPowers.length > 0 && (
+        {canUsePowers && (
           <button
             data-tour="powers"
             onClick={() => {
@@ -2517,7 +2534,7 @@ export default function World() {
       {showTutorial && (
         <WelcomeTutorialModal
           userName={user?.display_name}
-          hasPowers={myPowers.length > 0}
+          hasPowers={canUsePowers}
           isMobile={isMobileDevice}
           onClose={closeTutorial}
         />
