@@ -6,6 +6,7 @@ import {
   Play,
   Square,
   RotateCcw,
+  Trash2,
   Clock,
   Lock,
   Unlock,
@@ -21,6 +22,7 @@ import {
   scheduleTreasureHunt,
   stopTreasureHunt,
   resetLeaderboard,
+  deleteAllLeaderboards,
   setEventStatePatch,
   type EventState,
   type TreasureHuntState,
@@ -129,6 +131,11 @@ export default function PreLaunchEventUI({
   const handleResetBoard = async () => {
     await resetLeaderboard(huntState.roundId);
     onToast('Leaderboard cleared for current round', 'default');
+  };
+
+  const handleDeleteAllBoards = async () => {
+    await deleteAllLeaderboards();
+    onToast('All leaderboard data deleted!', 'success');
   };
 
   return (
@@ -402,7 +409,7 @@ export default function PreLaunchEventUI({
                   type="datetime-local"
                   value={scheduleInput}
                   onChange={(e) => setScheduleInput(e.target.value)}
-                  className="flex-1 h-9 px-2 rounded-xl bg-white/8 border border-white/15 text-[11px] text-white [color-scheme:dark]"
+                  className="flex-1 h-9 px-2 rounded-xl bg-slate-900 border border-white/20 text-[11px] text-white [color-scheme:dark]"
                 />
                 <button
                   type="button"
@@ -414,13 +421,22 @@ export default function PreLaunchEventUI({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void handleResetBoard()}
-              className="w-full py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-slate-300 flex items-center justify-center gap-1.5 transition"
-            >
-              <RotateCcw className="w-3 h-3" /> Reset Current Leaderboard
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleResetBoard()}
+                className="py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-slate-300 flex items-center justify-center gap-1 transition"
+              >
+                <RotateCcw className="w-3 h-3" /> Reset Round
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteAllBoards()}
+                className="py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-[11px] font-semibold text-rose-200 flex items-center justify-center gap-1 transition"
+              >
+                <Trash2 className="w-3 h-3" /> Delete Board
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -436,13 +452,25 @@ export default function PreLaunchEventUI({
               </div>
               <div className="text-[10px] text-slate-400 truncate">{huntState.title}</div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowLeaderboard(false)}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              {isFounder && (
+                <button
+                  type="button"
+                  title="Delete Leaderboard"
+                  onClick={() => void handleDeleteAllBoards()}
+                  className="p-1.5 rounded-lg text-rose-300 hover:text-rose-100 hover:bg-rose-500/25 transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowLeaderboard(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="p-2.5 overflow-y-auto space-y-1.5">

@@ -318,6 +318,10 @@ export async function resetLeaderboard(roundId: string): Promise<void> {
   await remove(ref(rtdb, `event/leaderboard/${roundId}`));
 }
 
+export async function deleteAllLeaderboards(): Promise<void> {
+  await remove(ref(rtdb, 'event/leaderboard'));
+}
+
 export async function triggerFireworkBurst(
   byName: string,
   centerX: number,
