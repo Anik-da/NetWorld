@@ -2093,9 +2093,26 @@ export default function World3D({
           Math.max(1.2, pos.y + 1.85 + Math.sin(pitch) * distance),
           pos.z + Math.cos(yaw) * Math.cos(pitch) * distance
         );
+        // Prevent the Conference Keynote Stage BackWall (z ≈ -99.68 .. -100.4) from ever blocking the camera
+        // when Founder/Co-Founder stands on stage facing the audience!
+        const onKeynoteStage = Math.abs(pos.x) <= 10.5 && pos.z >= -100.2 && pos.z <= -92.0;
+        if (onKeynoteStage && Math.abs(_tgtCamPos.x) <= 11.2 && _tgtCamPos.z < -99.05) {
+          _tgtCamPos.z = -99.05;
+          _tgtCamPos.y = Math.max(_tgtCamPos.y, pos.y + 3.1);
+        }
         _tgtLook.set(pos.x + aheadX * 0.35, pos.y + 1.65, pos.z + aheadZ * 0.35);
       }
       camera.position.lerp(_tgtCamPos, 1 - Math.exp(-8 * dt));
+      if (
+        cameraModeRef.current === 'follow' &&
+        Math.abs(pos.x) <= 10.5 &&
+        pos.z >= -100.2 &&
+        pos.z <= -92.0 &&
+        Math.abs(camera.position.x) <= 11.2 &&
+        camera.position.z < -99.05
+      ) {
+        camera.position.z = -99.05;
+      }
       // Punchy decaying game-style screen shake on power hits & Domain slams!
       if (combat.shakeMag > 0.004 && cameraModeRef.current !== 'stage') {
         camera.position.x += (Math.random() - 0.5) * combat.shakeMag;
