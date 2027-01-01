@@ -104,6 +104,9 @@ export type HeadgearType =
   | 'helmet'
   | 'curly'
   | 'slick'
+  | 'long_wave'
+  | 'ponytail'
+  | 'bob_band'
   | 'sukuna_hair'
   | 'gojo_hair'
   | 'mikey_hair'
@@ -309,6 +312,54 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     expression: 'calm',
     colors: ['#182436', '#e2b872'],
     badge: '🎤',
+  },
+  {
+    id: 'maya',
+    name: 'Maya',
+    role: 'Product Designer',
+    skin: '#f6c85f',
+    torso: '#e06b74',
+    torsoAccent: '#fdf2f0',
+    legs: '#2c3545',
+    hair: '#3d2314',
+    shoes: '#f8fafc',
+    headgear: 'long_wave',
+    accessory: 'scarf',
+    expression: 'smile',
+    colors: ['#e06b74', '#fdf2f0'],
+    badge: '🌸',
+  },
+  {
+    id: 'aria',
+    name: 'Aria',
+    role: 'Music & Creative',
+    skin: '#f6c85f',
+    torso: '#7c5cbf',
+    torsoAccent: '#e9d5ff',
+    legs: '#1f2433',
+    hair: '#1e1620',
+    shoes: '#e9d5ff',
+    headgear: 'ponytail',
+    accessory: 'headphones',
+    expression: 'wink',
+    colors: ['#7c5cbf', '#e9d5ff'],
+    badge: '🎧',
+  },
+  {
+    id: 'zoya',
+    name: 'Zoya',
+    role: 'Tech & Strategy',
+    skin: '#f6c85f',
+    torso: '#0f766e',
+    torsoAccent: '#f5d08a',
+    legs: '#1e293b',
+    hair: '#2b1b17',
+    shoes: '#d4a373',
+    headgear: 'bob_band',
+    accessory: 'glasses',
+    expression: 'smile',
+    colors: ['#0f766e', '#f5d08a'],
+    badge: '💎',
   },
 ];
 

@@ -2647,6 +2647,88 @@ function addHeadgear(headGroup: THREE.Group, preset: CharacterPreset) {
     return;
   }
 
+  // Female standard hairstyles: Long Wavy, High Ponytail, Sleek Bob with Headband
+  if (preset.headgear === 'long_wave' || preset.headgear === 'ponytail' || preset.headgear === 'bob_band') {
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.256, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.57),
+      hairMat
+    );
+    cap.position.set(0, 0.285, -0.01);
+    cap.scale.set(1.03, 0.92, 1.05);
+    cap.castShadow = true;
+    headGroup.add(cap);
+
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.234, 0.232, 0.09, 24), hairMat);
+    band.position.set(0, 0.34, -0.006);
+    headGroup.add(band);
+
+    // Soft face-framing side bangs keeping the face (+Z) completely open
+    [-0.145, 0.145].forEach((sx, idx) => {
+      const bang = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.16, 6, 10), hairMat);
+      bang.position.set(sx, 0.30, 0.16);
+      bang.rotation.set(0.12, 0, idx === 0 ? 0.24 : -0.24);
+      bang.castShadow = true;
+      headGroup.add(bang);
+    });
+
+    if (preset.headgear === 'long_wave') {
+      // Flowing wavy shoulder-length back hair + golden side clip
+      [-0.17, 0.17].forEach((sx) => {
+        const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.36, 8, 12), hairMat);
+        strand.position.set(sx, 0.09, -0.04);
+        strand.castShadow = true;
+        headGroup.add(strand);
+      });
+      const backDrop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.18), hairMat);
+      backDrop.position.set(0, 0.08, -0.14);
+      backDrop.castShadow = true;
+      headGroup.add(backDrop);
+      const waveLow = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.30, 8, 12), hairMat);
+      waveLow.rotation.z = Math.PI / 2;
+      waveLow.position.set(0, -0.12, -0.15);
+      headGroup.add(waveLow);
+      const clipMat = absPlastic('#f5c66b', 0.18);
+      const clip = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.028, 0.028), clipMat);
+      clip.position.set(0.16, 0.35, 0.185);
+      clip.rotation.z = -0.35;
+      headGroup.add(clip);
+    } else if (preset.headgear === 'ponytail') {
+      // High bouncy ponytail with pastel scrunchie
+      const tieMat = absPlastic('#e9d5ff', 0.28);
+      const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.026, 8, 16), tieMat);
+      scrunchie.position.set(0, 0.36, -0.23);
+      scrunchie.rotation.x = 0.55;
+      headGroup.add(scrunchie);
+      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.30, 8, 12), hairMat);
+      tail.position.set(0, 0.22, -0.30);
+      tail.rotation.x = 0.32;
+      tail.castShadow = true;
+      headGroup.add(tail);
+      const backWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.242, 0.236, 0.22, 20, 1, false, Math.PI * 0.55, Math.PI * 0.9), hairMat);
+      backWrap.position.set(0, 0.22, -0.01);
+      headGroup.add(backWrap);
+    } else {
+      // Chic sleek chin-length bob + warm gold headband
+      const backBob = new THREE.Mesh(new THREE.CylinderGeometry(0.256, 0.270, 0.34, 22, 1, false, Math.PI * 0.48, Math.PI * 1.04), hairMat);
+      backBob.position.set(0, 0.17, -0.02);
+      backBob.castShadow = true;
+      headGroup.add(backBob);
+      [-0.21, 0.21].forEach((sx) => {
+        const sideBob = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.28, 0.19), hairMat);
+        sideBob.position.set(sx, 0.14, 0.02);
+        sideBob.castShadow = true;
+        headGroup.add(sideBob);
+      });
+      const hbMat = absPlastic('#f5d08a', 0.20);
+      const headband = new THREE.Mesh(new THREE.TorusGeometry(0.246, 0.024, 8, 28, Math.PI * 1.15), hbMat);
+      headband.position.set(0, 0.34, 0.01);
+      headband.rotation.x = -0.38;
+      headband.rotation.z = -Math.PI * 0.075;
+      headGroup.add(headband);
+    }
+    return;
+  }
+
   // Swept / Wavy / Spiky / Slick classic molded brick-hairpieces (covers top stud & bevel cleanly!)
   const crown = new THREE.Mesh(
     new THREE.SphereGeometry(0.254, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
