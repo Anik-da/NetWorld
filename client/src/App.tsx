@@ -5,6 +5,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import ToastProvider from '@/components/ui/Toast';
 import { auth, buildProfileFromFirebaseUser, handleGoogleRedirectResult } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
+import { resolveExclusiveGroup } from '@/lib/characters';
+import PreLaunchLockScreen, { isPreLaunchLockedForRole } from '@/components/ui/PreLaunchLockScreen';
 
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
@@ -17,6 +19,7 @@ const Settings = lazy(() => import('@/pages/Settings'));
 export default function App() {
   const { user, isAuthenticated, isLoading, clearAuth } = useStore();
   const [mounted, setMounted] = useState(false);
+  const [, forceUnlockTick] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -79,9 +82,15 @@ export default function App() {
     );
   }
 
+  const roleBadge = resolveExclusiveGroup(user?.email, (user as any)?.exclusive_role)?.badgeLabel;
+  const lockedForUser = isAuthenticated && isPreLaunchLockedForRole(roleBadge);
+
   const requireAuth = () => (
     <Navigate to={isAuthenticated ? '/world' : '/login'} replace />
   );
+
+  const gateWorld = (node: React.ReactNode) =>
+    lockedForUser ? <PreLaunchLockScreen onUnlocked={() => forceUnlockTick((x) => x + 1)} /> : node;
 
   return (
     <AuthProvider>
@@ -90,13 +99,22 @@ export default function App() {
           <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={requireAuth()} />
-              <Route path="/login" element={isAuthenticated ? <Navigate to="/world" replace /> : <Login />} />
+              <Route
+                path="/login"
+                element={
+                  isAuthenticated
+                    ? lockedForUser
+                      ? <PreLaunchLockScreen onUnlocked={() => forceUnlockTick((x) => x + 1)} />
+                      : <Navigate to="/world" replace />
+                    : <Login />
+                }
+              />
               <Route path="/register" element={isAuthenticated ? <Navigate to="/world" replace /> : <Register />} />
               <Route
                 path="/world"
                 element={
                   isAuthenticated ? (
-                    user?.avatar_style ? <World /> : <Onboarding />
+                    gateWorld(user?.avatar_style ? <World /> : <Onboarding />)
                   ) : (
                     requireAuth()
                   )
@@ -104,7 +122,7 @@ export default function App() {
               />
               <Route
                 path="/lobby"
-                element={isAuthenticated ? <Lobby /> : requireAuth()}
+                element={isAuthenticated ? gateWorld(<Lobby />) : requireAuth()}
               />
               <Route path="/profile" element={isAuthenticated ? <Profile /> : requireAuth()} />
               <Route path="/profile/:id" element={isAuthenticated ? <Profile /> : requireAuth()} />
