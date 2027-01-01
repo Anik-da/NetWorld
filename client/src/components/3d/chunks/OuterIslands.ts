@@ -350,12 +350,39 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
       colliders.push({ minX: px - 1.7, maxX: px + 1.7, minZ: pz - 1.7, maxZ: pz + 1.7 });
 
       const exhibit = new THREE.Group();
-      exhibit.position.set(px, 2.4, pz);
+      exhibit.position.set(px, idx === 0 ? 0.99 : 2.4, pz);
       if (idx === 0) {
-        // Articulated Robotic Arm sculpture
-        addBox(exhibit, 0.45, 1.5, 0.45, 0, 0.1, 0, bronze, false, true);
-        const arm = addBox(exhibit, 1.8, 0.32, 0.32, 0.7, 0.9, 0, stone, false, true);
-        arm.rotation.z = 0.45;
+        // Grounded multi-jointed futuristic Robotic Arm on turntable base
+        const accentMat = makeMat(0x0ea5e9, { emissive: 0x0ea5e9, emissiveIntensity: 0.9 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 0.24, 18), steel);
+        base.position.y = 0.12;
+        exhibit.add(base);
+        const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.42, 16), bronze);
+        shoulder.position.y = 0.42;
+        exhibit.add(shoulder);
+        const lowerArm = new THREE.Group();
+        lowerArm.position.set(0, 0.56, 0);
+        lowerArm.rotation.z = -0.35;
+        addBox(lowerArm, 0.28, 1.25, 0.28, 0, 0.62, 0, stone, false, true);
+        const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.36, 14), steel);
+        elbow.rotation.x = Math.PI / 2;
+        elbow.position.set(0, 1.26, 0);
+        lowerArm.add(elbow);
+        const ledRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.03, 8, 16), accentMat);
+        ledRing.position.set(0, 1.26, 0.19);
+        lowerArm.add(ledRing);
+        const forearm = new THREE.Group();
+        forearm.position.set(0, 1.26, 0);
+        forearm.rotation.z = 1.15;
+        addBox(forearm, 0.22, 1.05, 0.22, 0, 0.52, 0, stone, false, true);
+        const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.24, 12), bronze);
+        wrist.position.set(0, 1.06, 0);
+        forearm.add(wrist);
+        // Twin gripper claw fingers
+        addBox(forearm, 0.06, 0.30, 0.10, -0.10, 1.26, 0, steel, false, true);
+        addBox(forearm, 0.06, 0.30, 0.10, 0.10, 1.26, 0, steel, false, true);
+        lowerArm.add(forearm);
+        exhibit.add(lowerArm);
       } else if (idx === 1) {
         // Kinetic AI Neural Globe
         exhibit.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), makeMat(0x38bdf8, { wireframe: true, emissive: 0x0ea5e9, emissiveIntensity: 0.85 })));
@@ -372,7 +399,9 @@ export function buildOuterThemedIsland(type: OuterThemeType, ctx: BuildCtx): voi
       }
       group.add(exhibit);
       animatedProps.push({ obj: exhibit, kind: 'spin', speed: idx === 1 ? 0.55 : 0.35, axis: 'y' });
-      animatedProps.push({ obj: exhibit, kind: 'bob', speed: 1.4, baseY: 2.4, amp: 0.18, phase: idx });
+      if (idx !== 0) {
+        animatedProps.push({ obj: exhibit, kind: 'bob', speed: 1.4, baseY: 2.4, amp: 0.18, phase: idx });
+      }
     });
 
     // Prototype Collaboration Pods below

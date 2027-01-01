@@ -422,11 +422,41 @@ export function buildCelebrationTheme(): CelebrationRig {
     map: bannerTex,
     emissive: 0xffffff,
     emissiveMap: bannerTex,
-    emissiveIntensity: 0.92,
+    emissiveIntensity: 0.85,
     roughness: 0.25,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
-  disposables.push(pillarMat, pillarGeo, bannerGeo, gatePillarGeo, gateBannerGeo, bannerTex, bannerMat);
+  const bannerBackMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2410,
+    metalness: 0.65,
+    roughness: 0.35,
+  });
+  const mainBackGeo = new THREE.BoxGeometry(9.2, 2.3, 0.12);
+  const gateBackGeo = new THREE.BoxGeometry(7.2, 1.75, 0.10);
+  disposables.push(
+    pillarMat, pillarGeo, bannerGeo, gatePillarGeo, gateBannerGeo,
+    bannerTex, bannerMat, bannerBackMat, mainBackGeo, gateBackGeo
+  );
+
+  // Build a crisp double-sided arch banner so text reads correctly left-to-right from BOTH sides!
+  const addTwoSidedBanner = (
+    parent: THREE.Group,
+    faceGeo: THREE.PlaneGeometry,
+    backGeo: THREE.BoxGeometry,
+    yPos: number,
+    zOff: number
+  ) => {
+    const core = new THREE.Mesh(backGeo, bannerBackMat);
+    core.position.set(0, yPos, 0);
+    parent.add(core);
+    const front = new THREE.Mesh(faceGeo, bannerMat);
+    front.position.set(0, yPos, zOff);
+    parent.add(front);
+    const back = new THREE.Mesh(faceGeo, bannerMat);
+    back.position.set(0, yPos, -zOff);
+    back.rotation.y = Math.PI;
+    parent.add(back);
+  };
 
   // Grand central arch on Welcome Plaza north promenade
   const archGroup = new THREE.Group();
@@ -436,9 +466,7 @@ export function buildCelebrationTheme(): CelebrationRig {
     p.position.set(px, 3.1, 0);
     archGroup.add(p);
   });
-  const banner = new THREE.Mesh(bannerGeo, bannerMat);
-  banner.position.set(0, 5.55, 0);
-  archGroup.add(banner);
+  addTwoSidedBanner(archGroup, bannerGeo, mainBackGeo, 5.55, 0.068);
   group.add(archGroup);
 
   // Matching festive Welcome Gates facing the incoming bridge on ALL 7 new outer islands!
@@ -467,9 +495,7 @@ export function buildCelebrationTheme(): CelebrationRig {
       const wz = gz - Math.sin(rotY) * px + Math.cos(rotY) * 0.45;
       outerGateLanterns.push([wx, 4.15, wz, 1.15]);
     });
-    const gb = new THREE.Mesh(gateBannerGeo, bannerMat);
-    gb.position.set(0, 4.6, 0);
-    gate.add(gb);
+    addTwoSidedBanner(gate, gateBannerGeo, gateBackGeo, 4.6, 0.058);
     group.add(gate);
   });
 
