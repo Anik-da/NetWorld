@@ -1919,8 +1919,8 @@ export default function World3D({
         sun.intensity = THREE.MathUtils.lerp(1.35, 0.16, partyNightMix);
         coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.22, partyNightMix);
         scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.14, partyNightMix);
-        bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.36, partyNightMix);
-        bloomPass.threshold = THREE.MathUtils.lerp(1.85, 0.98, partyNightMix);
+        bloomPass.strength = THREE.MathUtils.lerp(0.06, 0.20, partyNightMix);
+        bloomPass.threshold = THREE.MathUtils.lerp(1.85, 1.28, partyNightMix);
       } else if (celebrationMix > 0.002) {
         // Festive Indian Celebration (Diwali dusk) + New Year 2027 Eve lighting!
         fog.color.copy(dayFogCol).lerp(celebFogCol, celebrationMix);

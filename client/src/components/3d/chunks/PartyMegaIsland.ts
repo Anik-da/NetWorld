@@ -128,8 +128,8 @@ function createFestivalScreenMaterial(uTime: { value: number }, phaseOffset = 0)
         // Subtle scanline crispness
         col *= 0.88 + 0.12 * sin(uv.y * 160.0);
 
-        // Beat flash boost when user triggers festival super-burst!
-        float beat = 0.86 + 0.24 * pow(0.5 + 0.5 * sin(t * 4.4), 3.0);
+        // Beat flash boost (rich concert colors without washing out to white!)
+        float beat = 0.74 + 0.18 * pow(0.5 + 0.5 * sin(t * 4.4), 3.0);
         gl_FragColor = vec4(col * beat * uBoost, 1.0);
       }
     `,
@@ -160,13 +160,13 @@ function createMarqueeSignTexture(title: string, subtitle: string): THREE.Canvas
 
   ctx.textAlign = 'center';
   ctx.shadowColor = '#22d3ee';
-  ctx.shadowBlur = 24;
+  ctx.shadowBlur = 10;
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 94px Inter, system-ui, sans-serif';
   ctx.fillText(title, 512, 134);
 
   ctx.shadowColor = '#ec4899';
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = 7;
   ctx.fillStyle = '#e0e7ff';
   ctx.font = '600 32px Inter, system-ui, sans-serif';
   ctx.fillText(subtitle, 512, 200);
@@ -390,11 +390,11 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
   const darkFloor = makeMat(0x121524, { roughness: 0.42, metalness: 0.35 });
   const railGlass = makeMat(0x8ae8ff, { roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.22 });
 
-  const neonCyan = makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 2.8, toneMapped: false });
-  const neonMagenta = makeMat(0xec4899, { emissive: 0xdb2777, emissiveIntensity: 2.8, toneMapped: false });
-  const neonPurple = makeMat(0xa855f7, { emissive: 0x9333ea, emissiveIntensity: 2.8, toneMapped: false });
-  const neonGold = makeMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 2.6, toneMapped: false });
-  const neonBlue = makeMat(0x3b82f6, { emissive: 0x2563eb, emissiveIntensity: 2.8, toneMapped: false });
+  const neonCyan = makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 1.65, toneMapped: false });
+  const neonMagenta = makeMat(0xec4899, { emissive: 0xdb2777, emissiveIntensity: 1.65, toneMapped: false });
+  const neonPurple = makeMat(0xa855f7, { emissive: 0x9333ea, emissiveIntensity: 1.65, toneMapped: false });
+  const neonGold = makeMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 1.55, toneMapped: false });
+  const neonBlue = makeMat(0x3b82f6, { emissive: 0x2563eb, emissiveIntensity: 1.65, toneMapped: false });
   const ledColors = [0x22d3ee, 0xec4899, 0xa855f7, 0xfbbf24, 0x3b82f6, 0x34d399];
 
   // Sleek reflective obsidian main deck overlay (`y = 0.015` prevents any Z-fighting)
@@ -464,22 +464,26 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
   innerArch.position.set(cx, 5.4, cz - 30.3);
   group.add(innerArch);
 
-  // Central Monumental Crown Spire rising to y = 29m!
-  const spireBase = new THREE.Mesh(new THREE.ConeGeometry(4.2, 11.5, 4), obsidian);
-  spireBase.position.set(cx, 22.8, cz - 31.6);
+  // Sleek steel roof truss crown beam supporting the marquee sign cleanly above the arch!
+  addBox(group, 23.6, 0.72, 1.8, cx, 17.6, cz - 30.2, gunmetal, true, true);
+  addBox(group, 23.8, 0.14, 0.18, cx, 17.98, cz - 29.25, neonCyan, false, false);
+  // Central Monumental Crown Spire seated strictly ABOVE the SOLARIS marquee (y = 22.8 .. 32.5 — ZERO overlap!)
+  addBox(group, 7.6, 0.52, 1.6, cx, 22.9, cz - 30.4, gunmetal, true, true);
+  const spireBase = new THREE.Mesh(new THREE.ConeGeometry(3.2, 9.2, 4), obsidian);
+  spireBase.position.set(cx, 27.6, cz - 30.4);
   spireBase.rotation.y = Math.PI / 4;
   group.add(spireBase);
-  const spireEdge = new THREE.Mesh(new THREE.ConeGeometry(4.35, 11.7, 4), makeMat(0x22d3ee, { wireframe: true, emissive: 0x06b6d4, emissiveIntensity: 2.0, toneMapped: false }));
-  spireEdge.position.set(cx, 22.8, cz - 31.6);
+  const spireEdge = new THREE.Mesh(new THREE.ConeGeometry(3.32, 9.4, 4), makeMat(0x22d3ee, { wireframe: true, emissive: 0x06b6d4, emissiveIntensity: 1.25, toneMapped: false }));
+  spireEdge.position.set(cx, 27.6, cz - 30.4);
   spireEdge.rotation.y = Math.PI / 4;
   group.add(spireEdge);
-  const crownOrb = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), neonGold);
-  crownOrb.position.set(cx, 29.4, cz - 31.6);
+  const crownOrb = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), neonGold);
+  crownOrb.position.set(cx, 33.1, cz - 30.4);
   group.add(crownOrb);
   animatedProps.push({ obj: crownOrb, kind: 'spin', speed: 1.4, axis: 'y' });
-  animatedProps.push({ obj: crownOrb, kind: 'pulse', speed: 3.4, amp: 0.14 });
+  animatedProps.push({ obj: crownOrb, kind: 'pulse', speed: 3.4, amp: 0.12 });
 
-  // Twin Angled Flanking Wing LED Screens & Triangular Prismatic Facades (Reference #2 inspired!)
+  // Twin Angled Flanking Wing LED Screens with sleek architectural truss canopies (no blocking dark triangles!)
   [-1, 1].forEach((side) => {
     const wx = cx + side * 18.8;
     const wz = cz - 29.4;
@@ -492,24 +496,21 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
     screen.position.set(0, 7.5, 0.78);
     wingG.add(screen);
 
-    // Sculptural neon crystalline triangle peak framing each wing screen!
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(7.8, 10.5, 3), gunmetal);
-    peak.position.set(0, 15.8, -0.2);
-    peak.rotation.y = Math.PI / 6;
-    wingG.add(peak);
-    const peakGlow = new THREE.Mesh(
-      new THREE.ConeGeometry(8.05, 10.7, 3),
-      makeMat(side < 0 ? 0x22d3ee : 0xec4899, { wireframe: true, emissive: side < 0 ? 0x06b6d4 : 0xdb2777, emissiveIntensity: 2.2, toneMapped: false })
-    );
-    peakGlow.position.set(0, 15.8, -0.2);
-    peakGlow.rotation.y = Math.PI / 6;
-    wingG.add(peakGlow);
+    // Sleek concert canopy truss & horizontal neon equalizer light bar above each wing
+    addBox(wingG, 15.2, 0.78, 2.2, 0, 14.0, 0.35, gunmetal, true, true);
+    addBox(wingG, 14.6, 0.16, 0.22, 0, 14.42, 1.38, side < 0 ? neonCyan : neonMagenta, false, false);
+    [-6.2, -2.1, 2.1, 6.2].forEach((lx) => {
+      // Compact stage moving-head wash light fixtures along the canopy truss
+      addBox(wingG, 0.65, 0.55, 0.65, lx, 13.45, 1.05, obsidian, false, false);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10), side < 0 ? neonCyan : neonMagenta);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(lx, 13.45, 1.40);
+      wingG.add(lens);
+    });
 
-    // Side wing arch sweep descending seamlessly toward the dance arena
-    const wingArch = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.34, 10, 36, Math.PI * 0.65), side < 0 ? neonPurple : neonMagenta);
-    wingArch.position.set(side * 2.2, 1.8, 1.1);
-    wingArch.rotation.z = side < 0 ? 0.15 : Math.PI - 0.15;
-    wingG.add(wingArch);
+    // Subtle lower architectural side rib framing the outer wing edge
+    addBox(wingG, 0.48, 12.6, 1.7, side * 7.55, 7.5, 0.15, gunmetal, true, true);
+    addBox(wingG, 0.16, 12.2, 0.2, side * 7.55, 7.5, 1.05, side < 0 ? neonPurple : neonMagenta, false, false);
 
     group.add(wingG);
   });
@@ -533,15 +534,25 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
     });
   });
 
-  // Giant Illuminated "SOLARIS" Festival Crown Marquee Sign (`y = 19.6m` — readable from far away & aerial view!)
+  // Giant Crisp Two-Sided "SOLARIS" Festival Crown Marquee Sign (`y = 20.4m` — readable clearly front & back!)
   const signTex = createMarqueeSignTexture('SOLARIS', 'MEGA FESTIVAL ARENA  ·  LIVE DJ STAGE');
-  addBox(group, 19.6, 4.9, 0.55, cx, 19.4, cz - 29.6, makeMat(0xffffff, {
+  const signMat = makeMat(0xffffff, {
     map: signTex,
     emissive: 0xffffff,
     emissiveMap: signTex,
-    emissiveIntensity: 0.95,
+    emissiveIntensity: 0.72,
+    roughness: 0.25,
+    side: THREE.FrontSide,
     toneMapped: false,
-  }), false, false);
+  });
+  addBox(group, 19.6, 4.9, 0.62, cx, 20.4, cz - 29.5, obsidian, false, false);
+  const frontSign = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 4.9), signMat);
+  frontSign.position.set(cx, 20.4, cz - 29.16);
+  group.add(frontSign);
+  const backSign = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 4.9), signMat);
+  backSign.position.set(cx, 20.4, cz - 29.84);
+  backSign.rotation.y = Math.PI;
+  group.add(backSign);
 
   // Futuristic Central DJ Booth perched proudly on the stage front (`y = 1.4m`)!
   addBox(group, 7.2, 1.35, 2.0, cx, PARTY_STAGE_Y + 0.675, cz - 23.0, obsidian, true, true);
@@ -567,8 +578,8 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
     const tMat = new THREE.MeshStandardMaterial({
       color: hex,
       emissive: hex,
-      emissiveIntensity: 1.4,
-      roughness: 0.12,
+      emissiveIntensity: 0.85,
+      roughness: 0.16,
       metalness: 0.30,
       toneMapped: false,
     });
@@ -609,29 +620,29 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
     group.add(rib);
   });
 
-  // Giant Floating Faceted Mirror Disco Core + 2 Counter-Orbiting Neon Halo Rings!
+  // Giant Floating Faceted Mirror Disco Core + 2 Orbiting Halo Rings (positioned cleanly forward of SOLARIS!)
   const discoCore = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(2.9, 1),
+    new THREE.IcosahedronGeometry(2.4, 1),
     new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       metalness: 0.98,
-      roughness: 0.05,
+      roughness: 0.06,
       clearcoat: 1.0,
-      emissive: 0x7c3aed,
-      emissiveIntensity: 0.65,
+      emissive: 0x6d28d9,
+      emissiveIntensity: 0.42,
     })
   );
-  discoCore.position.set(cx, 16.2, cz + 4.5);
+  discoCore.position.set(cx, 15.6, cz + 9.5);
   group.add(discoCore);
   animatedProps.push({ obj: discoCore, kind: 'spin', speed: 0.72, axis: 'y' });
-  animatedProps.push({ obj: discoCore, kind: 'bob', speed: 1.5, baseY: 16.2, amp: 0.45 });
+  animatedProps.push({ obj: discoCore, kind: 'bob', speed: 1.5, baseY: 15.6, amp: 0.38 });
 
   [
-    [4.4, 0.14, neonCyan, 0.35, -0.9],
-    [5.6, 0.12, neonMagenta, -0.45, 0.75],
+    [3.8, 0.11, neonCyan, 0.35, -0.9],
+    [4.9, 0.10, neonMagenta, -0.45, 0.75],
   ].forEach(([r, tube, mat, tilt, spd]) => {
     const halo = new THREE.Mesh(new THREE.TorusGeometry(r as number, tube as number, 10, 56), mat as THREE.Material);
-    halo.position.set(cx, 16.2, cz + 4.5);
+    halo.position.set(cx, 15.6, cz + 9.5);
     halo.rotation.x = Math.PI / 2 + (tilt as number);
     group.add(halo);
     animatedProps.push({ obj: halo, kind: 'spin', speed: spd as number, axis: 'z' });
@@ -649,7 +660,7 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
       new THREE.MeshBasicMaterial({
         color: lCol,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.11,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -672,7 +683,7 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
       new THREE.MeshBasicMaterial({
         color: ledColors[(i + 1) % ledColors.length],
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.09,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -692,7 +703,7 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
       sparkGeo,
       makeMat(isGold ? 0xffe49a : isCyan ? 0x7dd3fc : 0xf9a8d4, {
         emissive: isGold ? 0xf59e0b : isCyan ? 0x22d3ee : 0xec4899,
-        emissiveIntensity: 3.4,
+        emissiveIntensity: 1.9,
         toneMapped: false,
       })
     );
@@ -710,21 +721,21 @@ export function buildPartyMegaIsland(ctx: PartyMegaContext): PartyMegaRefs {
   group.add(confetti);
   confettiBoostUniforms.push((confetti.material as THREE.ShaderMaterial).uniforms.uBoost);
 
-  // 8 Giant Bobbing Glowing Festival Crowd Spheres (inspired directly by Reference #1!)
+  // 8 Subtle Floating Festival Crowd Spheres flanking the outer sides (leaves center sightline to SOLARIS wide open!)
   [
-    [-12, -4, 1.1, 0x22d3ee], [14, -2, 0.95, 0xec4899],
-    [-16, 14, 1.2, 0xa855f7], [16, 16, 1.0, 0xfbbf24],
-    [-6, 20, 0.9, 0x60a5fa],  [7, 19, 1.15, 0xf472b6],
-    [-21, 5, 1.05, 0xc084fc], [21, 6, 1.0, 0x38bdf8],
+    [-19, -4, 0.95, 0x22d3ee], [20, -2, 0.90, 0xec4899],
+    [-21, 14, 1.05, 0xa855f7], [22, 16, 0.95, 0xfbbf24],
+    [-17, 22, 0.85, 0x60a5fa], [18, 21, 0.95, 0xf472b6],
+    [-25, 5, 0.95, 0xc084fc],  [25, 6, 0.90, 0x38bdf8],
   ].forEach(([ox, oz, rad, hex], i) => {
     const orb = new THREE.Mesh(
       new THREE.SphereGeometry(rad as number, 16, 14),
       makeMat(hex as number, {
         emissive: hex as number,
-        emissiveIntensity: 1.6,
+        emissiveIntensity: 0.85,
         transparent: true,
-        opacity: 0.78,
-        roughness: 0.15,
+        opacity: 0.62,
+        roughness: 0.18,
         toneMapped: false,
       })
     );
