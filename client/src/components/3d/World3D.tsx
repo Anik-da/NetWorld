@@ -1934,8 +1934,8 @@ export default function World3D({
         sun.intensity = THREE.MathUtils.lerp(1.35, 0.72, celebrationMix);
         coolFill.intensity = THREE.MathUtils.lerp(0.38, 0.28, celebrationMix);
         scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.32, celebrationMix);
-        bloomPass.strength = cameraModeRef.current === 'stage' ? 0.0 : THREE.MathUtils.lerp(0.06, 0.24, celebrationMix);
-        bloomPass.threshold = cameraModeRef.current === 'stage' ? 4.0 : THREE.MathUtils.lerp(1.85, 1.08, celebrationMix);
+        bloomPass.strength = cameraModeRef.current === 'stage' ? 0.0 : THREE.MathUtils.lerp(0.06, 0.16, celebrationMix);
+        bloomPass.threshold = cameraModeRef.current === 'stage' ? 4.0 : THREE.MathUtils.lerp(1.85, 1.32, celebrationMix);
       } else {
         fog.color.copy(dayFogCol);
         fog.density = cameraModeRef.current === 'aerial' ? 0.00075 : 0.0020;

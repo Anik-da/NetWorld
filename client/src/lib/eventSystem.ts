@@ -6,6 +6,7 @@ import {
   push,
   remove,
   onChildAdded,
+  onDisconnect,
 } from 'firebase/database';
 import { rtdb } from './firebase';
 
@@ -254,12 +255,16 @@ export async function setMembersMuted(muted: boolean): Promise<void> {
 
 export async function setHostBroadcast(userId: string, enabled: boolean): Promise<void> {
   if (!userId) return;
+  const spkRef = ref(rtdb, `event/controls/speakerUserIds/${userId}`);
   if (enabled) {
     await update(ref(rtdb, 'event/controls'), {
       [`speakerUserIds/${userId}`]: true,
       updatedAt: Date.now(),
     });
+    // Auto-clear broadcast flag if the host closes their tab / disconnects unexpectedly!
+    onDisconnect(spkRef).remove().catch(() => {});
   } else {
+    onDisconnect(spkRef).cancel().catch(() => {});
     await update(ref(rtdb, 'event/controls'), {
       [`speakerUserIds/${userId}`]: null,
       updatedAt: Date.now(),
