@@ -649,7 +649,13 @@ export default function World() {
       hdVideoRef.current.srcObject = activeStageStream;
       hdVideoRef.current.play().catch(() => {});
     }
-    if (stageInlineVideoRef.current && cameraMode === 'stage' && stageCrispOverlay && !stageFullscreen && activeStageStream) {
+    if (
+      stageInlineVideoRef.current &&
+      (cameraMode === 'stage' || cameraMode === 'follow') &&
+      stageCrispOverlay &&
+      !stageFullscreen &&
+      activeStageStream
+    ) {
       stageInlineVideoRef.current.srcObject = activeStageStream;
       stageInlineVideoRef.current.play().catch(() => {});
     }
@@ -1793,8 +1799,8 @@ export default function World() {
         </div>
       )}
 
-      {/* Razor-Sharp Native Display locked pixel-for-pixel INSIDE the 3D Stage wall bezel by World3D */}
-      {cameraMode === 'stage' && activeStageStream && stageCrispOverlay && !stageFullscreen && (
+      {/* Razor-Sharp Native Display locked pixel-for-pixel INSIDE the 3D Stage wall bezel in BOTH Stage & Explore views! */}
+      {(cameraMode === 'stage' || cameraMode === 'follow') && activeStageStream && stageCrispOverlay && !stageFullscreen && (
         <div
           ref={stageInlineBoxRef}
           style={{
@@ -1807,7 +1813,7 @@ export default function World() {
             visibility: 'hidden',
             transformOrigin: '0 0',
           }}
-          className="z-10 overflow-hidden bg-[#0a0c10] pointer-events-none"
+          className="z-[5] overflow-hidden bg-[#0a0c10] pointer-events-none"
         >
           <video
             ref={stageInlineVideoRef}

@@ -400,8 +400,8 @@ export class LiveKitCircleClient {
     const publishOpts: Record<string, any> = {
       simulcast: false,
       degradationPreference: 'maintain-resolution',
-      // VP8 + high bitrate (4.5 Mbps) + maintain-resolution: 100% visible in Edge/Chrome/Safari/WebGL AND crisp 1080p!
-      screenShareEncoding: { maxBitrate: 4_500_000, maxFramerate: 30 },
+      // VP8 + 6 Mbps + maintain-resolution: 100% visible in Edge/Chrome/Safari/WebGL AND razor-sharp 1080p!
+      screenShareEncoding: { maxBitrate: 6_000_000, maxFramerate: 30 },
     };
     const safari = isSafariOrWebKit();
     const audioAttempts: Array<boolean | AudioCaptureOptions> = safari
@@ -723,12 +723,12 @@ export class LiveKitStageClient {
     }
 
     await this.room.startAudio().catch(() => {});
-    // VP8 + 5.5 Mbps + maintain-resolution: razor-sharp 1080p AND zero black frames on Edge/WebGL VideoTexture!
+    // VP8 + 8 Mbps + maintain-resolution: razor-sharp 1080p text & video AND zero black frames on Edge!
     const publishOpts: Record<string, any> = {
       simulcast: false,
       degradationPreference: 'maintain-resolution',
       screenShareEncoding: {
-        maxBitrate: 5_500_000,
+        maxBitrate: 8_000_000,
         maxFramerate: 30,
       },
     };

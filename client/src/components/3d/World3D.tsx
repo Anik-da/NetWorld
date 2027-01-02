@@ -2679,21 +2679,13 @@ export default function World3D({
         }
       }
 
-      // Sync native crisp HTML <video> element pixel-for-pixel INSIDE the 3D Stage wall bezel (zero React re-renders!)
+      // Sync native crisp HTML <video> element pixel-for-pixel INSIDE the 3D Stage wall bezel in BOTH Stage & Explore views!
       const stageBoxEl = stageVideoBoxRefHolder.current?.current;
       const scrMesh = stageScreenRef.current;
-      // Pause duplicate WebGL VideoTexture decoding while the native Stage HD <video> is covering the wall!
-      const dupVid = stageVideoElRef.current;
-      if (dupVid) {
-        const coveredByNative = Boolean(stageBoxEl && cameraModeRef.current === 'stage');
-        if (coveredByNative && !dupVid.paused) {
-          dupVid.pause();
-        } else if (!coveredByNative && dupVid.paused) {
-          void dupVid.play().catch(() => {});
-        }
-      }
+      let nativeShowing = false;
       if (stageBoxEl) {
-        if (cameraModeRef.current === 'stage' && scrMesh) {
+        const allowOverlay = cameraModeRef.current === 'stage' || cameraModeRef.current === 'follow';
+        if (allowOverlay && scrMesh) {
           scrMesh.updateMatrixWorld();
           const geoParams = (scrMesh.geometry as THREE.PlaneGeometry).parameters;
           const inset = 0.015;
@@ -2704,7 +2696,9 @@ export default function World3D({
           scrMesh.getWorldQuaternion(_scrQuat);
           _scrNormal.set(0, 0, 1).applyQuaternion(_scrQuat);
           _scrToCam.copy(camera.position).sub(_scrCenter);
-          const facingFront = _scrNormal.dot(_scrToCam) > 0.05;
+          const distToScr = _scrToCam.length();
+          const maxOverlayDist = cameraModeRef.current === 'stage' ? 120 : 58;
+          const facingFront = _scrNormal.dot(_scrToCam) > (cameraModeRef.current === 'stage' ? 0.05 : 0.35);
 
           _scrTL.set(-halfW, halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
           _scrTR.set(halfW, halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
@@ -2713,6 +2707,7 @@ export default function World3D({
 
           const inFront =
             facingFront &&
+            distToScr <= maxOverlayDist &&
             _scrTL.z >= -1 && _scrTL.z <= 1 &&
             _scrTR.z >= -1 && _scrTR.z <= 1 &&
             _scrBR.z >= -1 && _scrBR.z <= 1 &&
@@ -2731,39 +2726,51 @@ export default function World3D({
             const x3 = crect.left + (_scrBL.x * 0.5 + 0.5) * vw;
             const y3 = crect.top + (-_scrBL.y * 0.5 + 0.5) * vh;
 
-            const isAxisAligned =
-              Math.abs(y0 - y1) < 0.75 &&
-              Math.abs(y3 - y2) < 0.75 &&
-              Math.abs(x0 - x3) < 0.75 &&
-              Math.abs(x1 - x2) < 0.75;
+            // Ensure projected quad is reasonably visible on screen (avoid crazy CSS matrices at extreme edge)
+            const minX = Math.min(x0, x1, x2, x3);
+            const maxX = Math.max(x0, x1, x2, x3);
+            const minY = Math.min(y0, y1, y2, y3);
+            const maxY = Math.max(y0, y1, y2, y3);
+            const onScreen = maxX > 0 && minX < vw && maxY > 0 && minY < vh && (maxX - minX) > 40 && (maxY - minY) > 24;
 
-            if (isAxisAligned) {
-              // Direct pixel layout when looking straight at the wall => maximum native LCD text clarity!
-              const left = Math.min(x0, x3);
-              const top = Math.min(y0, y1);
-              const right = Math.max(x1, x2);
-              const bottom = Math.max(y3, y2);
-              stageBoxEl.style.left = `${left}px`;
-              stageBoxEl.style.top = `${top}px`;
-              stageBoxEl.style.width = `${Math.max(1, right - left)}px`;
-              stageBoxEl.style.height = `${Math.max(1, bottom - top)}px`;
-              stageBoxEl.style.transform = 'none';
-            } else {
-              // Exact projective homography so the video stays glued inside the 3D wall bezel while transitioning!
-              const baseW = 1020;
-              const baseH = 565;
-              const mat3d = computeQuadMatrix3d(baseW, baseH, x0, y0, x1, y1, x2, y2, x3, y3);
-              if (mat3d) {
-                stageBoxEl.style.left = '0px';
-                stageBoxEl.style.top = '0px';
-                stageBoxEl.style.width = `${baseW}px`;
-                stageBoxEl.style.height = `${baseH}px`;
-                stageBoxEl.style.transformOrigin = '0 0';
-                stageBoxEl.style.transform = mat3d;
+            if (onScreen) {
+              const isAxisAligned =
+                Math.abs(y0 - y1) < 0.75 &&
+                Math.abs(y3 - y2) < 0.75 &&
+                Math.abs(x0 - x3) < 0.75 &&
+                Math.abs(x1 - x2) < 0.75;
+
+              if (isAxisAligned) {
+                const left = Math.min(x0, x3);
+                const top = Math.min(y0, y1);
+                const right = Math.max(x1, x2);
+                const bottom = Math.max(y3, y2);
+                stageBoxEl.style.left = `${left}px`;
+                stageBoxEl.style.top = `${top}px`;
+                stageBoxEl.style.width = `${Math.max(1, right - left)}px`;
+                stageBoxEl.style.height = `${Math.max(1, bottom - top)}px`;
+                stageBoxEl.style.transform = 'none';
+              } else {
+                // Exact 13.1:7.0 projective homography (100px/m) glued pixel-for-pixel inside the 3D wall bezel!
+                const baseW = 1310;
+                const baseH = 700;
+                const mat3d = computeQuadMatrix3d(baseW, baseH, x0, y0, x1, y1, x2, y2, x3, y3);
+                if (mat3d) {
+                  stageBoxEl.style.left = '0px';
+                  stageBoxEl.style.top = '0px';
+                  stageBoxEl.style.width = `${baseW}px`;
+                  stageBoxEl.style.height = `${baseH}px`;
+                  stageBoxEl.style.transformOrigin = '0 0';
+                  stageBoxEl.style.transform = mat3d;
+                }
               }
+              stageBoxEl.style.opacity = '1';
+              stageBoxEl.style.visibility = 'visible';
+              nativeShowing = true;
+            } else {
+              stageBoxEl.style.opacity = '0';
+              stageBoxEl.style.visibility = 'hidden';
             }
-            stageBoxEl.style.opacity = '1';
-            stageBoxEl.style.visibility = 'visible';
           } else {
             stageBoxEl.style.opacity = '0';
             stageBoxEl.style.visibility = 'hidden';
@@ -2771,6 +2778,15 @@ export default function World3D({
         } else {
           stageBoxEl.style.opacity = '0';
           stageBoxEl.style.visibility = 'hidden';
+        }
+      }
+      // Pause duplicate WebGL VideoTexture decoding while the native crisp HTML <video> is covering the wall!
+      const dupVid = stageVideoElRef.current;
+      if (dupVid) {
+        if (nativeShowing && !dupVid.paused) {
+          dupVid.pause();
+        } else if (!nativeShowing && dupVid.paused) {
+          void dupVid.play().catch(() => {});
         }
       }
 
