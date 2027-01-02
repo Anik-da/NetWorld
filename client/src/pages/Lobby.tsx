@@ -6,6 +6,7 @@ import { firebaseSignOut } from '@/lib/firebase';
 import { resolveExclusiveGroup } from '@/lib/characters';
 import LoginStage3D from '@/components/3d/LoginStage3D';
 import FeedbackDashboardModal from '@/components/ui/FeedbackDashboardModal';
+import RotatePhonePrompt from '@/components/ui/RotatePhonePrompt';
 
 export default function Lobby() {
   const { user, logout } = useAuth();
@@ -175,6 +176,8 @@ export default function Lobby() {
       {showFeedback && canViewFeedback && (
         <FeedbackDashboardModal onClose={() => setShowFeedback(false)} />
       )}
+
+      <RotatePhonePrompt />
     </div>
   );
 }

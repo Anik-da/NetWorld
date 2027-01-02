@@ -44,6 +44,7 @@ import MobileJoystick from '@/components/ui/MobileJoystick';
 import FeedbackModal from '@/components/ui/FeedbackModal';
 import FeedbackDashboardModal from '@/components/ui/FeedbackDashboardModal';
 import WelcomeTutorialModal from '@/components/ui/WelcomeTutorialModal';
+import RotatePhonePrompt from '@/components/ui/RotatePhonePrompt';
 import PreLaunchEventUI from '@/components/ui/PreLaunchEventUI';
 import {
   DEFAULT_EVENT_STATE,
@@ -2709,6 +2710,8 @@ export default function World() {
           onClose={closeTutorial}
         />
       )}
+
+      {!showFeedbackExit && <RotatePhonePrompt />}
     </div>
   );
 }
