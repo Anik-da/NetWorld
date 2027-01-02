@@ -11,6 +11,7 @@ export interface User {
   profession?: string;
   skills?: string;
   interests?: string;
+  linkedin_url?: string;
   avatar_style?: string;
   avatar_colors?: string;
   profile_picture?: string;

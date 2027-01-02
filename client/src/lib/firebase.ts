@@ -56,7 +56,24 @@ export interface NetWorldUserProfile {
   headline?: string;
   bio: string;
   skills: string;
+  linkedin_url?: string;
   exclusive_role?: string;
+}
+
+/** Validates and normalizes an optional LinkedIn profile URL (returns '' if blank or invalid). */
+export function normalizeLinkedInUrl(raw?: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^javascript:/i.test(s) || /^data:/i.test(s)) return '';
+  const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  try {
+    const u = new URL(withProto);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    if (!/(^|\.)linkedin\.com$/i.test(u.hostname)) return '';
+    return u.toString();
+  } catch {
+    return '';
+  }
 }
 
 function formatFirebaseError(err: any): string {
@@ -162,6 +179,7 @@ async function hydrateProfileAndRole(
     headline: storedProfile.headline || '',
     bio: storedProfile.bio || '',
     skills: storedProfile.skills || '',
+    linkedin_url: storedProfile.linkedin_url || '',
     ...(exclusiveRole ? { exclusive_role: exclusiveRole } : {}),
   };
 
@@ -176,6 +194,7 @@ async function hydrateProfileAndRole(
         headline: user.headline || '',
         bio: user.bio || '',
         skills: user.skills || '',
+        linkedin_url: user.linkedin_url || '',
         updated_at: Date.now(),
       })
     ).catch(() => {});
