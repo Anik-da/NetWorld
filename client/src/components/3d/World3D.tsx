@@ -869,6 +869,55 @@ export default function World3D({
       return { x: ex, y: gy, z: ez };
     };
 
+    const getSeatSlots = (s: SeatSpot): SeatSpot[] => {
+      const lbl = (s.label || '').toLowerCase();
+      const isSofa = lbl.includes('sofa');
+      const isBench = lbl.includes('bench');
+      if (!isSofa && !isBench) return [s];
+      const halfSpan = isSofa ? 0.65 : 0.62;
+      const rightX = Math.cos(s.rotY);
+      const rightZ = -Math.sin(s.rotY);
+      return [
+        { ...s, id: `${s.id}-l`, x: s.x - rightX * halfSpan, z: s.z - rightZ * halfSpan },
+        { ...s, id: `${s.id}-r`, x: s.x + rightX * halfSpan, z: s.z + rightZ * halfSpan },
+      ];
+    };
+    const isSeatOccupied = (slot: SeatSpot, others: any[], mySockId: string): boolean => {
+      for (let i = 0; i < others.length; i++) {
+        const o = others[i];
+        if (!o?.position || o.socketId === mySockId) continue;
+        if (Math.abs((o.position.y ?? 0) - slot.y) > 0.9) continue;
+        if (Math.hypot((o.position.x ?? 0) - slot.x, (o.position.z ?? 0) - slot.z) < 0.58) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const findBestFreeSeat = (px: number, pz: number, maxDist: number): { free: SeatSpot | null; sawOccupied: boolean } => {
+      const st = manager.getState();
+      const others = st.others || [];
+      const mySockId = st.me?.socketId || 'local-me';
+      let bestFree: SeatSpot | null = null;
+      let bestD = maxDist;
+      let sawOccupied = false;
+      for (const base of seatsRef.current) {
+        const slots = getSeatSlots(base);
+        for (const sl of slots) {
+          const d = Math.hypot(sl.x - px, sl.z - pz);
+          if (d >= maxDist) continue;
+          if (isSeatOccupied(sl, others, mySockId)) {
+            sawOccupied = true;
+            continue;
+          }
+          if (d < bestD) {
+            bestD = d;
+            bestFree = sl;
+          }
+        }
+      }
+      return { free: bestFree, sawOccupied };
+    };
+
     const doInteract = (kind: 'primary' | 'hold') => {
       const curPos = manager.getState().position || { x: 0, y: 0, z: 14 };
       if (kind === 'hold') {
@@ -936,17 +985,16 @@ export default function World3D({
         return;
       }
 
-      let bestSeat: SeatSpot | null = null;
-      let bestSeatD = 2.8;
-      for (const s of seatsRef.current) {
-        const d = Math.hypot(s.x - curPos.x, s.z - curPos.z);
-        if (d < bestSeatD) { bestSeatD = d; bestSeat = s; }
-      }
+      const { free: bestSeat, sawOccupied } = findBestFreeSeat(curPos.x, curPos.z, 3.2);
       if (bestSeat) {
         activeSeatRef.current = bestSeat;
         inputRef.current.walkTarget = null;
         manager.updatePosition({ x: bestSeat.x, y: bestSeat.y, z: bestSeat.z }, { x: 0, y: bestSeat.rotY, z: 0 }, 'sit');
         toast({ title: `Sitting on ${bestSeat.label}`, description: 'Press E or move with WASD to stand up.', variant: 'default' });
+        return;
+      }
+      if (sawOccupied) {
+        toast({ title: 'Seat is full', description: 'Try another sofa cushion or chair nearby!', variant: 'default' });
         return;
       }
 
@@ -1835,12 +1883,7 @@ export default function World3D({
           if (nearPet) {
             prompt = { kind: 'pet', label: nearPet.label };
           } else {
-            let nearSeat: SeatSpot | null = null;
-            let nearSeatD = 2.7;
-            for (const s of seatsRef.current) {
-              const d = Math.hypot(s.x - pos.x, s.z - pos.z);
-              if (d < nearSeatD) { nearSeatD = d; nearSeat = s; }
-            }
+            const { free: nearSeat } = findBestFreeSeat(pos.x, pos.z, 3.0);
             if (nearSeat) prompt = { kind: 'seat', label: nearSeat.label };
             else if (djPos && Math.hypot(djPos.x - pos.x, djPos.z - pos.z) <= 8.2) {
               prompt = { kind: 'dj' as any, label: 'Request Song · DJ Solaris' };
