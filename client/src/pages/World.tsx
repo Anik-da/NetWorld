@@ -126,22 +126,21 @@ export default function World() {
   const activeChatConvRef = useRef<string | null>(null);
   const seenChatIdsRef = useRef<Set<string>>(new Set());
   const seededChatRef = useRef(false);
+  const seenUserDmTimesRef = useRef<Map<string, string>>(new Map());
+  const seededUserDmRef = useRef(false);
 
-  // WhatsApp / Google Meet–style real-time per-conversation unread counter for ALL group & personal DMs!
+  // Real-time per-conversation unread counter:
+  // - Group chats come from /chat (ignoring any legacy dm:* keys)
+  // - Personal DMs come STRICTLY from /user_dms/${user.id} (private per-user Firebase path!)
   useEffect(() => {
     if (!token?.startsWith('fb:') || !user?.id) return;
     const chatRoot = rtdbRef(rtdb, 'chat');
     const handler = (snap: any) => {
       const root = snap.val() || {};
       const addedByConv: Record<string, number> = {};
-      let latestDmPreview: { sender: string; body: string } | null = null;
       const allNow = new Set<string>();
       for (const convId of Object.keys(root)) {
-        const isDm = convId.startsWith('dm:');
-        if (isDm) {
-          const parts = convId.split(':').slice(1);
-          if (!parts.includes(user.id)) continue;
-        }
+        if (convId.startsWith('dm:')) continue; // DMs are strictly isolated in /dms & /user_dms!
         const msgs = root[convId] || {};
         for (const msgKey of Object.keys(msgs)) {
           const fullId = `${convId}/${msgKey}`;
@@ -153,12 +152,6 @@ export default function World() {
               activePanelRef.current === 'chat' && activeChatConvRef.current === convId;
             if (m && m.sender_id !== user.id && !viewingThisThread) {
               addedByConv[convId] = (addedByConv[convId] || 0) + 1;
-              if (isDm) {
-                latestDmPreview = {
-                  sender: String(m.sender_name || 'Someone'),
-                  body: String(m.body || '').slice(0, 60),
-                };
-              }
             }
           }
         }
@@ -177,6 +170,49 @@ export default function World() {
           return { unreadByConv: nextMap, unreadChat: total };
         });
       }
+    };
+    const unsubChat = rtdbOnValue(chatRoot, handler);
+
+    const myDmsRef = rtdbRef(rtdb, `user_dms/${user.id}`);
+    const unsubDms = rtdbOnValue(myDmsRef, (snap: any) => {
+      const map = snap.val() || {};
+      const addedByConv: Record<string, number> = {};
+      let latestDmPreview: { sender: string; body: string } | null = null;
+      const nextTimes = new Map<string, string>();
+      for (const otherId of Object.keys(map)) {
+        const meta = map[otherId];
+        if (!meta?.pairKey || !meta?.lastTime) continue;
+        const convId = `dm:${meta.pairKey}`;
+        const t = String(meta.lastTime);
+        nextTimes.set(otherId, t);
+        if (!seededUserDmRef.current) continue;
+        const prevT = seenUserDmTimesRef.current.get(otherId);
+        if (prevT !== t && meta.lastSenderId && meta.lastSenderId !== user.id) {
+          const viewingThisThread =
+            activePanelRef.current === 'chat' && activeChatConvRef.current === convId;
+          if (!viewingThisThread) {
+            addedByConv[convId] = (addedByConv[convId] || 0) + 1;
+            latestDmPreview = {
+              sender: String(meta.lastSenderName || meta.otherName || 'Someone'),
+              body: String(meta.lastBody || '').slice(0, 60),
+            };
+          }
+        }
+      }
+      seenUserDmTimesRef.current = nextTimes;
+      if (!seededUserDmRef.current) {
+        seededUserDmRef.current = true;
+        return;
+      }
+      const keys = Object.keys(addedByConv);
+      if (keys.length > 0) {
+        useStore.setState((s) => {
+          const nextMap = { ...s.unreadByConv };
+          for (const k of keys) nextMap[k] = (nextMap[k] || 0) + addedByConv[k];
+          const total = Object.values(nextMap).reduce((a, b) => a + b, 0);
+          return { unreadByConv: nextMap, unreadChat: total };
+        });
+      }
       if (latestDmPreview) {
         toast({
           title: `💬 ${latestDmPreview.sender}`,
@@ -184,9 +220,12 @@ export default function World() {
           variant: 'default',
         });
       }
+    });
+
+    return () => {
+      unsubChat();
+      unsubDms();
     };
-    const unsubChat = rtdbOnValue(chatRoot, handler);
-    return () => unsubChat();
   }, [token, user?.id]);
   const [showEmotes, setShowEmotes] = useState(false);
   const [showPowers, setShowPowers] = useState(false);

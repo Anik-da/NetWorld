@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCheck, Send, Smile, Users, X } from 'lucide-react';
-import { ref, push, set, onValue } from 'firebase/database';
+import { ref, push, set, update, onValue } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
 import { useStore } from '@/lib/store';
 import type { WorldManager } from '@/world/WorldManager';
@@ -122,6 +122,7 @@ export default function ChatPanel({
   });
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [fbRoot, setFbRoot] = useState<Record<string, Record<string, any>>>({});
+  const [fbUserDms, setFbUserDms] = useState<Record<string, any>>({});
   const [fbMessages, setFbMessages] = useState<any[]>([]);
   const [fbError, setFbError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -148,24 +149,38 @@ export default function ChatPanel({
     return () => onActiveConvChange?.(null);
   }, [view, activeConvId]);
 
-  // Subscribe to all conversations involving this user so the WhatsApp Chats list stays live in real time!
-  // Uses exact unsubscribe() so World.tsx's unread listener on 'chat' is NEVER removed!
+  // Subscribe to group chats (/chat) & STRICTLY this user's own DM index (/user_dms/${user.id})!
   useEffect(() => {
     if (!isFirebase || !user?.id) return;
     const rootRef = ref(rtdb, 'chat');
-    const unsub = onValue(
+    const unsubGroups = onValue(
       rootRef,
       (snap) => setFbRoot(snap.val() || {}),
       () => {}
     );
-    return () => unsub();
+    const myDmsRef = ref(rtdb, `user_dms/${user.id}`);
+    const unsubDms = onValue(
+      myDmsRef,
+      (snap) => setFbUserDms(snap.val() || {}),
+      () => {}
+    );
+    return () => {
+      unsubGroups();
+      unsubDms();
+    };
   }, [isFirebase, user?.id]);
 
-  // Subscribe to messages for the currently open thread (up to 500 messages so all old history stays visible!)
+  // Subscribe to messages for the currently open thread:
+  // - Personal DMs live strictly at /dms/<sortedA:B> (private Firebase RTDB rule!)
+  // - Group chats live at /chat/<regionId>
   useEffect(() => {
     if (isFirebase) {
       setFbError('');
-      const chatRef = ref(rtdb, `chat/${activeConvId}`);
+      const path =
+        dmTarget && user
+          ? `dms/${[user.id, dmTarget.id].sort().join(':')}`
+          : `chat/${activeGroupId}`;
+      const chatRef = ref(rtdb, path);
       const unsub = onValue(
         chatRef,
         (snap) => {
@@ -215,46 +230,24 @@ export default function ChatPanel({
 
     if (isFirebase && user?.id) {
       const seenConvs = new Set<string>();
-      for (const convId of Object.keys(fbRoot)) {
-        const isDm = convId.startsWith('dm:');
-        if (isDm) {
-          const parts = convId.split(':').slice(1);
-          if (!parts.includes(user.id)) continue;
-          seenConvs.add(convId);
-          const otherId = parts[0] === user.id ? parts[1] : parts[0];
-          const msgObj = fbRoot[convId] || {};
-          const msgs = Object.keys(msgObj)
-            .map((k) => msgObj[k])
-            .filter(Boolean)
-            .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-          const last = msgs[msgs.length - 1];
-          let otherName = onlineById.get(otherId) || '';
-          if (!otherName) {
-            for (let i = msgs.length - 1; i >= 0; i--) {
-              const m = msgs[i];
-              if (m.sender_id === otherId && m.sender_name) {
-                otherName = String(m.sender_name);
-                break;
-              }
-              if (m.sender_id === user.id && m.recipient_name) {
-                otherName = String(m.recipient_name);
-                break;
-              }
-            }
-          }
-          list.push({
-            convId,
-            isDm: true,
-            title: otherName || 'Direct Message',
-            otherUserId: otherId,
-            lastBody: last ? String(last.body || '') : '',
-            lastSenderId: last?.sender_id,
-            lastSenderName: last?.sender_name,
-            lastTime: last?.created_at,
-            unread: unreadByConv[convId] || 0,
-            online: onlineById.has(otherId),
-          });
-        }
+      // Personal DMs strictly from /user_dms/${user.id} (nobody else can see these!)
+      for (const otherId of Object.keys(fbUserDms)) {
+        const meta = fbUserDms[otherId];
+        if (!meta?.pairKey) continue;
+        const convId = `dm:${meta.pairKey}`;
+        seenConvs.add(convId);
+        list.push({
+          convId,
+          isDm: true,
+          title: onlineById.get(otherId) || String(meta.otherName || 'Direct Message'),
+          otherUserId: otherId,
+          lastBody: meta.lastBody ? String(meta.lastBody) : '',
+          lastSenderId: meta.lastSenderId,
+          lastSenderName: meta.lastSenderName,
+          lastTime: meta.lastTime ? new Date(meta.lastTime).toISOString() : undefined,
+          unread: unreadByConv[convId] || 0,
+          online: onlineById.has(otherId),
+        });
       }
 
       // Always include Main Group ('region-plaza-1') AND any other group chat that has messages!
@@ -335,7 +328,7 @@ export default function ChatPanel({
       return tb - ta;
     });
     return list;
-  }, [fbRoot, chatMessages, activeGroupId, currentIslandGroupId, currentRegion?.id, currentRegion?.name, user?.id, isFirebase, unreadByConv, wm]);
+  }, [fbRoot, fbUserDms, chatMessages, activeGroupId, currentIslandGroupId, currentRegion?.id, currentRegion?.name, user?.id, isFirebase, unreadByConv, wm]);
 
   const otherUnreadCount = useMemo(() => {
     let total = 0;
@@ -358,16 +351,56 @@ export default function ChatPanel({
     setShowEmoji(false);
 
     if (isFirebase && user) {
-      const msgRef = push(ref(rtdb, `chat/${activeConvId}`));
+      const createdAt = new Date().toISOString();
+      if (dmTarget) {
+        const pairKey = [user.id, dmTarget.id].sort().join(':');
+        const msgRef = push(ref(rtdb, `dms/${pairKey}`));
+        const msgPayload = {
+          id: msgRef.key || `m-${Date.now()}`,
+          conversation_id: `dm:${pairKey}`,
+          sender_id: user.id,
+          sender_name: user.display_name || 'Guest',
+          recipient_id: dmTarget.id,
+          recipient_name: dmTarget.display_name,
+          body: text,
+          created_at: createdAt,
+          type: 'dm',
+        };
+        const metaBase = {
+          pairKey,
+          lastBody: text,
+          lastSenderId: user.id,
+          lastSenderName: user.display_name || 'Guest',
+          lastTime: createdAt,
+        };
+        set(msgRef, msgPayload)
+          .then(() =>
+            update(ref(rtdb), {
+              [`user_dms/${user.id}/${dmTarget.id}`]: {
+                ...metaBase,
+                otherId: dmTarget.id,
+                otherName: dmTarget.display_name,
+              },
+              [`user_dms/${dmTarget.id}/${user.id}`]: {
+                ...metaBase,
+                otherId: user.id,
+                otherName: user.display_name || 'Guest',
+              },
+            })
+          )
+          .catch(() => setFbError('Failed to send message.'));
+        return;
+      }
+
+      const msgRef = push(ref(rtdb, `chat/${activeGroupId}`));
       set(msgRef, {
         id: msgRef.key || `m-${Date.now()}`,
-        conversation_id: activeConvId,
+        conversation_id: activeGroupId,
         sender_id: user.id,
         sender_name: user.display_name || 'Guest',
-        ...(dmTarget ? { recipient_id: dmTarget.id, recipient_name: dmTarget.display_name } : {}),
         body: text,
-        created_at: new Date().toISOString(),
-        type: dmTarget ? 'dm' : 'group',
+        created_at: createdAt,
+        type: 'group',
       }).catch(() => setFbError('Failed to send message.'));
       return;
     }

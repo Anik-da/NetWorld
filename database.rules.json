@@ -1,0 +1,80 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "dms": {
+      "$pairKey": {
+        ".read": "auth != null && ($pairKey.beginsWith(auth.uid + ':') || $pairKey.endsWith(':' + auth.uid))",
+        ".write": "auth != null && ($pairKey.beginsWith(auth.uid + ':') || $pairKey.endsWith(':' + auth.uid))"
+      }
+    },
+
+    "user_dms": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$otherId": {
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $otherId)"
+        }
+      }
+    },
+
+    "chat": {
+      ".read": "auth != null",
+      "$convId": {
+        ".read": "auth != null && !$convId.beginsWith('dm:')",
+        ".write": "auth != null && !$convId.beginsWith('dm:')"
+      }
+    },
+
+    "chat_archive": {
+      ".read": false,
+      ".write": false
+    },
+
+    "presence": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "circles": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "invites": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "signals": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "stage": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "powerActions": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "domains": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "partyDJ": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "event": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "profiles": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "roles": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}
