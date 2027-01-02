@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCheck, Send, Smile, Users, X } from 'lucide-react';
-import { ref, push, set, update, onValue } from 'firebase/database';
+import { ref, push, set, onValue } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
 import { useStore } from '@/lib/store';
 import type { WorldManager } from '@/world/WorldManager';
@@ -373,22 +373,24 @@ export default function ChatPanel({
           lastSenderName: user.display_name || 'Guest',
           lastTime: createdAt,
         };
+        const metaA = { ...metaBase, otherId: dmTarget.id, otherName: dmTarget.display_name };
+        const metaB = { ...metaBase, otherId: user.id, otherName: user.display_name || 'Guest' };
         set(msgRef, msgPayload)
           .then(() =>
-            update(ref(rtdb), {
-              [`user_dms/${user.id}/${dmTarget.id}`]: {
-                ...metaBase,
-                otherId: dmTarget.id,
-                otherName: dmTarget.display_name,
-              },
-              [`user_dms/${dmTarget.id}/${user.id}`]: {
-                ...metaBase,
-                otherId: user.id,
-                otherName: user.display_name || 'Guest',
-              },
-            })
+            Promise.all([
+              set(ref(rtdb, `user_dms/${user.id}/${dmTarget.id}`), metaA),
+              set(ref(rtdb, `user_dms/${dmTarget.id}/${user.id}`), metaB),
+            ])
           )
-          .catch(() => setFbError('Failed to send message.'));
+          .catch((err: any) => {
+            const code = String(err?.code || err?.message || '');
+            console.warn('[Chat DM send failed]', code, err);
+            setFbError(
+              code.includes('PERMISSION_DENIED') || code.includes('permission')
+                ? 'Please refresh the page once to re-sync private chat.'
+                : `Failed to send message${code ? ` (${code})` : '.'}`
+            );
+          });
         return;
       }
 
@@ -401,7 +403,15 @@ export default function ChatPanel({
         body: text,
         created_at: createdAt,
         type: 'group',
-      }).catch(() => setFbError('Failed to send message.'));
+      }).catch((err: any) => {
+        const code = String(err?.code || err?.message || '');
+        console.warn('[Chat group send failed]', code, err);
+        setFbError(
+          code.includes('PERMISSION_DENIED') || code.includes('permission')
+            ? 'Please refresh the page once to re-sync chat.'
+            : `Failed to send message${code ? ` (${code})` : '.'}`
+        );
+      });
       return;
     }
 
