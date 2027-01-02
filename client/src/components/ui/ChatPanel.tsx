@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCheck, Send, Smile, Users, X } from 'lucide-react';
 import { ref, push, set, onValue, off } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
@@ -8,21 +8,52 @@ import type { WorldManager } from '@/world/WorldManager';
 interface ChatPanelProps {
   wm: WorldManager | null;
   dmTarget: { id: string; display_name: string } | null;
+  onSelectDm: (u: { id: string; display_name: string }) => void;
   onClearDm: () => void;
+  onActiveConvChange?: (convId: string | null) => void;
   onClose: () => void;
+}
+
+interface ConvSummary {
+  convId: string;
+  isDm: boolean;
+  title: string;
+  otherUserId?: string;
+  lastBody: string;
+  lastSenderId?: string;
+  lastSenderName?: string;
+  lastTime?: string;
+  unread: number;
+  online?: boolean;
 }
 
 const QUICK_EMOJIS = ['😀', '❤️', '😂', '👍', '🔥', '🎉', '👏', '🙌', '🤩', '😎'];
 const SENDER_COLORS = ['#53bdeb', '#d6a564', '#e57a77', '#7dd3a2', '#c39bff', '#f5b041'];
+const AVATAR_BG = [
+  'from-[#0ea5e9] to-[#0369a1]',
+  'from-[#f59e0b] to-[#b45309]',
+  'from-[#ec4899] to-[#be185d]',
+  'from-[#8b5cf6] to-[#6d28d9]',
+  'from-[#14b8a6] to-[#0f766e]',
+  'from-[#ef4444] to-[#b91c1c]',
+];
 
 function dmConversationId(a: string, b: string) {
   return `dm:${[a, b].sort().join(':')}`;
 }
 
-function colorForName(name: string) {
+function hashStr(s: string) {
   let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return SENDER_COLORS[h % SENDER_COLORS.length];
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function colorForName(name: string) {
+  return SENDER_COLORS[hashStr(name) % SENDER_COLORS.length];
+}
+
+function avatarGradientForName(name: string) {
+  return AVATAR_BG[hashStr(name) % AVATAR_BG.length];
 }
 
 function fmtTime(raw?: string) {
@@ -40,7 +71,6 @@ function renderMessageWithLinks(body: string) {
   return parts.map((part, idx) => {
     if (!part) return null;
     if (/^(https?:\/\/|www\.)/i.test(part)) {
-      // Trim trailing sentence punctuation so links open cleanly
       const match = part.match(/^(.*?)([.,!?;:)\]]*)$/);
       const cleanUrl = match ? match[1] : part;
       const trailing = match ? match[2] : '';
@@ -65,25 +95,66 @@ function renderMessageWithLinks(body: string) {
 
 /**
  * WhatsApp-style messaging drawer:
- * - Deep teal dark wallpaper, #202c33 header & composer, #005c4b outgoing bubbles with double ticks (✓✓)
- * - Live Cloud Firestore sync when signed in via Firebase (works publicly on networld-virtual.web.app!)
- * - Full Node/Socket.IO sync on localhost backend
+ * - Shows a real Chats list with ALL personal DMs + Group Chat, sender previews, timestamps & green unread badges!
+ * - Clicking a person in PeoplePanel jumps directly into their personal thread; opening the Chat icon with unread DMs opens the Chats list so you immediately see who texted you!
+ * - Live Firebase RTDB sync on networld-virtual.web.app + Socket.IO fallback on localhost backend.
  */
-export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPanelProps) {
-  const { user, token, currentRegion, chatMessages, setChatMessages, clearUnreadChat } = useStore();
+export default function ChatPanel({
+  wm,
+  dmTarget,
+  onSelectDm,
+  onClearDm,
+  onActiveConvChange,
+  onClose,
+}: ChatPanelProps) {
+  const { user, token, currentRegion, chatMessages, setChatMessages, unreadByConv, markConvRead } = useStore();
   const [draft, setDraft] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
-  const [view, setView] = useState<'thread' | 'list'>('thread');
+
+  // If opened from PeoplePanel with a specific dmTarget -> jump straight to their thread.
+  // If opened from the dock Chat icon and there are unread DMs -> open the WhatsApp Chats list immediately so you see who texted!
+  const [view, setView] = useState<'thread' | 'list'>(() => {
+    if (dmTarget) return 'thread';
+    const hasUnreadDm = Object.keys(useStore.getState().unreadByConv || {}).some(
+      (k) => k.startsWith('dm:') && (useStore.getState().unreadByConv[k] || 0) > 0
+    );
+    return hasUnreadDm ? 'list' : 'thread';
+  });
+  const [fbRoot, setFbRoot] = useState<Record<string, Record<string, any>>>({});
   const [fbMessages, setFbMessages] = useState<any[]>([]);
   const [fbError, setFbError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
   const isFirebase = Boolean(token?.startsWith('fb:'));
-  const activeConvId =
-    dmTarget && user ? dmConversationId(user.id, dmTarget.id) : currentRegion?.id || 'region-plaza-1';
+  const groupConvId = currentRegion?.id || 'region-plaza-1';
+  const activeConvId = dmTarget && user ? dmConversationId(user.id, dmTarget.id) : groupConvId;
 
+  // Whenever user picks a specific DM target (from PeoplePanel or Chats list), switch cleanly into thread view
   useEffect(() => {
-    clearUnreadChat();
+    if (dmTarget) setView('thread');
+  }, [dmTarget?.id]);
+
+  // Tell World.tsx which exact conversation is currently visible on screen (so unread counts never get wiped blindly!)
+  useEffect(() => {
+    onActiveConvChange?.(view === 'thread' ? activeConvId : null);
+    if (view === 'thread') markConvRead(activeConvId);
+    return () => onActiveConvChange?.(null);
+  }, [view, activeConvId]);
+
+  // Subscribe to all conversations involving this user so the WhatsApp Chats list stays live in real time!
+  useEffect(() => {
+    if (!isFirebase || !user?.id) return;
+    const rootRef = ref(rtdb, 'chat');
+    onValue(
+      rootRef,
+      (snap) => setFbRoot(snap.val() || {}),
+      () => {}
+    );
+    return () => off(rootRef);
+  }, [isFirebase, user?.id]);
+
+  // Subscribe to messages for the currently open thread
+  useEffect(() => {
     if (isFirebase) {
       setFbError('');
       const chatRef = ref(rtdb, `chat/${activeConvId}`);
@@ -110,13 +181,149 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
       .catch(() => {});
   }, [activeConvId, isFirebase]);
 
+  // Mark currently open thread read whenever new messages arrive inside it
   const visibleMessages = isFirebase
     ? fbMessages
     : chatMessages.filter((m) => m.conversation_id === activeConvId);
 
   useEffect(() => {
+    if (view === 'thread' && unreadByConv[activeConvId]) {
+      markConvRead(activeConvId);
+    }
+  }, [visibleMessages.length, view, activeConvId, unreadByConv]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [visibleMessages.length]);
+  }, [visibleMessages.length, view]);
+
+  // Build WhatsApp-style sorted conversation list: all personal DMs + current Group Chat
+  const conversations = useMemo<ConvSummary[]>(() => {
+    const list: ConvSummary[] = [];
+    const onlineOthers = wm?.getState().others || [];
+    const onlineById = new Map<string, string>();
+    for (const o of onlineOthers) {
+      if (o.userId) onlineById.set(o.userId, o.display_name || 'Explorer');
+    }
+
+    if (isFirebase && user?.id) {
+      const seenConvs = new Set<string>();
+      for (const convId of Object.keys(fbRoot)) {
+        const isDm = convId.startsWith('dm:');
+        if (isDm) {
+          const parts = convId.split(':').slice(1);
+          if (!parts.includes(user.id)) continue;
+          seenConvs.add(convId);
+          const otherId = parts[0] === user.id ? parts[1] : parts[0];
+          const msgObj = fbRoot[convId] || {};
+          const msgs = Object.keys(msgObj)
+            .map((k) => msgObj[k])
+            .filter(Boolean)
+            .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+          const last = msgs[msgs.length - 1];
+          let otherName = onlineById.get(otherId) || '';
+          if (!otherName) {
+            for (let i = msgs.length - 1; i >= 0; i--) {
+              const m = msgs[i];
+              if (m.sender_id === otherId && m.sender_name) {
+                otherName = String(m.sender_name);
+                break;
+              }
+              if (m.sender_id === user.id && m.recipient_name) {
+                otherName = String(m.recipient_name);
+                break;
+              }
+            }
+          }
+          list.push({
+            convId,
+            isDm: true,
+            title: otherName || 'Direct Message',
+            otherUserId: otherId,
+            lastBody: last ? String(last.body || '') : '',
+            lastSenderId: last?.sender_id,
+            lastSenderName: last?.sender_name,
+            lastTime: last?.created_at,
+            unread: unreadByConv[convId] || 0,
+            online: onlineById.has(otherId),
+          });
+        }
+      }
+
+      // Always include the current island Group Chat row
+      const grpObj = fbRoot[groupConvId] || {};
+      const grpMsgs = Object.keys(grpObj)
+        .map((k) => grpObj[k])
+        .filter(Boolean)
+        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+      const lastGrp = grpMsgs[grpMsgs.length - 1];
+      list.push({
+        convId: groupConvId,
+        isDm: false,
+        title: `${currentRegion?.name || 'The Solarium'} Group`,
+        lastBody: lastGrp ? String(lastGrp.body || '') : '',
+        lastSenderId: lastGrp?.sender_id,
+        lastSenderName: lastGrp?.sender_name,
+        lastTime: lastGrp?.created_at ? new Date(lastGrp.created_at).toISOString() : undefined,
+        unread: unreadByConv[groupConvId] || 0,
+      });
+
+      // Also include any unread convs from other islands that aren't in the list yet
+      for (const convId of Object.keys(unreadByConv)) {
+        if (convId === groupConvId || seenConvs.has(convId) || convId.startsWith('dm:')) continue;
+        if (!unreadByConv[convId]) continue;
+        const oObj = fbRoot[convId] || {};
+        const oMsgs = Object.keys(oObj)
+          .map((k) => oObj[k])
+          .filter(Boolean)
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        const lastO = oMsgs[oMsgs.length - 1];
+        list.push({
+          convId,
+          isDm: false,
+          title: 'Island Group',
+          lastBody: lastO ? String(lastO.body || '') : '',
+          lastSenderId: lastO?.sender_id,
+          lastSenderName: lastO?.sender_name,
+          lastTime: lastO?.created_at,
+          unread: unreadByConv[convId] || 0,
+        });
+      }
+    } else {
+      const grpMsgs = chatMessages.filter((m) => m.conversation_id === groupConvId);
+      const lastGrp = grpMsgs[grpMsgs.length - 1];
+      list.push({
+        convId: groupConvId,
+        isDm: false,
+        title: `${currentRegion?.name || 'The Solarium'} Group`,
+        lastBody: lastGrp ? String(lastGrp.body || '') : '',
+        lastSenderId: lastGrp?.sender_id,
+        lastSenderName: lastGrp?.sender_name,
+        lastTime: lastGrp?.created_at ? new Date(lastGrp.created_at).toISOString() : undefined,
+        unread: unreadByConv[groupConvId] || 0,
+      });
+    }
+
+    // Sort like WhatsApp: most recent message on top, unread DMs stand out cleanly!
+    list.sort((a, b) => {
+      const ta = a.lastTime ? Date.parse(a.lastTime) || 0 : 0;
+      const tb = b.lastTime ? Date.parse(b.lastTime) || 0 : 0;
+      return tb - ta;
+    });
+    return list;
+  }, [fbRoot, chatMessages, groupConvId, currentRegion?.name, user?.id, isFirebase, unreadByConv, wm]);
+
+  const otherUnreadCount = useMemo(() => {
+    let total = 0;
+    for (const [cid, count] of Object.entries(unreadByConv)) {
+      if (cid !== activeConvId) total += count;
+    }
+    return total;
+  }, [unreadByConv, activeConvId]);
+
+  const totalListUnread = useMemo(
+    () => Object.values(unreadByConv).reduce((a, b) => a + b, 0),
+    [unreadByConv]
+  );
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -132,6 +339,7 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
         conversation_id: activeConvId,
         sender_id: user.id,
         sender_name: user.display_name || 'Guest',
+        ...(dmTarget ? { recipient_id: dmTarget.id, recipient_name: dmTarget.display_name } : {}),
         body: text,
         created_at: new Date().toISOString(),
         type: dmTarget ? 'dm' : 'group',
@@ -149,23 +357,45 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
   }
 
   const chatTitle = dmTarget ? dmTarget.display_name : `${currentRegion?.name || 'The Solarium'} Group`;
-  const lastMsg = visibleMessages[visibleMessages.length - 1];
+  const dmCount = conversations.filter((c) => c.isDm).length;
+
+  function openConversation(c: ConvSummary) {
+    if (c.isDm && c.otherUserId) {
+      onSelectDm({ id: c.otherUserId, display_name: c.title });
+      setView('thread');
+    } else {
+      onClearDm();
+      setView('thread');
+    }
+    markConvRead(c.convId);
+  }
 
   return (
     <div className="fixed left-2 right-2 top-[96px] bottom-[78px] sm:left-auto sm:right-5 sm:top-20 sm:bottom-24 z-30 sm:w-[340px] rounded-2xl border border-[#2a3942] bg-[#0b141a] shadow-[0_20px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden pointer-events-auto">
       {/* WhatsApp-style Header */}
       <div className="flex items-center gap-2.5 px-3 py-2.5 bg-[#202c33] border-b border-[#2a3942]">
-        {view === 'thread' ? (
+        {view === 'thread' && (
           <button
-            onClick={() => (dmTarget ? onClearDm() : setView('list'))}
-            title="Chats"
-            className="p-1.5 rounded-full text-[#aebac1] hover:text-white hover:bg-white/10 transition"
+            onClick={() => setView('list')}
+            title="All chats"
+            className="relative p-1.5 rounded-full text-[#aebac1] hover:text-white hover:bg-white/10 transition"
           >
             <ArrowLeft className="w-4 h-4" />
+            {otherUnreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#25d366] text-[#111b21] text-[9.5px] font-bold flex items-center justify-center shadow">
+                {otherUnreadCount > 99 ? '99+' : otherUnreadCount}
+              </span>
+            )}
           </button>
-        ) : null}
-        <div className="relative w-9 h-9 rounded-full bg-gradient-to-br from-[#00a884] to-[#005c4b] flex items-center justify-center text-white font-bold text-sm shrink-0">
-          {dmTarget ? (
+        )}
+        <div
+          className={`relative w-9 h-9 rounded-full bg-gradient-to-br ${
+            view === 'list' || !dmTarget
+              ? 'from-[#00a884] to-[#005c4b]'
+              : avatarGradientForName(dmTarget.display_name)
+          } flex items-center justify-center text-white font-bold text-sm shrink-0`}
+        >
+          {view === 'thread' && dmTarget ? (
             dmTarget.display_name[0]?.toUpperCase()
           ) : (
             <Users className="w-4 h-4" />
@@ -178,9 +408,11 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
           </div>
           <div className="text-[10.5px] text-[#8696a0] truncate">
             {view === 'list'
-              ? 'Tap a conversation'
+              ? totalListUnread > 0
+                ? `${totalListUnread} unread · ${dmCount} personal chat${dmCount === 1 ? '' : 's'}`
+                : `${dmCount > 0 ? `${dmCount} personal · ` : ''}group & direct messages`
               : dmTarget
-              ? 'online · end-to-end district chat'
+              ? 'personal chat'
               : 'group chat · everyone in this island'}
           </div>
         </div>
@@ -189,26 +421,80 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
         </button>
       </div>
 
-      {/* Chat List View */}
+      {/* WhatsApp-style Chats List View (ALL Personal DMs + Group Chat!) */}
       {view === 'list' ? (
-        <div className="flex-1 overflow-y-auto bg-[#111b21]">
-          <button
-            onClick={() => setView('thread')}
-            className="w-full flex items-center gap-3 px-3.5 py-3 hover:bg-[#202c33] border-b border-[#202c33]/70 text-left transition"
-          >
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#00a884] to-[#005c4b] flex items-center justify-center text-white shrink-0">
-              <Users className="w-5 h-5" />
+        <div className="flex-1 overflow-y-auto bg-[#111b21] divide-y divide-[#202c33]/70">
+          {conversations.map((c) => {
+            const preview = !c.lastBody
+              ? c.isDm
+                ? 'Start a conversation'
+                : 'No messages yet — say hi!'
+              : c.lastSenderId === user?.id
+              ? `You: ${c.lastBody}`
+              : c.isDm
+              ? c.lastBody
+              : `${c.lastSenderName || 'Guest'}: ${c.lastBody}`;
+            return (
+              <button
+                key={c.convId}
+                type="button"
+                onClick={() => openConversation(c)}
+                className="w-full flex items-center gap-3 px-3.5 py-3 hover:bg-[#202c33] text-left transition"
+              >
+                <div
+                  className={`relative w-11 h-11 rounded-full bg-gradient-to-br ${
+                    c.isDm ? avatarGradientForName(c.title) : 'from-[#00a884] to-[#005c4b]'
+                  } flex items-center justify-center text-white font-bold text-sm shrink-0`}
+                >
+                  {c.isDm ? c.title[0]?.toUpperCase() || '?' : <Users className="w-5 h-5" />}
+                  {c.isDm && c.online && (
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#25d366] ring-2 ring-[#111b21]" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[#e9edef] truncate flex items-center gap-1.5">
+                      <span className="truncate">{c.title}</span>
+                      {c.isDm && (
+                        <span className="px-1.5 py-px rounded bg-[#2a3942] text-[9px] font-medium text-[#aebac1] shrink-0">
+                          DM
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={`text-[10px] shrink-0 ${
+                        c.unread > 0 ? 'text-[#25d366] font-semibold' : 'text-[#8696a0]'
+                      }`}
+                    >
+                      {fmtTime(c.lastTime)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <span
+                      className={`text-[11.5px] truncate flex items-center gap-1 ${
+                        c.unread > 0 ? 'text-[#e9edef] font-medium' : 'text-[#8696a0]'
+                      }`}
+                    >
+                      {c.lastSenderId === user?.id && (
+                        <CheckCheck className="w-3.5 h-3.5 text-[#53bdeb] shrink-0" />
+                      )}
+                      <span className="truncate">{preview}</span>
+                    </span>
+                    {c.unread > 0 && (
+                      <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#25d366] text-[#111b21] text-[10.5px] font-bold flex items-center justify-center shrink-0 shadow">
+                        {c.unread > 99 ? '99+' : c.unread}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+          {dmCount === 0 && (
+            <div className="px-4 py-5 text-center text-[11px] text-[#8696a0]">
+              To start a personal chat, open <span className="text-[#e9edef] font-medium">People</span> and tap the message icon next to anyone.
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold text-[#e9edef] truncate">{chatTitle}</span>
-                <span className="text-[10px] text-[#8696a0] shrink-0">{fmtTime(lastMsg?.created_at)}</span>
-              </div>
-              <div className="text-[11.5px] text-[#8696a0] truncate mt-0.5">
-                {lastMsg ? `${lastMsg.sender_name || 'Guest'}: ${lastMsg.body}` : 'No messages yet — say hi!'}
-              </div>
-            </div>
-          </button>
+          )}
         </div>
       ) : (
         <>
@@ -239,7 +525,9 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
             {visibleMessages.length === 0 ? (
               <div className="flex justify-center pt-10">
                 <span className="px-3.5 py-2 rounded-xl bg-[#182229] text-[11px] text-[#8696a0] text-center max-w-[85%] shadow">
-                  Say hello to everyone on {currentRegion?.name || 'this island'}!
+                  {dmTarget
+                    ? `Send a personal message to ${dmTarget.display_name}!`
+                    : `Say hello to everyone on ${currentRegion?.name || 'this island'}!`}
                 </span>
               </div>
             ) : (
@@ -306,7 +594,7 @@ export default function ChatPanel({ wm, dmTarget, onClearDm, onClose }: ChatPane
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Type a message"
+                placeholder={dmTarget ? `Message ${dmTarget.display_name}` : 'Type a message'}
                 className="flex-1 bg-transparent text-[13px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
               />
             </div>

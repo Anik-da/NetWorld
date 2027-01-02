@@ -105,6 +105,7 @@ interface AppState {
   nearbyVoiceCount: number;
   chatMessages: ChatMsg[];
   unreadChat: number;
+  unreadByConv: Record<string, number>;
   notifications: any[];
   activeEvent: ActiveEvent | null;
   incomingCall: { from: string; fromUserId: string; fromName: string } | null;
@@ -129,6 +130,8 @@ interface AppState {
   addChatMessage: (m: ChatMsg) => void;
   setChatMessages: (m: ChatMsg[]) => void;
   clearUnreadChat: () => void;
+  addUnreadConv: (convId: string, delta?: number) => void;
+  markConvRead: (convId: string) => void;
   setNotifications: (n: any[]) => void;
   addNotification: (n: any) => void;
   setActiveEvent: (ev: ActiveEvent | null) => void;
@@ -156,6 +159,7 @@ export const useStore = create<AppState>()(
       nearbyVoiceCount: 0,
       chatMessages: [],
       unreadChat: 0,
+  unreadByConv: {},
       notifications: [],
       activeEvent: null,
       incomingCall: null,
@@ -193,12 +197,34 @@ export const useStore = create<AppState>()(
       setSpeaking: (speaking) => set({ speaking }),
       setNearbyVoiceCount: (nearbyVoiceCount) => set({ nearbyVoiceCount }),
       addChatMessage: (m) =>
-        set((s) => ({
-          chatMessages: s.chatMessages.some((x) => x.id === m.id) ? s.chatMessages : [...s.chatMessages.slice(-199), m],
-          unreadChat: s.unreadChat + 1,
-        })),
+        set((s) => {
+          const exists = s.chatMessages.some((x) => x.id === m.id);
+          if (exists) return s;
+          const convId = m.conversation_id || 'region-plaza-1';
+          const nextMap = { ...s.unreadByConv, [convId]: (s.unreadByConv[convId] || 0) + 1 };
+          const total = Object.values(nextMap).reduce((a, b) => a + b, 0);
+          return {
+            chatMessages: [...s.chatMessages.slice(-199), m],
+            unreadByConv: nextMap,
+            unreadChat: total,
+          };
+        }),
       setChatMessages: (chatMessages) => set({ chatMessages }),
-      clearUnreadChat: () => set({ unreadChat: 0 }),
+      clearUnreadChat: () => set({ unreadChat: 0, unreadByConv: {} }),
+      addUnreadConv: (convId, delta = 1) =>
+        set((s) => {
+          const nextMap = { ...s.unreadByConv, [convId]: (s.unreadByConv[convId] || 0) + delta };
+          const total = Object.values(nextMap).reduce((a, b) => a + b, 0);
+          return { unreadByConv: nextMap, unreadChat: total };
+        }),
+      markConvRead: (convId) =>
+        set((s) => {
+          if (!s.unreadByConv[convId]) return s;
+          const nextMap = { ...s.unreadByConv };
+          delete nextMap[convId];
+          const total = Object.values(nextMap).reduce((a, b) => a + b, 0);
+          return { unreadByConv: nextMap, unreadChat: total };
+        }),
       setNotifications: (notifications) => set({ notifications }),
       addNotification: (n) => set((s) => ({ notifications: [n, ...s.notifications].slice(0, 50) })),
       setActiveEvent: (activeEvent) => set({ activeEvent }),

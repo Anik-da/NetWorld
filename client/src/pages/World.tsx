@@ -123,20 +123,25 @@ export default function World() {
   const [activePanel, setActivePanel] = useState<PanelId>(null);
   const activePanelRef = useRef<PanelId>(null);
   activePanelRef.current = activePanel;
+  const activeChatConvRef = useRef<string | null>(null);
   const seenChatIdsRef = useRef<Set<string>>(new Set());
   const seededChatRef = useRef(false);
 
-  // Google Meet–style real-time unread chat counter for ALL group & DM messages on Firebase RTDB!
+  // WhatsApp / Google Meet–style real-time per-conversation unread counter for ALL group & personal DMs!
   useEffect(() => {
     if (!token?.startsWith('fb:') || !user?.id) return;
     const chatRoot = rtdbRef(rtdb, 'chat');
     const handler = (snap: any) => {
       const root = snap.val() || {};
-      let addedUnread = 0;
+      const addedByConv: Record<string, number> = {};
+      let latestDmPreview: { sender: string; body: string } | null = null;
       const allNow = new Set<string>();
       for (const convId of Object.keys(root)) {
         const isDm = convId.startsWith('dm:');
-        if (isDm && !convId.includes(user.id)) continue;
+        if (isDm) {
+          const parts = convId.split(':').slice(1);
+          if (!parts.includes(user.id)) continue;
+        }
         const msgs = root[convId] || {};
         for (const msgKey of Object.keys(msgs)) {
           const fullId = `${convId}/${msgKey}`;
@@ -144,8 +149,16 @@ export default function World() {
           if (!seededChatRef.current) continue;
           if (!seenChatIdsRef.current.has(fullId)) {
             const m = msgs[msgKey];
-            if (m && m.sender_id !== user.id && activePanelRef.current !== 'chat') {
-              addedUnread++;
+            const viewingThisThread =
+              activePanelRef.current === 'chat' && activeChatConvRef.current === convId;
+            if (m && m.sender_id !== user.id && !viewingThisThread) {
+              addedByConv[convId] = (addedByConv[convId] || 0) + 1;
+              if (isDm) {
+                latestDmPreview = {
+                  sender: String(m.sender_name || 'Someone'),
+                  body: String(m.body || '').slice(0, 60),
+                };
+              }
             }
           }
         }
@@ -155,8 +168,21 @@ export default function World() {
         seededChatRef.current = true;
         return;
       }
-      if (addedUnread > 0) {
-        useStore.setState((s) => ({ unreadChat: s.unreadChat + addedUnread }));
+      const keys = Object.keys(addedByConv);
+      if (keys.length > 0) {
+        useStore.setState((s) => {
+          const nextMap = { ...s.unreadByConv };
+          for (const k of keys) nextMap[k] = (nextMap[k] || 0) + addedByConv[k];
+          const total = Object.values(nextMap).reduce((a, b) => a + b, 0);
+          return { unreadByConv: nextMap, unreadChat: total };
+        });
+      }
+      if (latestDmPreview) {
+        toast({
+          title: `💬 ${latestDmPreview.sender}`,
+          description: latestDmPreview.body,
+          variant: 'default',
+        });
       }
     };
     rtdbOnValue(chatRoot, handler);
@@ -1431,7 +1457,13 @@ export default function World() {
   }
 
   function togglePanel(id: Exclude<PanelId, null>) {
-    setActivePanel((cur) => (cur === id ? null : id));
+    setActivePanel((cur) => {
+      if (cur === id && id === 'chat') {
+        activeChatConvRef.current = null;
+        setDmTarget(null);
+      }
+      return cur === id ? null : id;
+    });
   }
 
   if (isLoading) return null;
@@ -2155,8 +2187,16 @@ export default function World() {
         <ChatPanel
           wm={wmRef.current}
           dmTarget={dmTarget}
+          onSelectDm={(u) => setDmTarget(u)}
           onClearDm={() => setDmTarget(null)}
-          onClose={() => setActivePanel(null)}
+          onActiveConvChange={(convId) => {
+            activeChatConvRef.current = convId;
+          }}
+          onClose={() => {
+            activeChatConvRef.current = null;
+            setDmTarget(null);
+            setActivePanel(null);
+          }}
         />
       )}
       {activePanel === 'events' && (
@@ -2490,7 +2530,7 @@ export default function World() {
         >
           <MessageSquare className="w-4 h-4" />
           <span className="hidden sm:inline">Chat</span>
-          {unreadChat > 0 && activePanel !== 'chat' && (
+          {unreadChat > 0 && (
             <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-none flex items-center justify-center font-bold shadow-lg ring-2 ring-slate-950">
               {unreadChat > 99 ? '99+' : unreadChat}
             </span>
