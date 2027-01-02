@@ -117,6 +117,7 @@ export default function World() {
   const lkActiveRef = useRef(false);
   const lkConnectingRef = useRef(false);
   const lkUnavailableRef = useRef(false);
+  const lastProxRef = useRef<{ pos: { x: number; y: number; z: number }; others: any[] } | null>(null);
   const ambientRef = useRef<AmbientAudio | null>(null);
 
   const [activePanel, setActivePanel] = useState<PanelId>(null);
@@ -236,6 +237,12 @@ export default function World() {
         if (hc.speakerUserIds[uid]) bSet.add(uid);
       }
       (window as any).__nwBroadcastUserIds = bSet;
+      // Immediately re-apply proximity muting the exact millisecond broadcast toggles ON or OFF!
+      const lastProx = lastProxRef.current;
+      if (lastProx && lkCircleRef.current?.isConnected()) {
+        const audible = lkCircleRef.current.updateProximityVolumes(lastProx.pos, lastProx.others, bSet);
+        useStore.getState().setNearbyVoiceCount(audible);
+      }
     });
     const unsubHunt = subscribeTreasureHunt((ht) => {
       setHuntState(ht);
@@ -610,7 +617,9 @@ export default function World() {
     };
     const onProxUpdate = (e: Event) => {
       const detail = (e as CustomEvent<{ pos: { x: number; y: number; z: number }; others: any[] }>).detail;
-      if (detail && lkActiveRef.current && lkCircleRef.current) {
+      if (!detail) return;
+      lastProxRef.current = { pos: detail.pos, others: detail.others || [] };
+      if (lkCircleRef.current?.isConnected()) {
         const bUids: Set<string> = (window as any).__nwBroadcastUserIds || new Set<string>();
         const audible = lkCircleRef.current.updateProximityVolumes(detail.pos, detail.others || [], bUids);
         useStore.getState().setNearbyVoiceCount(audible);

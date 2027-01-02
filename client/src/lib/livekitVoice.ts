@@ -206,12 +206,24 @@ export class LiveKitCircleClient {
               return;
             }
             if (track.kind === Track.Kind.Audio) {
+              const key = `${participant.identity}:${pub.trackSid}`;
+              // Remove any previous element for this track key so orphaned audio can NEVER keep playing at vol 1.0!
+              const prev = this.attachedEls.get(key);
+              if (prev) {
+                prev.muted = true;
+                prev.volume = 0;
+                prev.pause();
+                prev.remove();
+                this.attachedEls.delete(key);
+              }
               const el = track.attach();
               el.autoplay = true;
               el.setAttribute('playsinline', 'true');
-              el.volume = isOpen ? 0 : 1.0; // Open-world fades in smoothly by distance!
+              // Strictly mute initially in open-world (required on iOS/iPadOS Safari where volume=0 is ignored!)
+              el.muted = isOpen;
+              el.volume = isOpen ? 0 : 1.0;
               this.audioHost.appendChild(el);
-              this.attachedEls.set(`${participant.identity}:${pub.trackSid}`, el);
+              this.attachedEls.set(key, el);
               el.play().catch(() => {});
             }
           };
@@ -242,8 +254,21 @@ export class LiveKitCircleClient {
                 this.screenAudioEls.delete(key);
               }
             } else {
-              track.detach().forEach((el) => el.remove());
-              this.attachedEls.delete(`${participant.identity}:${pub.trackSid}`);
+              const key = `${participant.identity}:${pub.trackSid}`;
+              const stored = this.attachedEls.get(key);
+              if (stored) {
+                stored.muted = true;
+                stored.volume = 0;
+                stored.pause();
+                track.detach(stored);
+                stored.remove();
+                this.attachedEls.delete(key);
+              }
+              track.detach().forEach((el) => {
+                el.muted = true;
+                el.pause();
+                el.remove();
+              });
             }
             emit();
           });
@@ -253,6 +278,16 @@ export class LiveKitCircleClient {
             const key = `${participant.identity}-cscr-audio`;
             this.screenAudioEls.get(key)?.remove();
             this.screenAudioEls.delete(key);
+            const prefix = `${participant.identity}:`;
+            this.attachedEls.forEach((el, k) => {
+              if (k.startsWith(prefix)) {
+                el.muted = true;
+                el.volume = 0;
+                el.pause();
+                el.remove();
+                this.attachedEls.delete(k);
+              }
+            });
             if (!isOpen && this.screenPresenterIdentity === participant.identity) {
               this.screenPresenterIdentity = null;
               this.onCircleScreen?.(null, null);
@@ -330,8 +365,14 @@ export class LiveKitCircleClient {
       this.room = null;
       await old.disconnect().catch(() => {});
     }
-    this.attachedEls.forEach((el) => el.remove());
+    this.attachedEls.forEach((el) => {
+      el.muted = true;
+      el.volume = 0;
+      el.pause();
+      el.remove();
+    });
     this.attachedEls.clear();
+    this.audioHost.innerHTML = '';
   }
 
   setCircleScreenAudioMuted(muted: boolean) {
@@ -403,13 +444,14 @@ export class LiveKitCircleClient {
     if (!this.room || this.room.state !== 'connected') return 0;
     if (!this.isOpenWorldRoom) {
       this.attachedEls.forEach((el) => {
+        el.muted = false;
         el.volume = 1.0;
       });
       return this.room.remoteParticipants.size;
     }
     const posByUser = new Map<string, { x: number; y: number; z: number }>();
     for (const o of others) {
-      if (o.userId) posByUser.set(o.userId, o.position);
+      if (o.userId && o.position) posByUser.set(o.userId, o.position);
     }
     const HEAR_RADIUS = 16;
     const FULL_RADIUS = 3;
@@ -418,24 +460,36 @@ export class LiveKitCircleClient {
       const uid = key.slice(0, key.lastIndexOf(':'));
       // Host megaphone broadcast bypasses proximity fade completely!
       if (broadcastUserIds && broadcastUserIds.has(uid)) {
+        el.muted = false;
         el.volume = 1.0;
         audible++;
         return;
       }
       const p = posByUser.get(uid);
-      if (!p) {
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) {
+        el.muted = true;
         el.volume = 0;
         return;
       }
-      const dist = Math.hypot((p.x ?? 0) - myPos.x, (p.z ?? 0) - myPos.z);
+      const dist = Math.hypot(p.x - myPos.x, p.z - myPos.z);
       if (dist <= FULL_RADIUS) {
+        el.muted = false;
         el.volume = 1.0;
         audible++;
       } else if (dist <= HEAR_RADIUS) {
         const t = Math.max(0, Math.min(1, 1 - (dist - FULL_RADIUS) / (HEAR_RADIUS - FULL_RADIUS)));
-        el.volume = t * t;
-        audible++;
+        const vol = t * t;
+        if (vol < 0.01) {
+          el.muted = true;
+          el.volume = 0;
+        } else {
+          el.muted = false;
+          el.volume = vol;
+          audible++;
+        }
       } else {
+        // Set BOTH muted=true and volume=0 (iOS/iPadOS Safari ignores volume=0!)
+        el.muted = true;
         el.volume = 0;
       }
     });

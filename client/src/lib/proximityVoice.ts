@@ -479,6 +479,8 @@ export class ProximityVoiceManager {
     for (const [peerId, entry] of this.peers.entries()) {
       if (!activeSet.has(peerId)) {
         entry.pc.close();
+        entry.audioEl.muted = true;
+        entry.audioEl.pause();
         entry.audioEl.srcObject = null;
         entry.audioEl.remove();
         this.peers.delete(peerId);
