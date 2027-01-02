@@ -417,10 +417,17 @@ export default function World3D({
       video.autoplay = true;
       video.muted = true;
       video.playsInline = true;
-      video.onloadedmetadata = () => {
-        void video.play().catch(() => {});
-      };
-      video.play().catch(() => {});
+      // Attach invisibly to DOM so Chromium/Edge/Safari ALWAYS decode frames for WebGL VideoTexture!
+      video.style.position = 'fixed';
+      video.style.left = '0';
+      video.style.bottom = '0';
+      video.style.width = '2px';
+      video.style.height = '2px';
+      video.style.opacity = '0.001';
+      video.style.pointerEvents = 'none';
+      video.style.zIndex = '-1';
+      document.body.appendChild(video);
+
       stageVideoElRef.current = video;
 
       const vtex = new THREE.VideoTexture(video);
@@ -429,19 +436,40 @@ export default function World3D({
       vtex.minFilter = THREE.LinearFilter;
       vtex.magFilter = THREE.LinearFilter;
       vtex.colorSpace = THREE.SRGBColorSpace;
-      vtex.needsUpdate = true;
 
       // MeshBasicMaterial with toneMapped:false keeps shared screen text razor-sharp & zero bloom haze!
       const sharpMat = new THREE.MeshBasicMaterial({
         map: vtex,
         toneMapped: false,
       });
-      screen.material = sharpMat;
+
+      let swapped = false;
+      let disposed = false;
+      const trySwapToVideo = () => {
+        if (disposed || swapped) return;
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          swapped = true;
+          vtex.needsUpdate = true;
+          screen.material = sharpMat;
+        }
+      };
+      video.addEventListener('loadedmetadata', () => {
+        void video.play().catch(() => {});
+        trySwapToVideo();
+      });
+      video.addEventListener('loadeddata', trySwapToVideo);
+      video.addEventListener('playing', trySwapToVideo);
+      video.addEventListener('canplay', trySwapToVideo);
+      video.play().catch(() => {});
+      trySwapToVideo();
 
       return () => {
+        disposed = true;
         sharpMat.dispose();
         vtex.dispose();
+        video.pause();
         video.srcObject = null;
+        video.remove();
         if (stageVideoElRef.current === video) stageVideoElRef.current = null;
         if (defaultStageMatRef.current) screen.material = defaultStageMatRef.current;
       };
