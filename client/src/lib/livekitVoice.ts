@@ -397,13 +397,13 @@ export class LiveKitCircleClient {
       return { stream: null, hasAudio: false };
     }
     await this.room.startAudio().catch(() => {});
+    const safari = isSafariOrWebKit();
     const publishOpts: Record<string, any> = {
       simulcast: false,
-      degradationPreference: 'balanced',
-      // Use universally decodable codec (VP8 by default) so ALL browsers & phones see the shared screen!
-      screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
+      degradationPreference: 'maintain-resolution',
+      screenShareEncoding: { maxBitrate: 4_500_000, maxFramerate: 30 },
     };
-    const safari = isSafariOrWebKit();
+    if (!safari) publishOpts.videoCodec = 'h264';
     const audioAttempts: Array<boolean | AudioCaptureOptions> = safari
       ? [true, false]
       : [{ autoGainControl: false, echoCancellation: false, noiseSuppression: false }, true, false];
@@ -724,15 +724,16 @@ export class LiveKitStageClient {
 
     await this.room.startAudio().catch(() => {});
     const safari = isSafariOrWebKit();
-    // Use universally decodable codec (VP8 default) & 3 Mbps cap so EVERY viewer on laptop/phone sees smooth video!
+    // Restore crisp 1080p @ 30fps hardware H.264 @ 5.5 Mbps (keep adaptiveStream/dynacast OFF so all viewers see frames!)
     const publishOpts: Record<string, any> = {
       simulcast: false,
-      degradationPreference: 'balanced',
+      degradationPreference: 'maintain-resolution',
       screenShareEncoding: {
-        maxBitrate: 3_000_000,
+        maxBitrate: 5_500_000,
         maxFramerate: 30,
       },
     };
+    if (!safari) publishOpts.videoCodec = 'h264';
 
     // Progressive audio constraint attempts so macOS Safari / Chrome never fail hard!
     const audioAttempts: Array<boolean | AudioCaptureOptions> = safari
