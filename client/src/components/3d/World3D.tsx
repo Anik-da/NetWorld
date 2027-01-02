@@ -41,7 +41,6 @@ export type CameraMode = 'follow' | 'aerial' | 'stage';
 
 const MOVE_SPEED = 6.2;
 const RUN_SPEED = 11.5;
-const TURN_SPEED = 2.45;
 const AVATAR_RADIUS = 0.42;
 const AVATAR_MIN_SEP = 0.96; // Solid shoulder-to-shoulder avatar separation so players never merge!
 const HUDDLE_RADIUS = 8.5;
@@ -1286,8 +1285,44 @@ export default function World3D({
       if (!tgt) return;
       activeSeatRef.current = null;
       inputRef.current.walkTarget = null;
+      combat.vx = 0;
+      combat.vy = 0;
+      combat.vz = 0;
+      combat.airY = 0;
       const gy = getGroundHeight(tgt.x, tgt.z);
       manager.updatePosition({ x: tgt.x, y: gy, z: tgt.z }, { x: 0, y: Math.PI, z: 0 }, 'idle');
+      inputRef.current.yaw = 0;
+      inputRef.current.targetYaw = 0;
+      inputRef.current.pitch = 0.28;
+      inputRef.current.targetPitch = 0.28;
+      inputRef.current.distance = 6.8;
+      inputRef.current.targetDistance = 6.8;
+      inputRef.current.lastOrbitMs = 0;
+      eagle.panX = eagle.targetPanX = tgt.x;
+      eagle.panZ = eagle.targetPanZ = tgt.z;
+      eagle.targetZoom = 46;
+      camera.position.set(tgt.x, Math.max(2.2, gy + 3.6), tgt.z + 6.4);
+    };
+    const onCameraResetEvent = () => {
+      const st = manager.getState();
+      const p = st.position || { x: 0, y: 0, z: 14 };
+      const rYaw = st.rotation?.y ?? Math.PI;
+      const behindYaw = rYaw + Math.PI;
+      inputRef.current.yaw = behindYaw;
+      inputRef.current.targetYaw = behindYaw;
+      inputRef.current.pitch = 0.28;
+      inputRef.current.targetPitch = 0.28;
+      inputRef.current.distance = 6.8;
+      inputRef.current.targetDistance = 6.8;
+      inputRef.current.lastOrbitMs = 0;
+      eagle.panX = eagle.targetPanX = p.x;
+      eagle.panZ = eagle.targetPanZ = p.z;
+      eagle.targetZoom = 46;
+      camera.position.set(
+        p.x + Math.sin(behindYaw) * Math.cos(0.28) * 6.8,
+        Math.max(2.0, p.y + 1.85 + Math.sin(0.28) * 6.8),
+        p.z + Math.cos(behindYaw) * Math.cos(0.28) * 6.8
+      );
     };
     const powerVFX = new PowerVFXManager(scene);
     const celebrationRig = buildCelebrationTheme();
@@ -1439,6 +1474,7 @@ export default function World3D({
     };
     window.addEventListener('nw-interact', onInteractEvent);
     window.addEventListener('nw-teleport', onTeleportEvent);
+    window.addEventListener('nw-camera-reset', onCameraResetEvent);
     window.addEventListener('nw-power-action', onPowerActionEvent);
     window.addEventListener('nw-joystick', onJoystickEvent);
     window.addEventListener('nw-eagle-focus', onEagleFocusEvent);
@@ -1714,16 +1750,28 @@ export default function World3D({
         anim = joyRun ? 'run' : 'walk';
         movingNow = true;
       } else if (manualInput) {
-        if (turnIn !== 0) {
-          rotY += turnIn * TURN_SPEED * dt;
-        }
-        if (forwardIn !== 0) {
-          const fx = Math.sin(rotY) * forwardIn;
-          const fz = Math.cos(rotY) * forwardIn;
-          const candX = Math.max(-limit, Math.min(limit, pos.x + fx * speed));
-          const candZ = Math.max(-limit, Math.min(limit, pos.z + fz * speed));
+        // Modern camera-relative WASD / Arrow Keys movement (feels responsive like mobile joystick & modern 3D worlds!)
+        const keyRight = -turnIn; // A/Left = -1 (left), D/Right = +1 (right)
+        const camFwdYaw = inp.yaw + Math.PI;
+        const fwdX = Math.sin(camFwdYaw);
+        const fwdZ = Math.cos(camFwdYaw);
+        const rightX = -Math.cos(camFwdYaw);
+        const rightZ = Math.sin(camFwdYaw);
+        const wx = fwdX * forwardIn + rightX * keyRight;
+        const wz = fwdZ * forwardIn + rightZ * keyRight;
+        const wLen = Math.hypot(wx, wz);
+        if (wLen > 0.01) {
+          const nx = wx / wLen;
+          const nz = wz / wLen;
+          const candX = Math.max(-limit, Math.min(limit, pos.x + nx * speed));
+          const candZ = Math.max(-limit, Math.min(limit, pos.z + nz * speed));
           if (canStepTo(candX, pos.z)) pos.x = candX;
           if (canStepTo(pos.x, candZ)) pos.z = candZ;
+          const targetRot = Math.atan2(nx, nz);
+          let diff = targetRot - rotY;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          rotY += diff * (1 - Math.exp(-14 * dt));
           anim = running ? 'run' : 'walk';
           movingNow = true;
         } else if (anim === 'walk' || anim === 'run') {
@@ -2024,14 +2072,15 @@ export default function World3D({
         manager.updatePosition(pos, { x: 0, y: rotY, z: 0 }, anim);
       }
 
-      // Smooth auto-follow chase camera: swing gently behind the character's back when walking/turning!
+      // Smooth auto-follow chase camera: gently align behind character when walking forward (never spin during pure A/D strafe!)
       const idleFromOrbit = performance.now() - inp.lastOrbitMs > 750;
-      if (cameraModeRef.current === 'follow' && !inp.dragging && !inp.pointerLocked && idleFromOrbit && (movingNow || turnIn !== 0)) {
+      const pureForward = forwardIn > 0 && turnIn === 0;
+      if (cameraModeRef.current === 'follow' && !inp.dragging && !inp.pointerLocked && idleFromOrbit && movingNow && pureForward) {
         const behindYaw = rotY + Math.PI;
         let yDiff = behindYaw - inp.targetYaw;
         while (yDiff > Math.PI) yDiff -= Math.PI * 2;
         while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-        inp.targetYaw += yDiff * (1 - Math.exp(-4.6 * dt));
+        inp.targetYaw += yDiff * (1 - Math.exp(-4.2 * dt));
       }
 
       // Framerate-independent exponential damping on yaw, pitch & zoom distance
@@ -2681,6 +2730,7 @@ export default function World3D({
       window.removeEventListener('nw-zoom', onZoomEvent);
       window.removeEventListener('nw-interact', onInteractEvent);
       window.removeEventListener('nw-teleport', onTeleportEvent);
+      window.removeEventListener('nw-camera-reset', onCameraResetEvent);
       window.removeEventListener('nw-power-action', onPowerActionEvent);
       window.removeEventListener('nw-joystick', onJoystickEvent);
       window.removeEventListener('nw-eagle-focus', onEagleFocusEvent);

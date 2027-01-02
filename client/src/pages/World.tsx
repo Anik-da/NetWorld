@@ -27,6 +27,9 @@ import {
   X,
   MessageSquareText,
   HelpCircle,
+  ChevronDown,
+  LocateFixed,
+  MapPin,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useStore } from '@/lib/store';
@@ -429,6 +432,9 @@ export default function World() {
   }, [user?.id, showCharacterPicker, showFeedbackExit, showFeedbackDashboard, showDJModal, tutorialStorageKey]);
   const [partyAudioBlocked, setPartyAudioBlocked] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
+  const [audioHardMuted, setAudioHardMuted] = useState(false);
+  const [showTeleportMenu, setShowTeleportMenu] = useState(false);
+  const teleportMenuRef = useRef<HTMLDivElement | null>(null);
   const [huddle, setHuddle] = useState<HuddleMember[]>([]);
   const [dmTarget, setDmTarget] = useState<{ id: string; display_name: string } | null>(null);
   const [stageStream, setStageStream] = useState<MediaStream | null>(null);
@@ -625,8 +631,13 @@ export default function World() {
       }
     };
     const onOpenDJ = () => {
-      ambientRef.current?.forcePlayPartyAudio();
+      ambientRef.current?.forcePlayPartyAudio(false);
       setShowDJModal(true);
+    };
+    const onAudioMuteChange = (e: Event) => {
+      const m = Boolean((e as CustomEvent<{ muted?: boolean }>).detail?.muted);
+      setAudioHardMuted(m);
+      if (!m) setAmbientOn(true);
     };
     const onDJError = (e: Event) => {
       const msg = (e as CustomEvent<string>).detail;
@@ -643,6 +654,7 @@ export default function World() {
     window.addEventListener('nw-voice-stats', onVoiceStats);
     window.addEventListener('nw-prox-update', onProxUpdate);
     window.addEventListener('nw-open-dj', onOpenDJ);
+    window.addEventListener('nw-audio-mute-change', onAudioMuteChange);
     window.addEventListener('nw-dj-error', onDJError);
     window.addEventListener('nw-party-audio-state', onPartyAudioState);
     const unsubDJ = subscribeDJState((st) => {
@@ -719,6 +731,7 @@ export default function World() {
       window.removeEventListener('nw-voice-stats', onVoiceStats);
       window.removeEventListener('nw-prox-update', onProxUpdate);
       window.removeEventListener('nw-open-dj', onOpenDJ);
+      window.removeEventListener('nw-audio-mute-change', onAudioMuteChange);
       window.removeEventListener('nw-dj-error', onDJError);
       window.removeEventListener('nw-party-audio-state', onPartyAudioState);
       unsubDJ();
@@ -933,6 +946,46 @@ export default function World() {
     if (!ambientRef.current) return;
     const nowOn = ambientRef.current.toggle();
     setAmbientOn(nowOn);
+    setAudioHardMuted(!nowOn);
+  }
+
+  const speakerLooksOn = !audioHardMuted && (ambientOn || currentRegion?.type === 'party');
+
+  useEffect(() => {
+    if (!showTeleportMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (teleportMenuRef.current && !teleportMenuRef.current.contains(e.target as Node)) {
+        setShowTeleportMenu(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowTeleportMenu(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showTeleportMenu]);
+
+  function teleportToIsland(islandId: string) {
+    const isl = CAMPUS_ISLANDS.find((i) => i.id === islandId);
+    if (!isl) return;
+    const safeSpot = TREASURE_CLUES.find((c) => c.islandId === islandId);
+    const x = safeSpot ? safeSpot.x : isl.cx;
+    const z = safeSpot ? safeSpot.z : isl.cz + 14;
+    setShowTeleportMenu(false);
+    setCameraMode('follow');
+    window.dispatchEvent(new CustomEvent('nw-teleport', { detail: { x, z } }));
+    toast({ title: `Teleported to ${isl.name}`, variant: 'success' });
+  }
+
+  function returnToCharacter() {
+    setShowTeleportMenu(false);
+    setCameraMode('follow');
+    window.dispatchEvent(new CustomEvent('nw-camera-reset'));
+    toast({ title: 'Back to your character', variant: 'default' });
   }
 
   async function toggleStageShare() {
@@ -1439,25 +1492,98 @@ export default function World() {
         celebrationTheme={eventState.celebrationTheme}
       />
 
-      {/* Top-Left Refined Champagne-Gold Solarium Pill + Camera Mode Switcher (safe-area aware on phones!) */}
+      {/* Top-Left Clickable Teleport Station Pill + Camera Mode Switcher (safe-area aware on phones!) */}
       <div
         style={{ top: 'max(12px, env(safe-area-inset-top))' }}
         className="fixed left-3 sm:left-5 z-20 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 pointer-events-auto max-w-[calc(100vw-150px)] sm:max-w-none"
       >
-        <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl border border-[#d4a373]/30 bg-slate-950/75 backdrop-blur-xl shadow-xl">
-          <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-gradient-to-br from-[#d4a373] to-[#9b6b3e] flex items-center justify-center text-slate-950 font-bold text-[11px] sm:text-xs shadow shrink-0">
-            S
-          </div>
-          <div className="leading-tight min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-[#f8f5ef]">
-              <span className="truncate max-w-[120px] sm:max-w-none">{currentRegion?.name || 'The Solarium'}</span>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${worldConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
+        <div ref={teleportMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setShowTeleportMenu((v) => !v)}
+            title="Click to open Teleport Station & jump to any island"
+            aria-expanded={showTeleportMenu}
+            className={`flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl border backdrop-blur-xl shadow-xl text-left transition ${
+              showTeleportMenu
+                ? 'border-[#d4a373]/75 bg-slate-900/95'
+                : 'border-[#d4a373]/30 bg-slate-950/75 hover:border-[#d4a373]/60 hover:bg-slate-900/85'
+            }`}
+          >
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-gradient-to-br from-[#d4a373] to-[#9b6b3e] flex items-center justify-center text-slate-950 font-bold text-[11px] sm:text-xs shadow shrink-0">
+              S
             </div>
-            <div className="text-[10px] text-slate-300/80 whitespace-nowrap">
-              {onlineCount} here<span className="hidden sm:inline"> · cap {currentRegion?.capacity || 50}</span>
-              {currentRegion?.isBusy ? ' · Busy' : ''}
+            <div className="leading-tight min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-[#f8f5ef]">
+                <span className="truncate max-w-[105px] sm:max-w-none">{currentRegion?.name || 'The Solarium'}</span>
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${worldConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
+                <ChevronDown className={`w-3.5 h-3.5 text-[#d4a373] shrink-0 transition-transform ${showTeleportMenu ? 'rotate-180' : ''}`} />
+              </div>
+              <div className="text-[10px] text-slate-300/80 whitespace-nowrap">
+                {onlineCount} here<span className="hidden sm:inline"> · Tap to teleport</span>
+                {currentRegion?.isBusy ? ' · Busy' : ''}
+              </div>
             </div>
-          </div>
+          </button>
+
+          {showTeleportMenu && (
+            <div className="absolute left-0 top-full mt-2 w-[272px] sm:w-[300px] max-h-[68vh] overflow-y-auto rounded-2xl border border-[#d4a373]/40 bg-slate-950/95 backdrop-blur-2xl shadow-2xl p-2.5 z-50">
+              <div className="flex items-center justify-between px-1.5 pb-2 mb-2 border-b border-white/10">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#f3dfb8]">
+                  <MapPin className="w-3.5 h-3.5 text-[#d4a373]" />
+                  Teleport Station · {CAMPUS_ISLANDS.length} Islands
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTeleportMenu(false)}
+                  aria-label="Close teleport menu"
+                  className="p-0.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 mb-2">
+                <button
+                  type="button"
+                  onClick={returnToCharacter}
+                  className="px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" />
+                  My Character
+                </button>
+                <button
+                  type="button"
+                  onClick={() => teleportToIsland('region-plaza-1')}
+                  className="px-2.5 py-2 rounded-xl bg-[#d4a373]/15 hover:bg-[#d4a373]/25 border border-[#d4a373]/35 text-[#f3dfb8] text-[11px] font-semibold flex items-center justify-center gap-1.5 transition"
+                >
+                  Welcome Plaza
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-1">
+                {CAMPUS_ISLANDS.map((isl) => {
+                  const isHere = currentRegion?.id === isl.id;
+                  return (
+                    <button
+                      key={isl.id}
+                      type="button"
+                      onClick={() => teleportToIsland(isl.id)}
+                      className={`w-full px-2.5 py-1.5 rounded-xl text-left text-xs flex items-center justify-between transition ${
+                        isHere
+                          ? 'bg-[#d4a373]/20 text-[#f8f5ef] border border-[#d4a373]/45 font-semibold'
+                          : 'text-slate-200 hover:bg-white/10 border border-transparent'
+                      }`}
+                    >
+                      <span className="truncate">{isl.name}</span>
+                      {isHere ? (
+                        <span className="text-[10px] font-bold text-emerald-300 shrink-0 ml-2">Here</span>
+                      ) : (
+                        <span className="text-[10px] text-slate-400 shrink-0 ml-2">Go →</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Camera Perspective Switcher (visible on BOTH desktop & mobile!) */}
@@ -1481,6 +1607,17 @@ export default function World() {
             </button>
           ))}
         </div>
+        {cameraMode === 'aerial' && (
+          <button
+            type="button"
+            onClick={returnToCharacter}
+            title="Locate and return to your character"
+            className="px-2.5 sm:px-3 py-1.5 rounded-2xl border border-emerald-400/50 bg-slate-950/88 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-xl shadow-xl w-fit transition"
+          >
+            <LocateFixed className="w-3.5 h-3.5" />
+            <span>Find Me</span>
+          </button>
+        )}
         <div className="hidden sm:flex items-center p-1 gap-0.5 rounded-2xl border border-white/15 bg-slate-950/70 backdrop-blur-xl shadow-xl">
           <button
             onClick={() => window.dispatchEvent(new CustomEvent('nw-zoom', { detail: -1.6 }))}
@@ -1518,10 +1655,11 @@ export default function World() {
       >
         <button
           onClick={toggleAmbient}
-          title={ambientOn ? 'Mute ocean ambience' : 'Play coastal ambience'}
-          className={`p-1.5 rounded-xl transition ${ambientOn ? 'text-[#e6be82] bg-[#d4a373]/15' : 'text-slate-300 hover:text-white hover:bg-white/10'}`}
+          title={speakerLooksOn ? 'Mute all music & world audio' : 'Play world music & coastal ambience'}
+          aria-label={speakerLooksOn ? 'Mute all audio' : 'Play world audio'}
+          className={`p-1.5 rounded-xl transition ${speakerLooksOn ? 'text-[#e6be82] bg-[#d4a373]/15' : 'text-slate-300 hover:text-white hover:bg-white/10'}`}
         >
-          {ambientOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          {speakerLooksOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
         </button>
         {canViewFeedback && (
           <button
@@ -1682,8 +1820,8 @@ export default function World() {
       <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
         <span className="px-3 py-1 rounded-full bg-slate-950/55 backdrop-blur text-[10px] text-[#f4ede2]/90 border border-white/10">
           {cameraMode === 'aerial'
-            ? 'Drag to pan · 2-finger swipe ↔ rotate · Pinch / scroll zoom · Dbl-click reset'
-            : 'WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom'}
+            ? 'Drag to pan · 2-finger swipe ↔ rotate · Pinch / scroll zoom · Find Me to return'
+            : 'WASD / Arrows move · Shift run · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom'}
         </span>
       </div>
 
@@ -2164,7 +2302,7 @@ export default function World() {
         <div className={`fixed ${secondaryTopLeftClass} z-20 flex flex-wrap items-center gap-2 max-w-[calc(100vw-24px)] pointer-events-auto`}>
           <button
             onClick={() => {
-              ambientRef.current?.forcePlayPartyAudio();
+              ambientRef.current?.forcePlayPartyAudio(false);
               setShowDJModal(true);
             }}
             className="px-4 py-2 rounded-2xl border border-fuchsia-400/45 bg-slate-950/88 hover:bg-fuchsia-950/70 backdrop-blur-xl shadow-2xl flex items-center gap-2.5 text-xs text-white transition"
@@ -2179,7 +2317,7 @@ export default function World() {
           </button>
           <button
             onClick={() => {
-              ambientRef.current?.forcePlayPartyAudio();
+              ambientRef.current?.forcePlayPartyAudio(false);
               window.dispatchEvent(new CustomEvent('nw-party-burst'));
             }}
             title="Launch fireworks & confetti burst on Party Island"
@@ -2188,9 +2326,9 @@ export default function World() {
             <span>🎆</span>
             <span>Burst FX</span>
           </button>
-          {partyAudioBlocked && (
+          {partyAudioBlocked && !audioHardMuted && (
             <button
-              onClick={() => ambientRef.current?.forcePlayPartyAudio()}
+              onClick={() => ambientRef.current?.forcePlayPartyAudio(true)}
               className="px-3 py-2 rounded-2xl border border-amber-400/60 bg-amber-500/20 hover:bg-amber-500/35 backdrop-blur-xl shadow-2xl flex items-center gap-1.5 text-xs font-bold text-amber-200 animate-pulse transition"
             >
               <span>🔊</span>
@@ -2207,7 +2345,7 @@ export default function World() {
           user={{ id: user.id, display_name: user.display_name, email: user.email }}
           onClose={() => setShowDJModal(false)}
           onSuccess={(msg) => {
-            ambientRef.current?.forcePlayPartyAudio();
+            ambientRef.current?.forcePlayPartyAudio(true);
             toast({ title: msg, variant: 'success' });
           }}
         />
