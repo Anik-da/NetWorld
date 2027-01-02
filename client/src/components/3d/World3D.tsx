@@ -41,6 +41,7 @@ export type CameraMode = 'follow' | 'aerial' | 'stage';
 
 const MOVE_SPEED = 6.2;
 const RUN_SPEED = 11.5;
+const TURN_SPEED = 2.45;
 const AVATAR_RADIUS = 0.42;
 const AVATAR_MIN_SEP = 0.96; // Solid shoulder-to-shoulder avatar separation so players never merge!
 const HUDDLE_RADIUS = 8.5;
@@ -1764,28 +1765,16 @@ export default function World3D({
         anim = joyRun ? 'run' : 'walk';
         movingNow = true;
       } else if (manualInput) {
-        // Modern camera-relative WASD / Arrow Keys movement (feels responsive like mobile joystick & modern 3D worlds!)
-        const keyRight = -turnIn; // A/Left = -1 (left), D/Right = +1 (right)
-        const camFwdYaw = inp.yaw + Math.PI;
-        const fwdX = Math.sin(camFwdYaw);
-        const fwdZ = Math.cos(camFwdYaw);
-        const rightX = -Math.cos(camFwdYaw);
-        const rightZ = Math.sin(camFwdYaw);
-        const wx = fwdX * forwardIn + rightX * keyRight;
-        const wz = fwdZ * forwardIn + rightZ * keyRight;
-        const wLen = Math.hypot(wx, wz);
-        if (wLen > 0.01) {
-          const nx = wx / wLen;
-          const nz = wz / wLen;
-          const candX = Math.max(-limit, Math.min(limit, pos.x + nx * speed));
-          const candZ = Math.max(-limit, Math.min(limit, pos.z + nz * speed));
+        if (turnIn !== 0) {
+          rotY += turnIn * TURN_SPEED * dt;
+        }
+        if (forwardIn !== 0) {
+          const fx = Math.sin(rotY) * forwardIn;
+          const fz = Math.cos(rotY) * forwardIn;
+          const candX = Math.max(-limit, Math.min(limit, pos.x + fx * speed));
+          const candZ = Math.max(-limit, Math.min(limit, pos.z + fz * speed));
           if (canStepTo(candX, pos.z)) pos.x = candX;
           if (canStepTo(pos.x, candZ)) pos.z = candZ;
-          const targetRot = Math.atan2(nx, nz);
-          let diff = targetRot - rotY;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          rotY += diff * (1 - Math.exp(-14 * dt));
           anim = running ? 'run' : 'walk';
           movingNow = true;
         } else if (anim === 'walk' || anim === 'run') {
@@ -2081,15 +2070,14 @@ export default function World3D({
         manager.updatePosition(pos, { x: 0, y: rotY, z: 0 }, anim);
       }
 
-      // Smooth auto-follow chase camera: gently align behind character when walking forward (never spin during pure A/D strafe!)
+      // Smooth auto-follow chase camera: swing gently behind the character's back when walking/turning!
       const idleFromOrbit = performance.now() - inp.lastOrbitMs > 750;
-      const pureForward = forwardIn > 0 && turnIn === 0;
-      if (cameraModeRef.current === 'follow' && !inp.dragging && !inp.pointerLocked && idleFromOrbit && movingNow && pureForward) {
+      if (cameraModeRef.current === 'follow' && !inp.dragging && !inp.pointerLocked && idleFromOrbit && (movingNow || turnIn !== 0)) {
         const behindYaw = rotY + Math.PI;
         let yDiff = behindYaw - inp.targetYaw;
         while (yDiff > Math.PI) yDiff -= Math.PI * 2;
         while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-        inp.targetYaw += yDiff * (1 - Math.exp(-4.2 * dt));
+        inp.targetYaw += yDiff * (1 - Math.exp(-4.6 * dt));
       }
 
       // Framerate-independent exponential damping on yaw, pitch & zoom distance

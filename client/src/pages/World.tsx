@@ -1725,7 +1725,7 @@ export default function World() {
         <span className="px-3 py-1 rounded-full bg-slate-950/55 backdrop-blur text-[10px] text-[#f4ede2]/90 border border-white/10">
           {cameraMode === 'aerial'
             ? 'Drag to pan · 2-finger swipe ↔ rotate · Pinch / scroll zoom · Dbl-click reset'
-            : 'WASD / Arrows move · Shift run · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom'}
+            : 'WASD / Arrows steer · Click floor to walk · Drag / Dbl-click to look · Scroll or +/- zoom'}
         </span>
       </div>
 
