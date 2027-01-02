@@ -11,11 +11,12 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { LinkedInIcon } from '@/components/ui/LinkedInIcon';
+import { InstagramIcon } from '@/components/ui/InstagramIcon';
 import { ref as rtdbRef, onValue as rtdbOnValue } from 'firebase/database';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui/Toast';
 import { detectCurrentIsland } from '@/components/3d/chunks/RegionChunk';
-import { normalizeLinkedInUrl, rtdb } from '@/lib/firebase';
+import { normalizeInstagramUrl, normalizeLinkedInUrl, rtdb } from '@/lib/firebase';
 
 interface PeoplePanelProps {
   onClose: () => void;
@@ -95,6 +96,8 @@ export default function PeoplePanel({
 
   const getLinkedIn = (uid: string, fallback?: string) =>
     normalizeLinkedInUrl(fbProfiles[uid]?.linkedin_url || fallback || '');
+  const getInstagram = (uid: string, fallback?: string) =>
+    normalizeInstagramUrl(fbProfiles[uid]?.instagram_url || fallback || '');
 
   return (
     <div className="fixed left-2 right-2 top-[96px] bottom-[78px] sm:left-auto sm:right-5 sm:top-20 sm:bottom-24 z-30 sm:w-80 rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden pointer-events-auto">
@@ -145,6 +148,7 @@ export default function PeoplePanel({
               const pz = p.position?.z ?? 0;
               const loc = detectCurrentIsland(px, pz);
               const linkedInUrl = getLinkedIn(p.userId);
+              const instagramUrl = getInstagram(p.userId);
               return (
                 <div key={p.socketId} className="p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition">
                   <div className="flex items-center gap-2.5">
@@ -212,6 +216,17 @@ export default function PeoplePanel({
                         <LinkedInIcon className="w-3 h-3" />
                       </a>
                     )}
+                    {instagramUrl && (
+                      <a
+                        href={instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Follow ${p.display_name} on Instagram`}
+                        className="py-1.5 px-2 rounded-lg bg-[#e1306c]/25 hover:bg-[#e1306c]/40 border border-[#e1306c]/55 text-[#fda4af] text-[11px] font-semibold flex items-center justify-center gap-1 transition"
+                      >
+                        <InstagramIcon className="w-3 h-3" />
+                      </a>
+                    )}
                   </div>
                   {(isHost && onToggleScreenShare || isFounder && onToggleSpeaker) && (
                     <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center gap-1.5">
@@ -270,6 +285,7 @@ export default function PeoplePanel({
         ) : (
           directory.map((u) => {
             const linkedInUrl = getLinkedIn(u.id, u.linkedin_url);
+            const instagramUrl = getInstagram(u.id, u.instagram_url);
             return (
               <div key={u.id} className="p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition">
                 <div className="flex items-start gap-2.5">
@@ -288,23 +304,34 @@ export default function PeoplePanel({
                     <div className="text-[11px] text-slate-400 truncate">{u.profession || 'Explorer'}</div>
                   </div>
                 </div>
-                <div className="mt-2.5 flex items-center gap-1.5">
+                <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                   <button
                     onClick={() => onMessageUser({ id: u.id, display_name: u.display_name || 'Explorer' })}
                     className="py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-medium flex items-center gap-1 transition"
                   >
                     <MessageSquare className="w-3 h-3" /> DM
                   </button>
-                  {linkedInUrl ? (
+                  {linkedInUrl && (
                     <a
                       href={linkedInUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#0a66c2] hover:bg-[#0b74de] text-white text-[11px] font-semibold flex items-center justify-center gap-1 transition"
+                      className="flex-1 py-1.5 px-2 rounded-lg bg-[#0a66c2] hover:bg-[#0b74de] text-white text-[11px] font-semibold flex items-center justify-center gap-1 transition"
                     >
-                      <LinkedInIcon className="w-3 h-3" /> Connect on LinkedIn
+                      <LinkedInIcon className="w-3 h-3" /> LinkedIn
                     </a>
-                  ) : (
+                  )}
+                  {instagramUrl && (
+                    <a
+                      href={instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-1.5 px-2 rounded-lg bg-gradient-to-r from-[#833ab4] via-[#e1306c] to-[#f77737] hover:opacity-95 text-white text-[11px] font-semibold flex items-center justify-center gap-1 transition"
+                    >
+                      <InstagramIcon className="w-3 h-3" /> Instagram
+                    </a>
+                  )}
+                  {!linkedInUrl && !instagramUrl && (
                     <Link
                       to={`/profile/${u.id}`}
                       className="ml-auto py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200 text-[10.5px] transition"

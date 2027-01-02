@@ -57,6 +57,7 @@ export interface NetWorldUserProfile {
   bio: string;
   skills: string;
   linkedin_url?: string;
+  instagram_url?: string;
   exclusive_role?: string;
 }
 
@@ -70,6 +71,28 @@ export function normalizeLinkedInUrl(raw?: string): string {
     const u = new URL(withProto);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
     if (!/(^|\.)linkedin\.com$/i.test(u.hostname)) return '';
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
+/** Validates and normalizes an optional Instagram handle or URL (returns '' if blank or invalid). */
+export function normalizeInstagramUrl(raw?: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^javascript:/i.test(s) || /^data:/i.test(s)) return '';
+  // Allow simple "@handle" or "handle"
+  if (!s.includes('/') && !s.includes('.')) {
+    const handle = s.replace(/^@+/, '').trim();
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) return '';
+    return `https://www.instagram.com/${handle}/`;
+  }
+  const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  try {
+    const u = new URL(withProto);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    if (!/(^|\.)instagram\.com$/i.test(u.hostname)) return '';
     return u.toString();
   } catch {
     return '';
@@ -180,6 +203,7 @@ async function hydrateProfileAndRole(
     bio: storedProfile.bio || '',
     skills: storedProfile.skills || '',
     linkedin_url: storedProfile.linkedin_url || '',
+    instagram_url: storedProfile.instagram_url || '',
     ...(exclusiveRole ? { exclusive_role: exclusiveRole } : {}),
   };
 
@@ -195,6 +219,7 @@ async function hydrateProfileAndRole(
         bio: user.bio || '',
         skills: user.skills || '',
         linkedin_url: user.linkedin_url || '',
+        instagram_url: user.instagram_url || '',
         updated_at: Date.now(),
       })
     ).catch(() => {});

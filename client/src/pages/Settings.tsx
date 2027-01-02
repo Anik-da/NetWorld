@@ -126,12 +126,12 @@ export default function Settings() {
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to World
           </button>
-          <Link
-            to={`/profile/${user?.id || ''}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 border border-[#0a66c2]/45 text-xs font-medium text-[#7cc4ff] transition"
-          >
-            <LinkedInIcon className="w-3.5 h-3.5" /> Profile &amp; LinkedIn
-          </Link>
+            <Link
+              to={`/profile/${user?.id || ''}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 border border-[#0a66c2]/45 text-xs font-medium text-[#7cc4ff] transition"
+            >
+              <LinkedInIcon className="w-3.5 h-3.5" /> Profile &amp; Socials
+            </Link>
         </div>
 
         <div>
@@ -204,17 +204,19 @@ export default function Settings() {
           <div className="pt-5 border-t border-white/10 flex items-center justify-between gap-3 flex-wrap">
             <div>
               <div className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <LinkedInIcon className="w-3.5 h-3.5 text-[#58a6ff]" /> LinkedIn Profile Link
+                <LinkedInIcon className="w-3.5 h-3.5 text-[#58a6ff]" /> LinkedIn &amp; Instagram Links
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                {user?.linkedin_url ? 'Linked — visible in the People section.' : 'Not added yet (optional).'}
+                {user?.linkedin_url || user?.instagram_url
+                  ? 'Linked — visible in the People section.'
+                  : 'Not added yet (optional).'}
               </p>
             </div>
             <Link
               to={`/profile/${user?.id || ''}`}
               className="px-3.5 py-2 rounded-xl bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 border border-[#0a66c2]/45 text-xs font-semibold text-[#7cc4ff] transition"
             >
-              {user?.linkedin_url ? 'Edit LinkedIn' : 'Add LinkedIn'}
+              {user?.linkedin_url || user?.instagram_url ? 'Edit Links' : 'Add Links'}
             </Link>
           </div>
         </div>
