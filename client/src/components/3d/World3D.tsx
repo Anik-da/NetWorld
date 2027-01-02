@@ -375,6 +375,8 @@ export default function World3D({
   userRef.current = user;
   const cameraModeRef = useRef<CameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
+  const eagleLabelsLayerRef = useRef<HTMLDivElement | null>(null);
+  const eagleLabelElsRef = useRef<Record<string, HTMLDivElement | null>>({});
   const huddleSigRef = useRef('');
 
   const { add: toast } = useToast();
@@ -1285,44 +1287,8 @@ export default function World3D({
       if (!tgt) return;
       activeSeatRef.current = null;
       inputRef.current.walkTarget = null;
-      combat.vx = 0;
-      combat.vy = 0;
-      combat.vz = 0;
-      combat.airY = 0;
       const gy = getGroundHeight(tgt.x, tgt.z);
       manager.updatePosition({ x: tgt.x, y: gy, z: tgt.z }, { x: 0, y: Math.PI, z: 0 }, 'idle');
-      inputRef.current.yaw = 0;
-      inputRef.current.targetYaw = 0;
-      inputRef.current.pitch = 0.28;
-      inputRef.current.targetPitch = 0.28;
-      inputRef.current.distance = 6.8;
-      inputRef.current.targetDistance = 6.8;
-      inputRef.current.lastOrbitMs = 0;
-      eagle.panX = eagle.targetPanX = tgt.x;
-      eagle.panZ = eagle.targetPanZ = tgt.z;
-      eagle.targetZoom = 46;
-      camera.position.set(tgt.x, Math.max(2.2, gy + 3.6), tgt.z + 6.4);
-    };
-    const onCameraResetEvent = () => {
-      const st = manager.getState();
-      const p = st.position || { x: 0, y: 0, z: 14 };
-      const rYaw = st.rotation?.y ?? Math.PI;
-      const behindYaw = rYaw + Math.PI;
-      inputRef.current.yaw = behindYaw;
-      inputRef.current.targetYaw = behindYaw;
-      inputRef.current.pitch = 0.28;
-      inputRef.current.targetPitch = 0.28;
-      inputRef.current.distance = 6.8;
-      inputRef.current.targetDistance = 6.8;
-      inputRef.current.lastOrbitMs = 0;
-      eagle.panX = eagle.targetPanX = p.x;
-      eagle.panZ = eagle.targetPanZ = p.z;
-      eagle.targetZoom = 46;
-      camera.position.set(
-        p.x + Math.sin(behindYaw) * Math.cos(0.28) * 6.8,
-        Math.max(2.0, p.y + 1.85 + Math.sin(0.28) * 6.8),
-        p.z + Math.cos(behindYaw) * Math.cos(0.28) * 6.8
-      );
     };
     const powerVFX = new PowerVFXManager(scene);
     const celebrationRig = buildCelebrationTheme();
@@ -1474,7 +1440,6 @@ export default function World3D({
     };
     window.addEventListener('nw-interact', onInteractEvent);
     window.addEventListener('nw-teleport', onTeleportEvent);
-    window.addEventListener('nw-camera-reset', onCameraResetEvent);
     window.addEventListener('nw-power-action', onPowerActionEvent);
     window.addEventListener('nw-joystick', onJoystickEvent);
     window.addEventListener('nw-eagle-focus', onEagleFocusEvent);
@@ -2620,6 +2585,40 @@ export default function World3D({
 
       composer.render();
 
+      // Update live 3D-projected place name labels in Eagle View (zero React re-renders!)
+      const lblLayer = eagleLabelsLayerRef.current;
+      if (lblLayer) {
+        if (cameraModeRef.current === 'aerial') {
+          lblLayer.style.display = 'block';
+          const vw = renderer.domElement.clientWidth || window.innerWidth;
+          const vh = renderer.domElement.clientHeight || window.innerHeight;
+          const curIslId = currentIslandIdRef.current;
+          for (let i = 0; i < CAMPUS_ISLANDS.length; i++) {
+            const isl = CAMPUS_ISLANDS[i];
+            const el = eagleLabelElsRef.current[isl.id];
+            if (!el) continue;
+            _ownerPosTmp.set(isl.cx, isl.type === 'party' ? 14 : 7.5, isl.cz);
+            _ownerPosTmp.project(camera);
+            if (_ownerPosTmp.z < -1 || _ownerPosTmp.z > 1) {
+              el.style.opacity = '0';
+              continue;
+            }
+            const sx = (_ownerPosTmp.x * 0.5 + 0.5) * vw;
+            const sy = (-_ownerPosTmp.y * 0.5 + 0.5) * vh;
+            if (sx < -80 || sx > vw + 80 || sy < -30 || sy > vh + 30) {
+              el.style.opacity = '0';
+              continue;
+            }
+            el.style.opacity = '1';
+            el.style.transform = `translate(-50%, -50%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+            const dot = el.firstElementChild as HTMLSpanElement | null;
+            if (dot) dot.style.display = isl.id === curIslId ? 'inline-block' : 'none';
+          }
+        } else if (lblLayer.style.display !== 'none') {
+          lblLayer.style.display = 'none';
+        }
+      }
+
       // Sync native crisp HTML <video> element pixel-for-pixel INSIDE the 3D Stage wall bezel (zero React re-renders!)
       const stageBoxEl = stageVideoBoxRefHolder.current?.current;
       const scrMesh = stageScreenRef.current;
@@ -2730,7 +2729,6 @@ export default function World3D({
       window.removeEventListener('nw-zoom', onZoomEvent);
       window.removeEventListener('nw-interact', onInteractEvent);
       window.removeEventListener('nw-teleport', onTeleportEvent);
-      window.removeEventListener('nw-camera-reset', onCameraResetEvent);
       window.removeEventListener('nw-power-action', onPowerActionEvent);
       window.removeEventListener('nw-joystick', onJoystickEvent);
       window.removeEventListener('nw-eagle-focus', onEagleFocusEvent);
@@ -2788,6 +2786,40 @@ export default function World3D({
       style={{ touchAction: 'none', WebkitUserSelect: 'none' }}
       className="fixed inset-0 bg-[#4f7fa3] overflow-hidden cursor-grab active:cursor-grabbing select-none"
       title={cameraMode === 'stage' ? undefined : 'Drag to orbit · Scroll to zoom · WASD / Arrows to walk · Shift to run'}
-    />
+    >
+      <div
+        ref={eagleLabelsLayerRef}
+        style={{ display: 'none' }}
+        className="fixed inset-0 pointer-events-none z-10 overflow-hidden"
+        aria-hidden="true"
+      >
+        {CAMPUS_ISLANDS.map((isl) => {
+          const isParty = isl.type === 'party';
+          const isPlaza = isl.type === 'plaza';
+          return (
+            <div
+              key={isl.id}
+              ref={(el) => {
+                eagleLabelElsRef.current[isl.id] = el;
+              }}
+              style={{ opacity: 0, willChange: 'transform, opacity' }}
+              className={`absolute left-0 top-0 px-2.5 py-0.5 rounded-full backdrop-blur-md shadow-lg border text-[10px] sm:text-[11px] font-semibold tracking-wide whitespace-nowrap flex items-center gap-1.5 ${
+                isParty
+                  ? 'bg-fuchsia-950/80 border-fuchsia-400/50 text-fuchsia-100'
+                  : isPlaza
+                  ? 'bg-slate-950/85 border-[#d4a373]/60 text-[#f3dfb8]'
+                  : 'bg-slate-950/78 border-white/20 text-[#f8f5ef]'
+              }`}
+            >
+              <span
+                style={{ display: 'none' }}
+                className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
+              />
+              <span>{isl.name}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

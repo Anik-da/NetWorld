@@ -190,7 +190,6 @@ export class AmbientAudio {
   private surfGain: GainNode | null = null;
   private currentIsland: IslandAudioType = 'plaza';
   private running = false;
-  private hardMuted = false;
   private voiceDucking = false;
   private fadeTimer: number | null = null;
   private targetVolumes: Record<IslandAudioType, number> = {
@@ -214,29 +213,8 @@ export class AmbientAudio {
     relaxation: 0,
   };
 
-  isHardMuted(): boolean {
-    return this.hardMuted;
-  }
-
-  private isAutoAudioActive(): boolean {
-    if (this.hardMuted) return false;
-    if (this.currentIsland === 'party') return true;
-    if (this.oceanPlayer && this.oceanProximity > 0.04) return true;
-    return false;
-  }
-
-  private silencePlayer(p: any) {
-    try {
-      p?.setVolume?.(0);
-      p?.mute?.();
-      p?.pauseVideo?.();
-    } catch {
-      // ignore player transition states
-    }
-  }
-
   toggle(): boolean {
-    if (this.running || this.isAutoAudioActive()) {
+    if (this.running) {
       this.stop();
       return false;
     }
@@ -248,26 +226,24 @@ export class AmbientAudio {
     if (island === this.currentIsland) return;
     this.currentIsland = island;
     // Automatically fire up the shared DJ Queue or default YouTube PARTY PLAYLIST on Solaris Party Arena!
-    if (island === 'party' && this.oceanUnlocked && !this.hardMuted) {
+    if (island === 'party' && this.oceanUnlocked) {
       if (this.partyQueueTrack) this.ensurePartyQueuePlayer(this.partyQueueTrack.videoId);
       else this.ensurePartyPlaylistPlayer();
     }
-    if (!this.running || this.hardMuted) return;
+    if (!this.running) return;
     this.applyIslandAudio(island);
   }
 
   /**
-   * Unlocks & immediately starts/unmutes Party DJ audio inside a direct user click gesture!
-   * When explicitUnmute is false (e.g. mic toggle or Burst FX), respects an explicit user mute.
+   * Syncs the active DJ Solaris YouTube queue song on Solaris Party Arena.
+   * When active, pauses the default Party Playlist cleanly and plays the requested song in sync;
+   * fires onEnded(videoId) ONLY when the song finishes so the next queued song advances cleanly!
    */
-  forcePlayPartyAudio(explicitUnmute = false) {
-    if (this.hardMuted && !explicitUnmute) return;
-    if (explicitUnmute && this.hardMuted) {
-      this.hardMuted = false;
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('nw-audio-mute-change', { detail: { muted: false } }));
-      }
-    }
+  /**
+   * Unlocks & immediately starts/unmutes Party DJ audio inside a direct user click gesture!
+   * Guarantees every visitor on Party Island hears the exact requested song right away.
+   */
+  forcePlayPartyAudio() {
     this.unlockOceanAmbience();
     if (this.partyQueueTrack?.videoId) {
       this.ensurePartyQueuePlayer(this.partyQueueTrack.videoId);
@@ -302,12 +278,10 @@ export class AmbientAudio {
   /**
    * Re-unmutes & resumes active YouTube players after mic activation!
    * Fixes macOS / MacBook CoreAudio & Safari VoiceProcessingIO pausing background iframes when the mic turns on.
-   * Respects explicit user mute — NEVER restarts audio the user stopped!
    */
   resumeAfterMicToggle() {
-    if (this.hardMuted) return;
     if (this.currentIsland === 'party') {
-      this.forcePlayPartyAudio(false);
+      this.forcePlayPartyAudio();
     }
     if (this.running) {
       const p = this.ytPlayers[this.currentIsland];
@@ -352,7 +326,7 @@ export class AmbientAudio {
       }
       return;
     }
-    if (this.oceanUnlocked && !this.hardMuted && this.currentIsland === 'party') {
+    if (this.oceanUnlocked && this.currentIsland === 'party') {
       this.ensurePartyQueuePlayer(track.videoId);
     }
   }
@@ -360,7 +334,7 @@ export class AmbientAudio {
   /** Smoothly lowers background music while people are talking so conversations are never interrupted. */
   setVoiceActive(active: boolean) {
     this.voiceDucking = active;
-    if (this.ctx && this.master && this.running && !this.hardMuted) {
+    if (this.ctx && this.master && this.running) {
       this.master.gain.setTargetAtTime(active ? 0.38 : 0.65, this.ctx.currentTime, 0.25);
     }
   }
@@ -368,17 +342,16 @@ export class AmbientAudio {
   /** Updates realistic ocean wave proximity: 0 deep inside an island, 1 right by ocean edge or on bridges. */
   setOceanProximity(prox: number) {
     this.oceanProximity = Math.max(0, Math.min(1, prox));
-    if (this.oceanUnlocked && !this.hardMuted && this.oceanProximity > 0.04 && !this.oceanPlayer) {
+    if (this.oceanUnlocked && this.oceanProximity > 0.04 && !this.oceanPlayer) {
       this.ensureOceanPlayer();
     }
   }
 
   /**
    * Unlocks natural environmental ocean wave sounds on the user's first click/key gesture.
-   * Respects explicit user mute via the top-right Speaker toggle button.
+   * Plays whenever the user approaches the ocean or bridges — EVEN if the island music button is OFF!
    */
   unlockOceanAmbience() {
-    if (this.hardMuted) return;
     if (this.oceanUnlocked) return;
     this.oceanUnlocked = true;
     this.ensureOceanPlayer();
@@ -387,13 +360,6 @@ export class AmbientAudio {
     }
     if (this.partyTimer === null) {
       this.partyTimer = window.setInterval(() => {
-        if (this.hardMuted) {
-          this.partyVol = 0;
-          this.partyQueueVol = 0;
-          if (this.partyQueuePlayer && this.partyQueueReady) this.silencePlayer(this.partyQueuePlayer);
-          if (this.partyPlayer && this.partyReady) this.silencePlayer(this.partyPlayer);
-          return;
-        }
         const onParty = this.currentIsland === 'party';
         const maxVol = this.voiceDucking ? PARTY_DUCKED_VOLUME : PARTY_BG_VOLUME;
         const hasQueueTrack = Boolean(this.partyQueueTrack?.videoId);
@@ -468,18 +434,12 @@ export class AmbientAudio {
     if (this.oceanTimer === null) {
       this.oceanTimer = window.setInterval(() => {
         if (!this.oceanPlayer || !this.oceanReady) return;
-        if (this.hardMuted) {
-          this.oceanVol = 0;
-          this.silencePlayer(this.oceanPlayer);
-          return;
-        }
         const activeOcean = this.oceanProximity > 0.04;
         const maxVol = this.voiceDucking ? OCEAN_DUCKED_VOLUME : OCEAN_MAX_VOLUME;
         const oceanTgt = activeOcean ? maxVol * this.oceanProximity : 0;
         const nextO = this.oceanVol + (oceanTgt - this.oceanVol) * 0.14;
         this.oceanVol = nextO;
         try {
-          if (activeOcean) this.oceanPlayer.unMute?.();
           this.oceanPlayer.setVolume(Math.round(Math.max(0, Math.min(100, nextO))));
           const st = this.oceanPlayer.getPlayerState?.();
           if (activeOcean && st !== 1 && st !== 3) {
@@ -582,16 +542,15 @@ export class AmbientAudio {
         onReady: (e: any) => {
           this.ytReady[island] = true;
           e.target.setVolume(0);
-          if (this.running && !this.hardMuted && this.currentIsland === island) {
-            e.target.unMute?.();
+          if (this.running && this.currentIsland === island) {
             e.target.playVideo();
           } else {
-            this.silencePlayer(e.target);
+            e.target.pauseVideo();
           }
         },
         onStateChange: (e: any) => {
           // Ensure seamless repeat if track finishes
-          if (e.data === 0 && this.running && !this.hardMuted && this.currentIsland === island) {
+          if (e.data === 0 && this.running && this.currentIsland === island) {
             e.target.seekTo(0);
             e.target.playVideo();
           }
@@ -652,10 +611,10 @@ export class AmbientAudio {
             // ignore
           }
           e.target.setVolume(0);
-          if (!this.hardMuted && this.currentIsland === 'party' && this.partyQueueTrack) {
+          if (this.currentIsland === 'party' && this.partyQueueTrack) {
             e.target.playVideo();
           } else {
-            this.silencePlayer(e.target);
+            e.target.pauseVideo();
           }
         },
         onStateChange: (e: any) => {
@@ -663,7 +622,7 @@ export class AmbientAudio {
           if (e.data === 0 && this.partyQueueTrack) {
             const endedId = this.partyQueueTrack.videoId;
             this.onPartyTrackEnded?.(endedId);
-          } else if (e.data === 1 && !this.hardMuted && this.currentIsland === 'party') {
+          } else if (e.data === 1 && this.currentIsland === 'party') {
             this.emitPartyAudioState(false);
           }
         },
@@ -730,16 +689,16 @@ export class AmbientAudio {
           }
           e.target.setVolume(0);
           e.target.setLoop?.(true);
-          if (!this.hardMuted && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
+          if (this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
             e.target.playVideo();
           } else {
-            this.silencePlayer(e.target);
+            e.target.pauseVideo();
           }
         },
         onStateChange: (e: any) => {
-          if (e.data === 0 && !this.hardMuted && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
+          if (e.data === 0 && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
             e.target.playVideoAt?.(0);
-          } else if (e.data === 1 && !this.hardMuted && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
+          } else if (e.data === 1 && this.currentIsland === 'party' && !this.partyQueueTrack?.videoId) {
             this.emitPartyAudioState(false);
           }
         },
@@ -800,14 +759,14 @@ export class AmbientAudio {
           if (this.ctx && this.surfGain) {
             this.surfGain.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 1.0);
           }
-          if (!this.hardMuted && this.oceanProximity > 0.04) {
+          if (this.oceanProximity > 0.04) {
             e.target.playVideo();
           } else {
-            this.silencePlayer(e.target);
+            e.target.pauseVideo();
           }
         },
         onStateChange: (e: any) => {
-          if (e.data === 0 && !this.hardMuted && this.oceanProximity > 0.04) {
+          if (e.data === 0 && this.oceanProximity > 0.04) {
             e.target.seekTo(0);
             e.target.playVideo();
           }
@@ -864,7 +823,6 @@ export class AmbientAudio {
   }
 
   start() {
-    this.hardMuted = false;
     if (this.running) return;
     const Ctx = window.AudioContext || (window as any).webkitAudioContext;
     if (!Ctx) return;
@@ -943,7 +901,7 @@ export class AmbientAudio {
       (Object.keys(this.audioEls) as IslandAudioType[]).forEach((k) => {
         const el = this.audioEls[k];
         if (!el) return;
-        const tgt = this.running && !this.hardMuted ? this.targetVolumes[k] * duckScale : 0;
+        const tgt = this.running ? this.targetVolumes[k] * duckScale : 0;
         const next = el.volume + (tgt - el.volume) * 0.14;
         el.volume = Math.max(0, Math.min(1, next));
         if (tgt === 0 && el.volume < 0.008 && !el.paused) el.pause();
@@ -952,13 +910,12 @@ export class AmbientAudio {
       (Object.keys(this.ytPlayers) as IslandAudioType[]).forEach((k) => {
         const p = this.ytPlayers[k];
         if (!p || !this.ytReady[k]) return;
-        const active = this.running && !this.hardMuted && this.currentIsland === k && !this.availableTracks[k];
+        const active = this.running && this.currentIsland === k && !this.availableTracks[k];
         const tgt = active ? (this.voiceDucking ? DUCKED_VOLUME : BG_VOLUME) : 0;
         const cur = this.ytVolumes[k];
         const next = cur + (tgt - cur) * 0.14;
         this.ytVolumes[k] = next;
         try {
-          if (active) p.unMute?.();
           p.setVolume(Math.round(Math.max(0, Math.min(100, next))));
           if (active && p.getPlayerState?.() !== 1 && p.getPlayerState?.() !== 3) {
             p.playVideo();
@@ -976,9 +933,7 @@ export class AmbientAudio {
   }
 
   stop() {
-    this.hardMuted = true;
     this.running = false;
-    this.emitPartyAudioState(false);
     if (this.fadeTimer !== null) {
       window.clearInterval(this.fadeTimer);
       this.fadeTimer = null;
@@ -992,22 +947,21 @@ export class AmbientAudio {
       this.targetVolumes[k] = 0;
     });
     (Object.keys(this.ytPlayers) as IslandAudioType[]).forEach((k) => {
+      const p = this.ytPlayers[k];
       this.ytVolumes[k] = 0;
-      this.silencePlayer(this.ytPlayers[k]);
+      try {
+        p?.setVolume?.(0);
+        p?.pauseVideo?.();
+      } catch {
+        // ignore
+      }
     });
-    // IMMEDIATELY stop & mute ALL background audio including Party DJ, Party Playlist & Ocean waves!
-    this.partyVol = 0;
-    this.partyQueueVol = 0;
-    this.oceanVol = 0;
-    this.silencePlayer(this.partyPlayer);
-    this.silencePlayer(this.partyQueuePlayer);
-    this.silencePlayer(this.oceanPlayer);
+    // NOTE: Ocean wave ambience stays independent of the music button!
     if (!this.ctx || !this.master) return;
     try {
-      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setValueAtTime(0.0, this.ctx.currentTime);
+      this.master.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 0.35);
       const ctx = this.ctx;
-      setTimeout(() => ctx.close().catch(() => {}), 80);
+      setTimeout(() => ctx.close().catch(() => {}), 450);
     } catch {
       // ignore
     }
