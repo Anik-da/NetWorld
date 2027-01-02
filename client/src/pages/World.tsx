@@ -1391,8 +1391,8 @@ export default function World() {
   }
 
   function requestLeave() {
-    // Ask Explorers & Co-Founders for quick 20-sec feedback before exiting the world (Founder exits directly)
-    if (userRole === 'Founder') {
+    // Only ask Explorers (normal users) for quick 20-sec feedback; Founder & Co-Founders exit directly
+    if (userRole === 'Founder' || userRole === 'Co-Founder') {
       handleLeaveWorld();
       return;
     }

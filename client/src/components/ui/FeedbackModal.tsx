@@ -208,7 +208,7 @@ export default function FeedbackModal({ user, userRole, onFinishLeave, onCancel 
                   value={improvements}
                   onChange={(e) => setImprovements(e.target.value)}
                   placeholder="Tell us what you loved, what felt confusing, new features or islands you'd like, or anything that would help us improve NetWorld…"
-                  className="w-full px-3 py-2.5 rounded-xl bg-white/8 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#d4a373]/50 resize-y min-h-[84px] leading-relaxed"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-xs text-slate-100 placeholder:text-slate-400 caret-[#d4a373] focus:outline-none focus:ring-2 focus:ring-[#d4a373]/60 resize-y min-h-[84px] leading-relaxed"
                 />
               </div>
 
@@ -222,7 +222,7 @@ export default function FeedbackModal({ user, userRole, onFinishLeave, onCancel 
                   value={bugReport}
                   onChange={(e) => setBugReport(e.target.value)}
                   placeholder="e.g. mic issue, lag on Party Island…"
-                  className="w-full h-9 px-3 rounded-xl bg-white/8 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#d4a373]/50"
+                  className="w-full h-9 px-3 rounded-xl bg-slate-900 border border-white/20 text-xs text-slate-100 placeholder:text-slate-400 caret-[#d4a373] focus:outline-none focus:ring-2 focus:ring-[#d4a373]/60"
                 />
               </div>
 
