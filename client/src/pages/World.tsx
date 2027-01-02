@@ -77,7 +77,7 @@ import type { ProximityVoiceManager } from '@/lib/proximityVoice';
 import { StageBroadcastManager, type StagePresenterInfo } from '@/lib/stageBroadcast';
 import { LiveKitCircleClient, LiveKitStageClient, isLiveKitConfigured } from '@/lib/livekitVoice';
 import { AmbientAudio, type IslandAudioType } from '@/lib/ambientAudio';
-import { ref as rtdbRef, onValue as rtdbOnValue, off as rtdbOff } from 'firebase/database';
+import { ref as rtdbRef, onValue as rtdbOnValue } from 'firebase/database';
 import { firebaseUpdateProfile, rtdb } from '@/lib/firebase';
 
 type PanelId = null | 'people' | 'chat' | 'events';
@@ -185,8 +185,8 @@ export default function World() {
         });
       }
     };
-    rtdbOnValue(chatRoot, handler);
-    return () => rtdbOff(chatRoot);
+    const unsubChat = rtdbOnValue(chatRoot, handler);
+    return () => unsubChat();
   }, [token, user?.id]);
   const [showEmotes, setShowEmotes] = useState(false);
   const [showPowers, setShowPowers] = useState(false);

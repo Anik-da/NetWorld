@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCheck, Send, Smile, Users, X } from 'lucide-react';
-import { ref, push, set, onValue, off } from 'firebase/database';
+import { ref, push, set, onValue } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
 import { useStore } from '@/lib/store';
 import type { WorldManager } from '@/world/WorldManager';
@@ -120,14 +120,21 @@ export default function ChatPanel({
     );
     return hasUnreadDm ? 'list' : 'thread';
   });
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [fbRoot, setFbRoot] = useState<Record<string, Record<string, any>>>({});
   const [fbMessages, setFbMessages] = useState<any[]>([]);
   const [fbError, setFbError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
   const isFirebase = Boolean(token?.startsWith('fb:'));
-  const groupConvId = currentRegion?.id || 'region-plaza-1';
-  const activeConvId = dmTarget && user ? dmConversationId(user.id, dmTarget.id) : groupConvId;
+  const defaultGroupId = 'region-plaza-1';
+  const currentIslandGroupId = currentRegion?.id || defaultGroupId;
+  const activeGroupId =
+    selectedGroupId ||
+    (fbRoot[currentIslandGroupId] && Object.keys(fbRoot[currentIslandGroupId]).length > 0
+      ? currentIslandGroupId
+      : defaultGroupId);
+  const activeConvId = dmTarget && user ? dmConversationId(user.id, dmTarget.id) : activeGroupId;
 
   // Whenever user picks a specific DM target (from PeoplePanel or Chats list), switch cleanly into thread view
   useEffect(() => {
@@ -142,35 +149,36 @@ export default function ChatPanel({
   }, [view, activeConvId]);
 
   // Subscribe to all conversations involving this user so the WhatsApp Chats list stays live in real time!
+  // Uses exact unsubscribe() so World.tsx's unread listener on 'chat' is NEVER removed!
   useEffect(() => {
     if (!isFirebase || !user?.id) return;
     const rootRef = ref(rtdb, 'chat');
-    onValue(
+    const unsub = onValue(
       rootRef,
       (snap) => setFbRoot(snap.val() || {}),
       () => {}
     );
-    return () => off(rootRef);
+    return () => unsub();
   }, [isFirebase, user?.id]);
 
-  // Subscribe to messages for the currently open thread
+  // Subscribe to messages for the currently open thread (up to 500 messages so all old history stays visible!)
   useEffect(() => {
     if (isFirebase) {
       setFbError('');
       const chatRef = ref(rtdb, `chat/${activeConvId}`);
-      onValue(
+      const unsub = onValue(
         chatRef,
         (snap) => {
           const val = snap.val() || {};
           const rows = Object.keys(val)
             .map((k) => ({ id: k, ...val[k] }))
             .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
-            .slice(-100);
+            .slice(-500);
           setFbMessages(rows);
         },
         () => setFbError('Could not connect to live chat right now.')
       );
-      return () => off(chatRef);
+      return () => unsub();
     }
 
     fetch(`/api/messages/${encodeURIComponent(activeConvId)}`, { credentials: 'include' })
@@ -249,27 +257,44 @@ export default function ChatPanel({
         }
       }
 
-      // Always include the current island Group Chat row
-      const grpObj = fbRoot[groupConvId] || {};
-      const grpMsgs = Object.keys(grpObj)
-        .map((k) => grpObj[k])
-        .filter(Boolean)
-        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-      const lastGrp = grpMsgs[grpMsgs.length - 1];
-      list.push({
-        convId: groupConvId,
-        isDm: false,
-        title: `${currentRegion?.name || 'The Solarium'} Group`,
-        lastBody: lastGrp ? String(lastGrp.body || '') : '',
-        lastSenderId: lastGrp?.sender_id,
-        lastSenderName: lastGrp?.sender_name,
-        lastTime: lastGrp?.created_at ? new Date(lastGrp.created_at).toISOString() : undefined,
-        unread: unreadByConv[groupConvId] || 0,
-      });
+      // Always include Main Group ('region-plaza-1') AND any other group chat that has messages!
+      const groupIds = new Set<string>([defaultGroupId, currentIslandGroupId]);
+      for (const convId of Object.keys(fbRoot)) {
+        if (!convId.startsWith('dm:') && fbRoot[convId]) groupIds.add(convId);
+      }
+      for (const gid of groupIds) {
+        const gObj = fbRoot[gid] || {};
+        const gMsgs = Object.keys(gObj)
+          .map((k) => gObj[k])
+          .filter(Boolean)
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        if (gMsgs.length === 0 && gid !== defaultGroupId && !unreadByConv[gid]) continue;
+        const lastG = gMsgs[gMsgs.length - 1];
+        const prettyTitle =
+          gid === 'region-plaza-1'
+            ? 'Welcome Plaza · Main Group'
+            : gid === currentRegion?.id
+            ? `${currentRegion?.name || 'Island'} Group`
+            : gid
+                .replace(/^region-/, '')
+                .replace(/-\d+$/, '')
+                .replace(/^\w/, (ch) => ch.toUpperCase()) + ' Group';
+        seenConvs.add(gid);
+        list.push({
+          convId: gid,
+          isDm: false,
+          title: prettyTitle,
+          lastBody: lastG ? String(lastG.body || '') : '',
+          lastSenderId: lastG?.sender_id,
+          lastSenderName: lastG?.sender_name,
+          lastTime: lastG?.created_at ? new Date(lastG.created_at).toISOString() : undefined,
+          unread: unreadByConv[gid] || 0,
+        });
+      }
 
-      // Also include any unread convs from other islands that aren't in the list yet
+      // Also include any unread convs not in the list yet
       for (const convId of Object.keys(unreadByConv)) {
-        if (convId === groupConvId || seenConvs.has(convId) || convId.startsWith('dm:')) continue;
+        if (seenConvs.has(convId) || convId.startsWith('dm:')) continue;
         if (!unreadByConv[convId]) continue;
         const oObj = fbRoot[convId] || {};
         const oMsgs = Object.keys(oObj)
@@ -284,22 +309,22 @@ export default function ChatPanel({
           lastBody: lastO ? String(lastO.body || '') : '',
           lastSenderId: lastO?.sender_id,
           lastSenderName: lastO?.sender_name,
-          lastTime: lastO?.created_at,
+          lastTime: lastO?.created_at ? new Date(lastO.created_at).toISOString() : undefined,
           unread: unreadByConv[convId] || 0,
         });
       }
     } else {
-      const grpMsgs = chatMessages.filter((m) => m.conversation_id === groupConvId);
+      const grpMsgs = chatMessages.filter((m) => m.conversation_id === activeGroupId);
       const lastGrp = grpMsgs[grpMsgs.length - 1];
       list.push({
-        convId: groupConvId,
+        convId: activeGroupId,
         isDm: false,
         title: `${currentRegion?.name || 'The Solarium'} Group`,
         lastBody: lastGrp ? String(lastGrp.body || '') : '',
         lastSenderId: lastGrp?.sender_id,
         lastSenderName: lastGrp?.sender_name,
         lastTime: lastGrp?.created_at ? new Date(lastGrp.created_at).toISOString() : undefined,
-        unread: unreadByConv[groupConvId] || 0,
+        unread: unreadByConv[activeGroupId] || 0,
       });
     }
 
@@ -310,7 +335,7 @@ export default function ChatPanel({
       return tb - ta;
     });
     return list;
-  }, [fbRoot, chatMessages, groupConvId, currentRegion?.name, user?.id, isFirebase, unreadByConv, wm]);
+  }, [fbRoot, chatMessages, activeGroupId, currentIslandGroupId, currentRegion?.id, currentRegion?.name, user?.id, isFirebase, unreadByConv, wm]);
 
   const otherUnreadCount = useMemo(() => {
     let total = 0;
@@ -356,7 +381,16 @@ export default function ChatPanel({
     });
   }
 
-  const chatTitle = dmTarget ? dmTarget.display_name : `${currentRegion?.name || 'The Solarium'} Group`;
+  const chatTitle = dmTarget
+    ? dmTarget.display_name
+    : activeGroupId === 'region-plaza-1'
+    ? 'Welcome Plaza · Main Group'
+    : activeGroupId === currentRegion?.id
+    ? `${currentRegion?.name || 'The Solarium'} Group`
+    : activeGroupId
+        .replace(/^region-/, '')
+        .replace(/-\d+$/, '')
+        .replace(/^\w/, (ch) => ch.toUpperCase()) + ' Group';
   const dmCount = conversations.filter((c) => c.isDm).length;
 
   function openConversation(c: ConvSummary) {
@@ -364,6 +398,7 @@ export default function ChatPanel({
       onSelectDm({ id: c.otherUserId, display_name: c.title });
       setView('thread');
     } else {
+      setSelectedGroupId(c.convId);
       onClearDm();
       setView('thread');
     }
