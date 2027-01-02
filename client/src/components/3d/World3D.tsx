@@ -204,13 +204,14 @@ function createDistantHorizon(): THREE.Group {
     transparent: true,
     opacity: 0.55,
   });
+  // Keep distant horizon ridges well past all 13 islands (100m+ open ocean buffer around Solaris Party Arena & outer hubs!)
   const peaks: Array<[number, number, number, number, number]> = [
-    [-210, -220, 74, 42, 52],
-    [-110, -255, 88, 52, 60],
-    [155, -240, 82, 38, 55],
-    [245, -110, 68, 34, 62],
-    [-250, 95, 76, 36, 56],
-    [185, 225, 84, 40, 50],
+    [-340, -340, 82, 52, 60],
+    [-130, -390, 96, 60, 65],
+    [195, -365, 92, 54, 62],
+    [395, -135, 84, 48, 66],
+    [-395, 115, 88, 50, 64],
+    [270, 355, 94, 56, 60],
   ];
   peaks.forEach(([x, z, r, h, s]) => {
     const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), ridgeMat);
