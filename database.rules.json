@@ -10,6 +10,24 @@
       }
     },
 
+    "typing_dms": {
+      "$pairKey": {
+        ".read": "auth != null && ($pairKey.beginsWith(auth.uid + ':') || $pairKey.endsWith(':' + auth.uid))",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && ($pairKey.beginsWith(auth.uid + ':') || $pairKey.endsWith(':' + auth.uid))"
+        }
+      }
+    },
+
+    "typing_chat": {
+      "$convId": {
+        ".read": "auth != null && !$convId.beginsWith('dm:')",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !$convId.beginsWith('dm:')"
+        }
+      }
+    },
+
     "user_dms": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

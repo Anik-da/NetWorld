@@ -2688,7 +2688,7 @@ export default function World3D({
         if (allowOverlay && scrMesh) {
           scrMesh.updateMatrixWorld();
           const geoParams = (scrMesh.geometry as THREE.PlaneGeometry).parameters;
-          const inset = 0.015;
+          const inset = 0.035;
           const halfW = (geoParams?.width ?? 13.1) * 0.5 - inset;
           const halfH = (geoParams?.height ?? 7.0) * 0.5 - inset;
 
@@ -2697,8 +2697,10 @@ export default function World3D({
           _scrNormal.set(0, 0, 1).applyQuaternion(_scrQuat);
           _scrToCam.copy(camera.position).sub(_scrCenter);
           const distToScr = _scrToCam.length();
-          const maxOverlayDist = cameraModeRef.current === 'stage' ? 120 : 58;
-          const facingFront = _scrNormal.dot(_scrToCam) > (cameraModeRef.current === 'stage' ? 0.05 : 0.35);
+          const isStageMode = cameraModeRef.current === 'stage';
+          const minOverlayDist = isStageMode ? 1.0 : 8.5;
+          const maxOverlayDist = isStageMode ? 120 : 58;
+          const facingFront = _scrNormal.dot(_scrToCam) > (isStageMode ? 0.05 : 0.35);
 
           _scrTL.set(-halfW, halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
           _scrTR.set(halfW, halfH, 0).applyMatrix4(scrMesh.matrixWorld).project(camera);
@@ -2707,11 +2709,12 @@ export default function World3D({
 
           const inFront =
             facingFront &&
+            distToScr >= minOverlayDist &&
             distToScr <= maxOverlayDist &&
-            _scrTL.z >= -1 && _scrTL.z <= 1 &&
-            _scrTR.z >= -1 && _scrTR.z <= 1 &&
-            _scrBR.z >= -1 && _scrBR.z <= 1 &&
-            _scrBL.z >= -1 && _scrBL.z <= 1;
+            _scrTL.z >= -1 && _scrTL.z <= 0.999 &&
+            _scrTR.z >= -1 && _scrTR.z <= 0.999 &&
+            _scrBR.z >= -1 && _scrBR.z <= 0.999 &&
+            _scrBL.z >= -1 && _scrBL.z <= 0.999;
 
           if (inFront) {
             const crect = container.getBoundingClientRect();
@@ -2726,12 +2729,22 @@ export default function World3D({
             const x3 = crect.left + (_scrBL.x * 0.5 + 0.5) * vw;
             const y3 = crect.top + (-_scrBL.y * 0.5 + 0.5) * vh;
 
-            // Ensure projected quad is reasonably visible on screen (avoid crazy CSS matrices at extreme edge)
+            // Keep homography accurate & avoid overhang clipping when standing very close at an angle
             const minX = Math.min(x0, x1, x2, x3);
             const maxX = Math.max(x0, x1, x2, x3);
             const minY = Math.min(y0, y1, y2, y3);
             const maxY = Math.max(y0, y1, y2, y3);
-            const onScreen = maxX > 0 && minX < vw && maxY > 0 && minY < vh && (maxX - minX) > 40 && (maxY - minY) > 24;
+            const onScreen =
+              maxX > 0 &&
+              minX < vw &&
+              maxY > 0 &&
+              minY < vh &&
+              minX > -vw * 0.6 &&
+              maxX < vw * 1.6 &&
+              minY > -vh * 0.6 &&
+              maxY < vh * 1.6 &&
+              (maxX - minX) > 40 &&
+              (maxY - minY) > 24;
 
             if (onScreen) {
               const isAxisAligned =

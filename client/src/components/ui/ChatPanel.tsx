@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCheck, Send, Smile, Users, X } from 'lucide-react';
-import { ref, push, set, onValue } from 'firebase/database';
+import { ref, push, set, remove, onDisconnect, onValue } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
 import { useStore } from '@/lib/store';
 import type { WorldManager } from '@/world/WorldManager';
@@ -125,6 +125,10 @@ export default function ChatPanel({
   const [fbUserDms, setFbUserDms] = useState<Record<string, any>>({});
   const [fbMessages, setFbMessages] = useState<any[]>([]);
   const [fbError, setFbError] = useState('');
+  const [typingUsers, setTypingUsers] = useState<Array<{ uid: string; name: string }>>([]);
+  const rawTypingRef = useRef<Record<string, { name?: string; ts?: number }>>({});
+  const lastTypingSentRef = useRef(0);
+  const typingClearTimerRef = useRef<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const isFirebase = Boolean(token?.startsWith('fb:'));
@@ -136,6 +140,82 @@ export default function ChatPanel({
       ? currentIslandGroupId
       : defaultGroupId);
   const activeConvId = dmTarget && user ? dmConversationId(user.id, dmTarget.id) : activeGroupId;
+  const activeTypingPath =
+    dmTarget && user
+      ? `typing_dms/${[user.id, dmTarget.id].sort().join(':')}`
+      : `typing_chat/${activeGroupId}`;
+
+  // Clear local typing state helper
+  function clearMyTyping(path = activeTypingPath) {
+    if (typingClearTimerRef.current !== null) {
+      window.clearTimeout(typingClearTimerRef.current);
+      typingClearTimerRef.current = null;
+    }
+    lastTypingSentRef.current = 0;
+    if (isFirebase && user?.id) {
+      remove(ref(rtdb, `${path}/${user.id}`)).catch(() => {});
+    }
+  }
+
+  // Subscribe to live WhatsApp-style typing indicators for the active thread!
+  useEffect(() => {
+    if (!isFirebase || !user?.id || view !== 'thread') {
+      setTypingUsers([]);
+      return;
+    }
+    const flushTyping = () => {
+      const val = rawTypingRef.current || {};
+      const now = Date.now();
+      const active: Array<{ uid: string; name: string }> = [];
+      for (const uid of Object.keys(val)) {
+        if (uid === user.id) continue;
+        const entry = val[uid];
+        if (entry && typeof entry.ts === 'number' && now - entry.ts < 5500) {
+          active.push({ uid, name: String(entry.name || 'Someone') });
+        }
+      }
+      setTypingUsers(active);
+    };
+    const tRef = ref(rtdb, activeTypingPath);
+    const unsub = onValue(
+      tRef,
+      (snap) => {
+        rawTypingRef.current = snap.val() || {};
+        flushTyping();
+      },
+      () => {
+        rawTypingRef.current = {};
+        setTypingUsers([]);
+      }
+    );
+    const prune = window.setInterval(flushTyping, 1500);
+    return () => {
+      unsub();
+      window.clearInterval(prune);
+      rawTypingRef.current = {};
+      clearMyTyping(activeTypingPath);
+    };
+  }, [isFirebase, user?.id, view, activeTypingPath]);
+
+  function handleDraftChange(next: string) {
+    setDraft(next);
+    if (!isFirebase || !user?.id || view !== 'thread') return;
+    if (!next.trim()) {
+      clearMyTyping();
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingSentRef.current > 1600) {
+      lastTypingSentRef.current = now;
+      const myTRef = ref(rtdb, `${activeTypingPath}/${user.id}`);
+      set(myTRef, { name: user.display_name || 'Guest', ts: now }).catch(() => {});
+      onDisconnect(myTRef).remove().catch(() => {});
+    }
+    if (typingClearTimerRef.current !== null) window.clearTimeout(typingClearTimerRef.current);
+    typingClearTimerRef.current = window.setTimeout(() => {
+      clearMyTyping();
+    }, 3200);
+  }
 
   // Whenever user picks a specific DM target (from PeoplePanel or Chats list), switch cleanly into thread view
   useEffect(() => {
@@ -217,7 +297,7 @@ export default function ChatPanel({
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [visibleMessages.length, view]);
+  }, [visibleMessages.length, typingUsers.length, view]);
 
   // Build WhatsApp-style sorted conversation list: all personal DMs + current Group Chat
   const conversations = useMemo<ConvSummary[]>(() => {
@@ -349,6 +429,7 @@ export default function ChatPanel({
     if (!text) return;
     setDraft('');
     setShowEmoji(false);
+    clearMyTyping();
 
     if (isFirebase && user) {
       const createdAt = new Date().toISOString();
@@ -448,8 +529,26 @@ export default function ChatPanel({
     markConvRead(c.convId);
   }
 
+  const typingLabel =
+    typingUsers.length === 0
+      ? null
+      : dmTarget
+      ? 'typing…'
+      : typingUsers.length === 1
+      ? `${typingUsers[0].name} is typing…`
+      : `${typingUsers.length} people typing…`;
+
   return (
     <div className="fixed left-2 right-2 top-[96px] bottom-[78px] sm:left-auto sm:right-5 sm:top-20 sm:bottom-24 z-30 sm:w-[340px] rounded-2xl border border-[#2a3942] bg-[#0b141a] shadow-[0_20px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden pointer-events-auto">
+      <style>{`
+        @keyframes nwWaTypingBounce {
+          0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+          30% { transform: translateY(-4px); opacity: 1; }
+        }
+        .nw-wa-dot-1 { animation: nwWaTypingBounce 1.25s infinite ease-in-out 0ms; }
+        .nw-wa-dot-2 { animation: nwWaTypingBounce 1.25s infinite ease-in-out 180ms; }
+        .nw-wa-dot-3 { animation: nwWaTypingBounce 1.25s infinite ease-in-out 360ms; }
+      `}</style>
       {/* WhatsApp-style Header */}
       <div className="flex items-center gap-2.5 px-3 py-2.5 bg-[#202c33] border-b border-[#2a3942]">
         {view === 'thread' && (
@@ -484,11 +583,13 @@ export default function ChatPanel({
           <div className="text-[13px] font-semibold text-[#e9edef] truncate">
             {view === 'list' ? 'Chats' : chatTitle}
           </div>
-          <div className="text-[10.5px] text-[#8696a0] truncate">
+          <div className={`text-[10.5px] truncate ${view === 'thread' && typingLabel ? 'text-[#25d366] font-medium' : 'text-[#8696a0]'}`}>
             {view === 'list'
               ? totalListUnread > 0
                 ? `${totalListUnread} unread · ${dmCount} personal chat${dmCount === 1 ? '' : 's'}`
                 : `${dmCount > 0 ? `${dmCount} personal · ` : ''}group & direct messages`
+              : typingLabel
+              ? typingLabel
               : dmTarget
               ? 'personal chat'
               : 'group chat · everyone in this island'}
@@ -639,6 +740,25 @@ export default function ChatPanel({
                 );
               })
             )}
+            {typingUsers.length > 0 && (
+              <div className="flex justify-start mt-2">
+                <div className="bg-[#202c33] text-[#e9edef] rounded-2xl rounded-tl-none px-3.5 py-2.5 shadow-sm flex items-center gap-2">
+                  {!dmTarget && (
+                    <span
+                      className="text-[10.5px] font-semibold"
+                      style={{ color: colorForName(typingUsers[0].name) }}
+                    >
+                      {typingUsers[0].name}
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1" aria-label="typing">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#aebac1] nw-wa-dot-1" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#aebac1] nw-wa-dot-2" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#aebac1] nw-wa-dot-3" />
+                  </span>
+                </div>
+              </div>
+            )}
             <div ref={endRef} />
           </div>
 
@@ -671,7 +791,7 @@ export default function ChatPanel({
               </button>
               <input
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => handleDraftChange(e.target.value)}
                 placeholder={dmTarget ? `Message ${dmTarget.display_name}` : 'Type a message'}
                 className="flex-1 bg-transparent text-[13px] text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
               />
