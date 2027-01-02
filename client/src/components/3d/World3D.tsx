@@ -411,8 +411,12 @@ export default function World3D({
     if (stageStream) {
       const video = document.createElement('video');
       video.srcObject = stageStream;
+      video.autoplay = true;
       video.muted = true;
       video.playsInline = true;
+      video.onloadedmetadata = () => {
+        void video.play().catch(() => {});
+      };
       video.play().catch(() => {});
       stageVideoElRef.current = video;
 

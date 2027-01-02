@@ -161,8 +161,9 @@ export class LiveKitCircleClient {
           }
 
           const room = new Room({
-            adaptiveStream: true,
-            dynacast: true,
+            // Disable adaptiveStream/dynacast so detached MediaStream screen-share tracks ALWAYS receive full frames!
+            adaptiveStream: false,
+            dynacast: false,
             audioCaptureDefaults: {
               echoCancellation: true,
               noiseSuppression: true,
@@ -214,6 +215,12 @@ export class LiveKitCircleClient {
               el.play().catch(() => {});
             }
           };
+
+          room.on(RoomEvent.TrackPublished, (pub) => {
+            if (!isOpen && (pub.source === Track.Source.ScreenShare || pub.source === Track.Source.ScreenShareAudio)) {
+              try { (pub as any).setSubscribed?.(true); } catch {}
+            }
+          });
 
           room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
             attachTrack(track, pub, participant);
@@ -349,13 +356,13 @@ export class LiveKitCircleClient {
       return { stream: null, hasAudio: false };
     }
     await this.room.startAudio().catch(() => {});
-    const safari = isSafariOrWebKit();
     const publishOpts: Record<string, any> = {
       simulcast: false,
       degradationPreference: 'balanced',
-      screenShareEncoding: { maxBitrate: 4_000_000, maxFramerate: 30 },
+      // Use universally decodable codec (VP8 by default) so ALL browsers & phones see the shared screen!
+      screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
     };
-    if (!safari) publishOpts.videoCodec = 'h264';
+    const safari = isSafariOrWebKit();
     const audioAttempts: Array<boolean | AudioCaptureOptions> = safari
       ? [true, false]
       : [{ autoGainControl: false, echoCancellation: false, noiseSuppression: false }, true, false];
@@ -525,91 +532,108 @@ export class LiveKitStageClient {
     if (this.room?.state === 'connected') return true;
     if (this.connectPromise) return this.connectPromise;
     const task = (async () => {
-      const creds = await fetchLiveKitToken({ room: 'solarium-stage', identity, name, canPublish: true });
-      if (!creds?.url || !creds?.token) return false;
-      const quotaErr = await precheckLiveKitQuota(creds.url, creds.token);
-      if (quotaErr) {
-        console.warn('[LiveKitStage] quota reached — using free P2P stage fallback:', quotaErr);
-        return false;
-      }
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const creds = await fetchLiveKitToken({ room: 'solarium-stage', identity, name, canPublish: true });
+        if (!creds?.url || !creds?.token) {
+          if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, attempt * 800));
+            continue;
+          }
+          return false;
+        }
+        const quotaErr = await precheckLiveKitQuota(creds.url, creds.token);
+        if (quotaErr) {
+          console.warn('[LiveKitStage] quota reached — using free P2P stage fallback:', quotaErr);
+          return false;
+        }
 
-      const room = new Room({ adaptiveStream: true, dynacast: true });
+        // Disable adaptiveStream & dynacast so raw MediaStream tracks rendered onto the 3D Stage
+        // wall and <video> elements NEVER get paused/blacked out by LiveKit!
+        const room = new Room({ adaptiveStream: false, dynacast: false });
 
-      room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-        if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
-          this.presenterIdentity = participant.identity;
-          const ms = new MediaStream([track.mediaStreamTrack]);
-          this.onRemoteScreen(ms, participant.name || participant.identity);
-        } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
-          const el = track.attach();
-          el.autoplay = true;
-          el.muted = this.remoteAudioMuted;
-          (el as HTMLMediaElement).volume = 1.0;
+        const attachTrack = (track: RemoteTrack, pub: any, participant: RemoteParticipant) => {
+          if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
+            this.presenterIdentity = participant.identity;
+            const ms = new MediaStream([track.mediaStreamTrack]);
+            this.onRemoteScreen(ms, participant.name || participant.identity);
+          } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
+            const el = track.attach();
+            el.autoplay = true;
+            el.muted = this.remoteAudioMuted;
+            (el as HTMLMediaElement).volume = 1.0;
+            const key = `${participant.identity}-stage-audio`;
+            this.remoteAudioEls.get(key)?.remove();
+            this.remoteAudioEls.set(key, el);
+            this.audioHost.appendChild(el);
+            void el.play().catch(() => {});
+          }
+        };
+
+        room.on(RoomEvent.TrackPublished, (pub) => {
+          if (pub.source === Track.Source.ScreenShare || pub.source === Track.Source.ScreenShareAudio) {
+            try { (pub as any).setSubscribed?.(true); } catch {}
+          }
+        });
+
+        room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+          attachTrack(track, pub, participant);
+        });
+
+        room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
+          if (pub.source === Track.Source.ScreenShare) {
+            if (this.presenterIdentity === participant.identity) this.presenterIdentity = null;
+            this.onRemoteScreen(null, null);
+          } else if (pub.source === Track.Source.ScreenShareAudio) {
+            const key = `${participant.identity}-stage-audio`;
+            const el = this.remoteAudioEls.get(key);
+            if (el) {
+              track.detach(el);
+              el.remove();
+              this.remoteAudioEls.delete(key);
+            }
+          }
+        });
+
+        room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
           const key = `${participant.identity}-stage-audio`;
           this.remoteAudioEls.get(key)?.remove();
-          this.remoteAudioEls.set(key, el);
-          this.audioHost.appendChild(el);
-          void el.play().catch(() => {});
-        }
-      });
+          this.remoteAudioEls.delete(key);
+          if (this.presenterIdentity === participant.identity) {
+            this.presenterIdentity = null;
+            this.onRemoteScreen(null, null);
+          }
+        });
 
-      room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub, participant: RemoteParticipant) => {
-        if (pub.source === Track.Source.ScreenShare) {
-          if (this.presenterIdentity === participant.identity) this.presenterIdentity = null;
-          this.onRemoteScreen(null, null);
-        } else if (pub.source === Track.Source.ScreenShareAudio) {
-          const key = `${participant.identity}-stage-audio`;
-          const el = this.remoteAudioEls.get(key);
-          if (el) {
-            track.detach(el);
-            el.remove();
-            this.remoteAudioEls.delete(key);
+        try {
+          await room.connect(creds.url, creds.token);
+          this.room = room;
+          // Attach any ScreenShare video/audio tracks that were ALREADY published before this viewer joined!
+          const scanExisting = () => {
+            if (this.room !== room) return;
+            room.remoteParticipants.forEach((p) => {
+              p.trackPublications.forEach((pub) => {
+                if (pub.source !== Track.Source.ScreenShare && pub.source !== Track.Source.ScreenShareAudio) return;
+                if (pub.track) {
+                  attachTrack(pub.track as RemoteTrack, pub, p);
+                } else {
+                  try { (pub as any).setSubscribed?.(true); } catch {}
+                }
+              });
+            });
+          };
+          scanExisting();
+          window.setTimeout(scanExisting, 600);
+          return true;
+        } catch (err: any) {
+          console.warn(`[LiveKitStage] connect attempt ${attempt}/${maxAttempts} failed:`, err?.message || err);
+          await room.disconnect().catch(() => {});
+          if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, attempt * 800));
           }
         }
-      });
-
-      room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
-        const key = `${participant.identity}-stage-audio`;
-        this.remoteAudioEls.get(key)?.remove();
-        this.remoteAudioEls.delete(key);
-        if (this.presenterIdentity === participant.identity) {
-          this.presenterIdentity = null;
-          this.onRemoteScreen(null, null);
-        }
-      });
-
-      try {
-        await room.connect(creds.url, creds.token);
-        this.room = room;
-        // Attach any ScreenShare video/audio tracks that were ALREADY published before this viewer joined!
-        const attachExisting = (participant: RemoteParticipant) => {
-          participant.trackPublications.forEach((pub) => {
-            const track = pub.track as RemoteTrack | undefined;
-            if (!track) return;
-            if (track.kind === Track.Kind.Video && pub.source === Track.Source.ScreenShare && track.mediaStreamTrack) {
-              this.presenterIdentity = participant.identity;
-              const ms = new MediaStream([track.mediaStreamTrack]);
-              this.onRemoteScreen(ms, participant.name || participant.identity);
-            } else if (track.kind === Track.Kind.Audio && pub.source === Track.Source.ScreenShareAudio) {
-              const el = track.attach();
-              el.autoplay = true;
-              el.muted = this.remoteAudioMuted;
-              (el as HTMLMediaElement).volume = 1.0;
-              const key = `${participant.identity}-stage-audio`;
-              this.remoteAudioEls.get(key)?.remove();
-              this.remoteAudioEls.set(key, el);
-              this.audioHost.appendChild(el);
-              void el.play().catch(() => {});
-            }
-          });
-        };
-        room.remoteParticipants.forEach((p) => attachExisting(p));
-        return true;
-      } catch (err: any) {
-        console.warn('[LiveKitStage] connect failed — using free P2P stage fallback:', err?.message || err);
-        await room.disconnect().catch(() => {});
-        return false;
       }
+      return false;
     })();
     this.connectPromise = task;
     try {
@@ -646,16 +670,15 @@ export class LiveKitStageClient {
 
     await this.room.startAudio().catch(() => {});
     const safari = isSafariOrWebKit();
-    // Let Safari/WebKit auto-pick its native hardware codec; Chromium uses hardware H.264 1080p @ 30fps!
+    // Use universally decodable codec (VP8 default) & 3 Mbps cap so EVERY viewer on laptop/phone sees smooth video!
     const publishOpts: Record<string, any> = {
       simulcast: false,
       degradationPreference: 'balanced',
       screenShareEncoding: {
-        maxBitrate: 5_500_000,
+        maxBitrate: 3_000_000,
         maxFramerate: 30,
       },
     };
-    if (!safari) publishOpts.videoCodec = 'h264';
 
     // Progressive audio constraint attempts so macOS Safari / Chrome never fail hard!
     const audioAttempts: Array<boolean | AudioCaptureOptions> = safari

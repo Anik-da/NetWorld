@@ -830,6 +830,16 @@ export default function World() {
     void run();
   }, [activeCircleId, user?.id, user?.display_name]);
 
+  // Ensure viewers connect to solarium-stage whenever a LiveKit Stage share is active
+  // (covers late joiners & avoids any race condition between mount and RTDB stage/presenter!)
+  useEffect(() => {
+    if (!stagePresenter?.active || stagePresenter.mode !== 'livekit' || !user?.id) return;
+    if (stagePresenter.userId === user.id || stageStream) return;
+    if (isLiveKitConfigured() && lkStageRef.current) {
+      void lkStageRef.current.connect(user.id || 'guest', user.display_name || 'Guest');
+    }
+  }, [stagePresenter?.active, stagePresenter?.mode, stagePresenter?.userId, user?.id, user?.display_name, stageStream]);
+
   // Stage LiveKit room connects on-demand ONLY when presenting or viewing an active share
   // (saves 50% of LiveKit minutes & keeps concurrent slots free for voice!)
 
@@ -1771,7 +1781,12 @@ export default function World() {
       {/* Live Remote Screen Share Banner (Click to watch anyone's live screen on Stage!) */}
       {stagePresenter?.active && !stageStream && cameraMode !== 'stage' && (
         <button
-          onClick={() => setCameraMode('stage')}
+          onClick={() => {
+            if (stagePresenter.mode === 'livekit' && !remoteStageStream && user?.id) {
+              void lkStageRef.current?.connect(user.id, user.display_name || 'Guest');
+            }
+            setCameraMode('stage');
+          }}
           className={`fixed ${secondaryTopLeftClass} z-20 px-3.5 py-2 rounded-2xl border border-[#d4a373]/50 bg-slate-950/90 backdrop-blur-xl shadow-2xl flex items-center gap-2 text-xs text-[#f8e7c8] hover:bg-[#d4a373]/20 transition pointer-events-auto`}
         >
           <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
